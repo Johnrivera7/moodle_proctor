@@ -1,10 +1,10 @@
 # Moodle Proctor
 
-[![Moodle](https://img.shields.io/badge/Moodle-4.5%2B-orange?style=flat-square&logo=moodle)](https://moodle.org)
-[![PHP](https://img.shields.io/badge/PHP-8.1%2B-777BB4?style=flat-square&logo=php&logoColor=white)](https://www.php.net)
+[![Moodle](https://img.shields.io/badge/Moodle-5.2%2B-orange?style=flat-square&logo=moodle)](https://moodle.org)
+[![PHP](https://img.shields.io/badge/PHP-8.5%2B-777BB4?style=flat-square&logo=php&logoColor=white)](https://www.php.net)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square)](LICENSE)
-[![Branch](https://img.shields.io/badge/Branch-MOODLE__45-green?style=flat-square)](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_45)
-[![Version](https://img.shields.io/badge/Version-1.0.0-informational?style=flat-square)](version.php)
+[![Branch](https://img.shields.io/badge/Branch-MOODLE__52-green?style=flat-square)](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_52)
+[![Version](https://img.shields.io/badge/Version-1.1.0-informational?style=flat-square)](version.php)
 [![Status](https://img.shields.io/badge/Status-Manual%20testing-yellow?style=flat-square)](#-checklist-de-pruebas)
 
 Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle. Alternativa open source con almacenamiento en **disco compartido (Huawei SFS)**, worker **Python** separado y extensión **Chromium** opcional.
@@ -16,19 +16,22 @@ Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle. Alternativa open
 | **Instalación** | `local/moodle_proctor/` |
 | **Repositorio** | https://github.com/Johnrivera7/moodle_proctor |
 
+> **Rama actual:** `MOODLE_52` — Moodle **5.2+** / PHP **8.5+**  
+> Para Moodle 4.5 use la rama [`MOODLE_45`](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_45).
+
 ---
 
-## Suite Moodle Proctor
+## Suite Moodle Proctor (rama MOODLE_52)
 
 | | Repositorio | Plugin | Ruta Moodle |
 |---|-------------|--------|-------------|
-| 🧠 | [**moodle_proctor**](https://github.com/Johnrivera7/moodle_proctor) | `local_moodle_proctor` | `local/moodle_proctor/` |
-| 📝 | [**moodle_quizaccess_proctor**](https://github.com/Johnrivera7/moodle_quizaccess_proctor) | `quizaccess_moodle_proctor` | `mod/quiz/accessrule/moodle_proctor/` |
-| 🧩 | [**moodle_block_proctor**](https://github.com/Johnrivera7/moodle_block_proctor) | `block_moodle_proctor` | `blocks/moodle_proctor/` |
-| 🐍 | [**moodle_proctor_python**](https://github.com/Johnrivera7/moodle_proctor_python) | Worker OpenCV | Servidor Huawei |
-| 🌐 | [**moodle_proctor_extension**](https://github.com/Johnrivera7/moodle_proctor_extension) | Extensión Chrome MV3 | Navegador estudiante |
+| 🧠 | [**moodle_proctor**](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_52) | `local_moodle_proctor` | `local/moodle_proctor/` |
+| 📝 | [**moodle_quizaccess_proctor**](https://github.com/Johnrivera7/moodle_quizaccess_proctor/tree/MOODLE_52) | `quizaccess_moodle_proctor` | `mod/quiz/accessrule/moodle_proctor/` |
+| 🧩 | [**moodle_block_proctor**](https://github.com/Johnrivera7/moodle_block_proctor/tree/MOODLE_52) | `block_moodle_proctor` | `blocks/moodle_proctor/` |
+| 🐍 | [**moodle_proctor_python**](https://github.com/Johnrivera7/moodle_proctor_python/tree/MOODLE_52) | Worker OpenCV | Servidor Huawei |
+| 🌐 | [**moodle_proctor_extension**](https://github.com/Johnrivera7/moodle_proctor_extension/tree/MOODLE_52) | Extensión Chrome MV3 | Navegador estudiante |
 
-> Instalar **en ese orden**. El worker Python y la extensión son **opcionales** para la primera prueba.
+> Instalar **en ese orden**. Python y extensión son **opcionales** para la primera prueba.
 
 ---
 
@@ -36,12 +39,12 @@ Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle. Alternativa open
 
 | Requisito | Versión | Obligatorio |
 |-----------|---------|:-----------:|
-| Moodle | **4.5+** (`2024100700`) | ✅ |
-| PHP | **8.1+** | ✅ |
-| Extensiones PHP | `json`, `fileinfo`, `curl` | ✅ |
+| Moodle | **5.2+** (`2026042000`) | ✅ |
+| PHP | **8.5+** | ✅ |
+| Extensiones PHP | `json`, `fileinfo`, `curl`, `mbstring` | ✅ |
 | Disco compartido (SFS) | Montado en todos los nodos web | ✅ |
 | Python | **3.9+** + OpenCV | ⚪ Opcional |
-| Chromium + extensión | MV3 | ⚪ Opcional |
+| Chromium + extensión | MV3 1.1+ | ⚪ Opcional |
 | HTTPS | Recomendado (webcam) | ⚠️ Fuerte |
 
 ---
@@ -53,8 +56,8 @@ Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle. Alternativa open
 - ✅ **Captura webcam** durante cuestionarios (intervalo configurable)
 - ✅ **Incidencias** — pestaña oculta, foco, cámara, copiar/pegar
 - ✅ **Informes** por curso, usuario y sesión
+- ✅ **Página instalación extensión** — enlace Chrome Web Store
 - ✅ **Cola Python** — detección multi-cara (repo separado)
-- ✅ **Extensión Chromium** — browser lock (repo separado)
 - ✅ **Privacy API** + tareas de limpieza
 
 ---
@@ -65,21 +68,21 @@ Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle. Alternativa open
 
 ```bash
 cd /path/to/moodle/local
-git clone -b MOODLE_45 https://github.com/Johnrivera7/moodle_proctor.git moodle_proctor
+git clone -b MOODLE_52 https://github.com/Johnrivera7/moodle_proctor.git moodle_proctor
 ```
 
 ### 2 · Regla de cuestionario
 
 ```bash
 cd /path/to/moodle/mod/quiz/accessrule
-git clone -b MOODLE_45 https://github.com/Johnrivera7/moodle_quizaccess_proctor.git moodle_proctor
+git clone -b MOODLE_52 https://github.com/Johnrivera7/moodle_quizaccess_proctor.git moodle_proctor
 ```
 
 ### 3 · Bloque de curso
 
 ```bash
 cd /path/to/moodle/blocks
-git clone -b MOODLE_45 https://github.com/Johnrivera7/moodle_block_proctor.git moodle_proctor
+git clone -b MOODLE_52 https://github.com/Johnrivera7/moodle_block_proctor.git moodle_proctor
 ```
 
 ### 4 · Actualizar Moodle
@@ -94,19 +97,13 @@ git clone -b MOODLE_45 https://github.com/Johnrivera7/moodle_block_proctor.git m
 |--------|---------|
 | **Storage path** | `/mnt/huawei-sfs/proctor` |
 | **Capture interval** | `30` segundos |
-| **Require enrollment** | Sí |
-| **Python analysis** | No (primera prueba) |
+| **Chrome Web Store URL** | URL extensión no listada (opcional) |
 
 ```bash
 sudo mkdir -p /mnt/huawei-sfs/proctor
 sudo chown www-data:www-data /mnt/huawei-sfs/proctor
 sudo chmod 770 /mnt/huawei-sfs/proctor
 ```
-
-### 6 · Componentes opcionales
-
-- Worker Python → [moodle_proctor_python](https://github.com/Johnrivera7/moodle_proctor_python)
-- Extensión Chrome → [moodle_proctor_extension](https://github.com/Johnrivera7/moodle_proctor_extension)
 
 ---
 
@@ -119,6 +116,8 @@ Docente añade bloque "Moodle Proctor" al curso
        ↓
 Estudiante completa enrollment (consentimiento + foto)
        ↓
+Estudiante instala extensión (si está habilitada)
+       ↓
 Docente activa "Enable proctoring" en el cuestionario
        ↓
 Estudiante intenta el quiz → webcam + capturas + incidencias
@@ -128,78 +127,43 @@ Docente revisa Informes de supervisión
 
 ---
 
-## Estructura SFS
-
-```
-/mnt/huawei-sfs/proctor/
-├── enrollments/{userid}/course_{courseid}/reference.jpg
-├── sessions/{courseid}/{quizid}/{attemptid}/snap_0001.jpg
-├── analysis_queue/job_{snapshotid}.json      ← Python (opcional)
-└── analysis_results/result_{snapshotid}.json
-```
-
----
-
-## Pantallas admin
+## Pantallas
 
 | Pantalla | Ruta |
 |----------|------|
 | Ajustes | `/admin/settings.php?section=local_moodle_proctor_settings` |
 | Informes | `/local/moodle_proctor/reports.php` |
-| Enrollment estudiante | `/local/moodle_proctor/enrollment.php?courseid=ID` |
+| Enrollment | `/local/moodle_proctor/enrollment.php?courseid=ID` |
+| Instalar extensión | `/local/moodle_proctor/extension_install.php?courseid=ID` |
 | Detalle sesión | `/local/moodle_proctor/session.php?id=ID` |
 
 ---
 
-## Tareas programadas
+## Ramas del proyecto
 
-| Tarea | Frecuencia |
-|-------|------------|
-| Process Python face analysis results | Cada 5 min |
-| Clean up old proctoring files | Diaria 03:30 |
+| Rama | Moodle | PHP | Estado |
+|------|--------|-----|--------|
+| **`MOODLE_52`** | 5.2+ | 8.5+ | Activa |
+| `MOODLE_45` | 4.5+ | 8.1+ | Mantenimiento |
 
-Asegúrate de que el **cron de Moodle** esté activo.
+Ver [BRANCHES.md](BRANCHES.md) para elegir rama.
 
 ---
 
 ## ✅ Checklist de pruebas
 
-Usa [TESTING.md](TESTING.md) para la guía paso a paso.
+Guía completa: [TESTING.md](TESTING.md)
 
-| # | Prueba | ¿Listo? |
-|---|--------|---------|
-| 1 | Instalar 3 plugins sin errores | ✅ Probar |
-| 2 | Configurar ruta SFS escribible | ✅ Probar |
-| 3 | Enrollment: consentimiento + foto | ✅ Probar |
-| 4 | Bloque muestra semáforo correcto | ✅ Probar |
-| 5 | Quiz con proctoring + preflight | ✅ Probar |
-| 6 | Capturas en SFS durante intento | ✅ Probar |
-| 7 | Informes muestran sesión e incidencias | ✅ Probar |
-| 8 | Worker Python multi-cara | ⚪ Opcional |
-| 9 | Extensión browser lock | ⚪ Opcional |
-| 10 | PHPUnit + Marketplace validator | ❌ Pendiente |
-
----
-
-## ¿Está listo para producción?
-
-| Ámbito | Estado |
-|--------|--------|
-| **Prueba manual en Moodle 4.5** | ✅ Sí — puedes probar ya |
-| **Producción masiva** | ⚠️ Tras validar en tu entorno Huawei |
-| **Moodle Marketplace** | ❌ Faltan tests PHPUnit y validator oficial |
-
----
-
-## Comparación con BS23 Proctoring
-
-| | Moodle Proctor | [quizaccess_proctoring](https://moodle.org/plugins/quizaccess_proctoring) |
-|---|----------------|---------------------------------------------------------------------------|
-| Almacenamiento | SFS configurable | moodledata + LONGTEXT |
-| Enrollment estudiante | ✅ | Solo admin |
-| Python local | ✅ Repo separado | ❌ |
-| API comercial | ❌ | Brain Station |
-| AWS SDK | ❌ | Sí (conflictos) |
+| # | Prueba | Estado |
+|---|--------|--------|
+| 1 | Instalar 3 plugins en Moodle 5.2 | Probar |
+| 2 | Configurar SFS escribible | Probar |
+| 3 | Enrollment + foto | Probar |
+| 4 | Quiz con proctoring | Probar |
+| 5 | Informes e incidencias | Probar |
+| 6 | Python worker | Opcional |
+| 7 | Extensión Chrome | Opcional |
+| 8 | PHPUnit / Marketplace | Pendiente |
 
 ---
 

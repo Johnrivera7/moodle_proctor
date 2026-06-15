@@ -15,7 +15,7 @@ if ($courseid) {
 $config = local_moodle_proctor_get_config();
 $storeurl = trim((string) ($config->extensionstoreurl ?? ''));
 $crxurl = trim((string) ($config->extensioncrxurl ?? ''));
-$githubzip = 'https://github.com/Johnrivera7/moodle_proctor_extension/archive/refs/heads/MOODLE_45.zip';
+$githubzip = 'https://github.com/Johnrivera7/moodle_proctor_extension/archive/refs/heads/MOODLE_52.zip';
 
 $PAGE->set_url(new moodle_url('/local/moodle_proctor/extension_install.php', ['courseid' => $courseid]));
 $PAGE->set_context($context);

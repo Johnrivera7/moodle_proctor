@@ -16,5 +16,9 @@ function xmldb_local_moodle_proctor_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026061500, 'local', 'moodle_proctor');
     }
 
+    if ($oldversion < 2026061600) {
+        upgrade_plugin_savepoint(true, 2026061600, 'local', 'moodle_proctor');
+    }
+
     return true;
 }
