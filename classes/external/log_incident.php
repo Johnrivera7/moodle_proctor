@@ -1,0 +1,73 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// @package    local_moodle_proctor
+// @copyright  2026 John Rivera
+// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+namespace local_moodle_proctor\external;
+
+defined('MOODLE_INTERNAL') || die();
+
+require_once($CFG->libdir . '/externallib.php');
+
+use context_module;
+use external_api;
+use external_function_parameters;
+use external_single_structure;
+use external_value;
+use local_moodle_proctor\incident_logger;
+use local_moodle_proctor\session_manager;
+
+/**
+ * Log incident webservice.
+ */
+class log_incident extends external_api {
+
+    public static function execute_parameters(): external_function_parameters {
+        return new external_function_parameters([
+            'sessionid' => new external_value(PARAM_INT, 'Session id'),
+            'type' => new external_value(PARAM_ALPHANUMEXT, 'Incident type'),
+            'severity' => new external_value(PARAM_ALPHA, 'Severity', VALUE_DEFAULT, 'warning'),
+            'detail' => new external_value(PARAM_TEXT, 'Detail', VALUE_DEFAULT, ''),
+            'cmid' => new external_value(PARAM_INT, 'Course module id'),
+        ]);
+    }
+
+    public static function execute(int $sessionid, string $type, string $severity, string $detail, int $cmid): array {
+        global $USER;
+
+        self::validate_parameters(self::execute_parameters(), compact('sessionid', 'type', 'severity', 'detail', 'cmid'));
+
+        $context = context_module::instance($cmid);
+        self::validate_context($context);
+        require_capability('mod/quiz:attempt', $context);
+
+        $session = session_manager::get_by_id($sessionid);
+        if (!$session || (int) $session->userid !== (int) $USER->id) {
+            throw new \moodle_exception('invalidsession', 'local_moodle_proctor');
+        }
+
+        $allowed = ['tab_hidden', 'focus_lost', 'camera_off', 'copy_attempt', 'paste_attempt', 'extension_lost'];
+        if (!in_array($type, $allowed, true)) {
+            $type = 'unknown';
+        }
+
+        $allowedseverity = [incident_logger::SEVERITY_INFO, incident_logger::SEVERITY_WARNING, incident_logger::SEVERITY_CRITICAL];
+        if (!in_array($severity, $allowedseverity, true)) {
+            $severity = incident_logger::SEVERITY_WARNING;
+        }
+
+        $logger = new incident_logger();
+        $record = $logger->log($sessionid, $type, $severity, $detail);
+
+        return ['success' => true, 'incidentid' => (int) $record->id];
+    }
+
+    public static function execute_returns(): external_single_structure {
+        return new external_single_structure([
+            'success' => new external_value(PARAM_BOOL, 'Success'),
+            'incidentid' => new external_value(PARAM_INT, 'Incident id'),
+        ]);
+    }
+}

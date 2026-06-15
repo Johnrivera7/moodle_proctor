@@ -1,0 +1,176 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// @package    local_moodle_proctor
+// @copyright  2026 John Rivera
+// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+namespace local_moodle_proctor;
+
+defined('MOODLE_INTERNAL') || die();
+
+/**
+ * Manages file storage on Huawei SFS or local shared disk.
+ */
+class storage_manager {
+
+    /** @var string */
+    protected $basepath;
+
+    public function __construct() {
+        $config = local_moodle_proctor_get_config();
+        $this->basepath = rtrim((string) $config->storagepath, '/\\');
+    }
+
+    /**
+     * @return bool
+     */
+    public function is_ready(): bool {
+        return !empty($this->basepath) && is_dir($this->basepath) && is_writable($this->basepath);
+    }
+
+    /**
+     * @return string
+     */
+    public function get_basepath(): string {
+        return $this->basepath;
+    }
+
+    /**
+     * Verify storage is writable (creates test file).
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public function verify(): array {
+        if (empty($this->basepath)) {
+            return ['ok' => false, 'message' => get_string('storage_notconfigured', 'local_moodle_proctor')];
+        }
+        if (!is_dir($this->basepath)) {
+            return ['ok' => false, 'message' => get_string('storage_notdir', 'local_moodle_proctor')];
+        }
+        if (!is_writable($this->basepath)) {
+            return ['ok' => false, 'message' => get_string('storage_notwritable', 'local_moodle_proctor')];
+        }
+        $testfile = $this->basepath . '/.proctor_write_test_' . time();
+        $written = @file_put_contents($testfile, 'ok');
+        if ($written === false) {
+            return ['ok' => false, 'message' => get_string('storage_writefailed', 'local_moodle_proctor')];
+        }
+        @unlink($testfile);
+        return ['ok' => true, 'message' => get_string('storage_ok', 'local_moodle_proctor')];
+    }
+
+    /**
+     * @param string $relative
+     * @return string absolute path
+     */
+    public function absolute_path(string $relative): string {
+        $relative = ltrim(str_replace(['..', '\\'], ['', '/'], $relative), '/');
+        return $this->basepath . '/' . $relative;
+    }
+
+    /**
+     * @param string $dir relative directory
+     */
+    public function ensure_directory(string $dir): void {
+        $path = $this->absolute_path($dir);
+        if (!is_dir($path)) {
+            mkdir($path, 0770, true);
+        }
+    }
+
+    /**
+     * Save binary image data.
+     *
+     * @param string $relativepath e.g. enrollments/5/reference.jpg
+     * @param string $binary
+     * @return bool
+     */
+    public function save_file(string $relativepath, string $binary): bool {
+        if (!$this->is_ready()) {
+            return false;
+        }
+        $full = $this->absolute_path($relativepath);
+        $dir = dirname($full);
+        if (!is_dir($dir)) {
+            mkdir($dir, 0770, true);
+        }
+        return file_put_contents($full, $binary) !== false;
+    }
+
+    /**
+     * @param string $relativepath
+     * @return string|null
+     */
+    public function read_file(string $relativepath): ?string {
+        $full = $this->absolute_path($relativepath);
+        if (!is_file($full)) {
+            return null;
+        }
+        return file_get_contents($full);
+    }
+
+    /**
+     * @param string $relativepath
+     * @return bool
+     */
+    public function delete_file(string $relativepath): bool {
+        $full = $this->absolute_path($relativepath);
+        if (is_file($full)) {
+            return unlink($full);
+        }
+        return false;
+    }
+
+    /**
+     * Build relative path for enrollment photo.
+     *
+     * @param int $userid
+     * @param int $courseid
+     * @return string
+     */
+    public function enrollment_photo_path(int $userid, int $courseid): string {
+        return 'enrollments/' . $userid . '/course_' . $courseid . '/reference.jpg';
+    }
+
+    /**
+     * Build relative path for session snapshot.
+     *
+     * @param int $courseid
+     * @param int $quizid
+     * @param int $attemptid
+     * @param int $sequence
+     * @return string
+     */
+    public function snapshot_path(int $courseid, int $quizid, int $attemptid, int $sequence): string {
+        return sprintf(
+            'sessions/%d/%d/%d/snap_%04d.jpg',
+            $courseid,
+            $quizid,
+            $attemptid,
+            $sequence
+        );
+    }
+
+    /**
+     * Queue job file for Python worker.
+     *
+     * @param int $snapshotid
+     * @param string $imagepath relative path
+     * @return string|null job relative path
+     */
+    public function queue_analysis_job(int $snapshotid, string $imagepath): ?string {
+        $job = [
+            'snapshotid' => $snapshotid,
+            'image' => $this->absolute_path($imagepath),
+            'result' => $this->absolute_path('analysis_results/result_' . $snapshotid . '.json'),
+            'created' => time(),
+        ];
+        $relpath = 'analysis_queue/job_' . $snapshotid . '.json';
+        $this->ensure_directory('analysis_queue');
+        if ($this->save_file($relpath, json_encode($job, JSON_PRETTY_PRINT))) {
+            return $relpath;
+        }
+        return null;
+    }
+}

@@ -1,0 +1,52 @@
+<?php
+defined('MOODLE_INTERNAL') || die();
+
+/**
+ * Web service definitions.
+ *
+ * @package    local_moodle_proctor
+ * @copyright  2026 John Rivera
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+$functions = [
+    'local_moodle_proctor_upload_snapshot' => [
+        'classname' => 'local_moodle_proctor\external\upload_snapshot',
+        'methodname' => 'execute',
+        'classpath' => '',
+        'description' => 'Upload a webcam snapshot during a proctored quiz attempt.',
+        'type' => 'write',
+        'ajax' => true,
+        'loginrequired' => true,
+        'capabilities' => 'mod/quiz:attempt',
+    ],
+    'local_moodle_proctor_log_incident' => [
+        'classname' => 'local_moodle_proctor\external\log_incident',
+        'methodname' => 'execute',
+        'classpath' => '',
+        'description' => 'Log a proctoring incident (tab switch, focus loss, etc.).',
+        'type' => 'write',
+        'ajax' => true,
+        'loginrequired' => true,
+        'capabilities' => 'mod/quiz:attempt',
+    ],
+    'local_moodle_proctor_heartbeat' => [
+        'classname' => 'local_moodle_proctor\external\heartbeat',
+        'methodname' => 'execute',
+        'classpath' => '',
+        'description' => 'Session heartbeat during proctored attempt.',
+        'type' => 'write',
+        'ajax' => true,
+        'loginrequired' => true,
+        'capabilities' => 'mod/quiz:attempt',
+    ],
+    'local_moodle_proctor_extension_ping' => [
+        'classname' => 'local_moodle_proctor\external\extension_ping',
+        'methodname' => 'execute',
+        'classpath' => '',
+        'description' => 'Browser extension connectivity ping.',
+        'type' => 'read',
+        'ajax' => true,
+        'loginrequired' => true,
+        'capabilities' => 'mod/quiz:attempt',
+    ],
+];
