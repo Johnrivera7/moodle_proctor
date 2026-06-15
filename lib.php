@@ -25,6 +25,8 @@ function local_moodle_proctor_get_config(): stdClass {
         'camshotheight' => 480,
         'enablefaceanalysis' => 1,
         'enableextension' => 0,
+        'extensionstoreurl' => '',
+        'extensioncrxurl' => '',
         'retentiondays' => 90,
         'consenttext' => '',
         'pythonenabled' => 0,

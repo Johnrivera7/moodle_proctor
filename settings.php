@@ -114,8 +114,30 @@ if ($ADMIN->fulltree) {
     $settings->add(new admin_setting_configcheckbox(
         'local_moodle_proctor/enableextension',
         get_string('settings_enableextension', 'local_moodle_proctor'),
-        '',
+        get_string('settings_enableextension_desc', 'local_moodle_proctor'),
         0
+    ));
+
+    $settings->add(new admin_setting_configtext(
+        'local_moodle_proctor/extensionstoreurl',
+        get_string('settings_extensionstoreurl', 'local_moodle_proctor'),
+        get_string('settings_extensionstoreurl_desc', 'local_moodle_proctor'),
+        '',
+        PARAM_URL
+    ));
+
+    $settings->add(new admin_setting_configtext(
+        'local_moodle_proctor/extensioncrxurl',
+        get_string('settings_extensioncrxurl', 'local_moodle_proctor'),
+        get_string('settings_extensioncrxurl_desc', 'local_moodle_proctor'),
+        '',
+        PARAM_URL
+    ));
+
+    $settings->add(new admin_setting_description(
+        'local_moodle_proctor/extension_install_help',
+        get_string('settings_extension_install_help', 'local_moodle_proctor'),
+        get_string('settings_extension_install_help_desc', 'local_moodle_proctor')
     ));
 
     $settings->add(new admin_setting_heading(

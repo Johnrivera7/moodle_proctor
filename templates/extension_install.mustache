@@ -1,0 +1,100 @@
+{{!
+    @template local_moodle_proctor/extension_install
+    Browser extension installation guide for students.
+}}
+<div class="local-moodle-proctor-extension-install">
+
+    <div class="alert alert-info">
+        {{#str}} extension_install_intro, local_moodle_proctor {{/str}}
+    </div>
+
+    {{#hasstoreurl}}
+    <div class="card mb-4 border-success">
+        <div class="card-header bg-success text-white">
+            <strong>{{#str}} extension_install_recommended, local_moodle_proctor {{/str}}</strong>
+        </div>
+        <div class="card-body">
+            <p>{{#str}} extension_install_store_desc, local_moodle_proctor {{/str}}</p>
+            <a href="{{{storeurl}}}" target="_blank" rel="noopener"
+               class="btn btn-success btn-lg" id="proctor-chrome-store-btn">
+                {{#str}} extension_install_store_btn, local_moodle_proctor {{/str}}
+            </a>
+            <ol class="mt-3 mb-0">
+                <li>{{#str}} extension_install_store_step1, local_moodle_proctor {{/str}}</li>
+                <li>{{#str}} extension_install_store_step2, local_moodle_proctor {{/str}}</li>
+                <li>{{#str}} extension_install_store_step3, local_moodle_proctor {{/str}}</li>
+            </ol>
+        </div>
+    </div>
+    {{/hasstoreurl}}
+
+    {{^hasstoreurl}}
+    <div class="alert alert-warning">
+        {{#str}} extension_install_no_store, local_moodle_proctor {{/str}}
+    </div>
+    {{/hasstoreurl}}
+
+    <div class="card mb-4">
+        <div class="card-header">
+            <strong>{{#str}} extension_install_manual_title, local_moodle_proctor {{/str}}</strong>
+        </div>
+        <div class="card-body">
+            <p>{{#str}} extension_install_manual_desc, local_moodle_proctor {{/str}}</p>
+            <ol>
+                <li>
+                    {{#str}} extension_install_manual_step1, local_moodle_proctor {{/str}}
+                    <a href="{{{githubzip}}}" class="btn btn-outline-secondary btn-sm ms-2" download>
+                        {{#str}} extension_install_download_zip, local_moodle_proctor {{/str}}
+                    </a>
+                </li>
+                <li>{{#str}} extension_install_manual_step2, local_moodle_proctor {{/str}}</li>
+                <li>{{#str}} extension_install_manual_step3, local_moodle_proctor {{/str}}</li>
+                <li>{{#str}} extension_install_manual_step4, local_moodle_proctor {{/str}}</li>
+            </ol>
+            <p class="mb-0">
+                <a href="chrome://extensions/" class="btn btn-secondary btn-sm" id="proctor-open-extensions">
+                    {{#str}} extension_install_open_chrome, local_moodle_proctor {{/str}}
+                </a>
+                <small class="text-muted d-block mt-2">
+                    {{#str}} extension_install_chrome_url_hint, local_moodle_proctor {{/str}}
+                </small>
+            </p>
+        </div>
+    </div>
+
+    {{#hascrxurl}}
+    <div class="card mb-4">
+        <div class="card-header">
+            <strong>{{#str}} extension_install_crx_title, local_moodle_proctor {{/str}}</strong>
+        </div>
+        <div class="card-body">
+            <p>{{#str}} extension_install_crx_desc, local_moodle_proctor {{/str}}</p>
+            <a href="{{{crxurl}}}" class="btn btn-outline-primary" download>
+                {{#str}} extension_install_download_crx, local_moodle_proctor {{/str}}
+            </a>
+        </div>
+    </div>
+    {{/hascrxurl}}
+
+    <div class="card mb-4 border-secondary">
+        <div class="card-header">
+            <strong>{{#str}} extension_install_enterprise_title, local_moodle_proctor {{/str}}</strong>
+        </div>
+        <div class="card-body small">
+            <p>{{#str}} extension_install_enterprise_desc, local_moodle_proctor {{/str}}</p>
+            <ul class="mb-0">
+                <li><strong>Google Workspace / Chrome Enterprise</strong> — {{#str}} extension_install_enterprise_google, local_moodle_proctor {{/str}}</li>
+                <li><strong>Microsoft Intune / Edge</strong> — {{#str}} extension_install_enterprise_edge, local_moodle_proctor {{/str}}</li>
+            </ul>
+        </div>
+    </div>
+
+    <div id="proctor-extension-status" class="alert alert-secondary d-none"
+         data-detected-msg="{{#str}} extension_install_detected, local_moodle_proctor {{/str}}">
+        <span id="proctor-extension-status-text"></span>
+    </div>
+
+    <a href="{{{backurl}}}" class="btn btn-primary">
+        {{#str}} extension_install_back, local_moodle_proctor {{/str}}
+    </a>
+</div>
