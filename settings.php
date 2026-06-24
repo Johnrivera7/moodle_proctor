@@ -32,12 +32,26 @@ if ($ADMIN->fulltree) {
         get_string('settings_storage_desc', 'local_moodle_proctor')
     ));
 
-    $settings->add(new admin_setting_configtext(
+    $settings->add(new \local_moodle_proctor\admin_setting_storagepath(
         'local_moodle_proctor/storagepath',
         get_string('settings_storagepath', 'local_moodle_proctor'),
         get_string('settings_storagepath_desc', 'local_moodle_proctor'),
         '/mnt/storage/{moodlehost}',
         PARAM_PATH
+    ));
+
+    $settings->add(new admin_setting_configtext(
+        'local_moodle_proctor/workerconfigpath',
+        get_string('settings_workerconfigpath', 'local_moodle_proctor'),
+        get_string('settings_workerconfigpath_desc', 'local_moodle_proctor'),
+        \local_moodle_proctor\worker_config_sync::DEFAULT_CONFIG_PATH,
+        PARAM_PATH
+    ));
+
+    $settings->add(new admin_setting_description(
+        'local_moodle_proctor/worker_config_status',
+        get_string('settings_worker_config_status', 'local_moodle_proctor'),
+        \local_moodle_proctor\worker_config_sync::status_html()
     ));
 
     $resolvedpath = local_moodle_proctor_resolve_storage_path(

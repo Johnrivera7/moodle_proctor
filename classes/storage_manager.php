@@ -82,6 +82,7 @@ class storage_manager {
             return ['ok' => false, 'message' => get_string('storage_writefailed', 'local_moodle_proctor')];
         }
         @unlink($testfile);
+        worker_config_sync::sync();
         return ['ok' => true, 'message' => get_string('storage_ok', 'local_moodle_proctor')];
     }
 

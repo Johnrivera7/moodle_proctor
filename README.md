@@ -146,7 +146,16 @@ Docente revisa Informes de supervisión
 
 ## Worker Python (opcional)
 
-Puede instalarse **en el mismo servidor donde corre Moodle**. Debe usar **exactamente la misma ruta resuelta** que muestra el plugin local en ajustes (ej. `/mnt/storage/campus.ejemplo.cl`). Ver [moodle_proctor_python](https://github.com/Johnrivera7/moodle_proctor_python/tree/MOODLE_52).
+Puede instalarse **en el mismo servidor** que Moodle. **No hace falta configurar la ruta en Python**: al guardar ajustes, el plugin escribe `/var/lib/moodle_proctor/worker.json` y el servicio lo lee al iniciar.
+
+```bash
+sudo mkdir -p /var/lib/moodle_proctor
+sudo chown www-data:www-data /var/lib/moodle_proctor
+# Guardar ajustes en Moodle → el JSON se genera solo
+sudo systemctl start moodle-proctor-worker   # sin --storage
+```
+
+Ver [moodle_proctor_python](https://github.com/Johnrivera7/moodle_proctor_python/tree/MOODLE_52).
 
 ---
 

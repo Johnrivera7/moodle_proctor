@@ -64,6 +64,7 @@ function local_moodle_proctor_get_config(): stdClass {
         'comparerutprofile' => 1,
         'syncrutfromid' => 1,
         'rutprofileshortname' => 'rut',
+        'workerconfigpath' => '/var/lib/moodle_proctor/worker.json',
     ];
     $plugin = 'local_moodle_proctor';
     foreach ($defaults as $key => $default) {
