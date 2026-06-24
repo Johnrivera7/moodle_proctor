@@ -17,9 +17,36 @@ use local_moodle_proctor\storage_manager;
  *
  * @return stdClass
  */
+function local_moodle_proctor_resolve_storage_path(?string $template = null): string {
+    global $CFG;
+
+    if ($template === null) {
+        $template = (string) get_config('local_moodle_proctor', 'storagepath');
+    }
+    if ($template === '') {
+        $template = '/mnt/proctoring/{moodlehost}';
+    }
+
+    $host = parse_url($CFG->wwwroot, PHP_URL_HOST);
+    $hostslug = preg_replace('/[^a-zA-Z0-9.-]+/', '_', strtolower((string) $host));
+    $hostslug = trim($hostslug, '_');
+    if ($hostslug === '') {
+        $hostslug = 'default';
+    }
+
+    $wwwrootslug = preg_replace('/[^a-zA-Z0-9]+/', '_', strtolower(preg_replace('#^https?://#', '', $CFG->wwwroot)));
+    $wwwrootslug = trim($wwwrootslug, '_');
+
+    return str_replace(
+        ['{moodlehost}', '{wwwroot}'],
+        [$hostslug, $wwwrootslug ?: $hostslug],
+        $template
+    );
+}
+
 function local_moodle_proctor_get_config(): stdClass {
     $defaults = (object) [
-        'storagepath' => '',
+        'storagepath' => '/mnt/proctoring/{moodlehost}',
         'camshotinterval' => 30,
         'camshotwidth' => 640,
         'camshotheight' => 480,
@@ -31,6 +58,12 @@ function local_moodle_proctor_get_config(): stdClass {
         'consenttext' => '',
         'pythonenabled' => 0,
         'requireenrollment' => 1,
+        'facematchthreshold' => 55,
+        'createrutfield' => 1,
+        'requirerutprofile' => 1,
+        'comparerutprofile' => 1,
+        'syncrutfromid' => 1,
+        'rutprofileshortname' => 'rut',
     ];
     $plugin = 'local_moodle_proctor';
     foreach ($defaults as $key => $default) {
@@ -39,6 +72,7 @@ function local_moodle_proctor_get_config(): stdClass {
             $defaults->$key = $value;
         }
     }
+    $defaults->storagepath = local_moodle_proctor_resolve_storage_path((string) $defaults->storagepath);
     return $defaults;
 }
 
@@ -48,8 +82,7 @@ function local_moodle_proctor_get_config(): stdClass {
  * @return bool
  */
 function local_moodle_proctor_is_configured(): bool {
-    $config = local_moodle_proctor_get_config();
-    return !empty($config->storagepath) && is_dir($config->storagepath) && is_writable($config->storagepath);
+    return local_moodle_proctor_storage()->is_ready();
 }
 
 /**
@@ -167,4 +200,24 @@ function local_moodle_proctor_session(): session_manager {
  */
 function local_moodle_proctor_incidents(): incident_logger {
     return new incident_logger();
+}
+
+/**
+ * Tarjeta de autor para páginas de configuración admin.
+ *
+ * @param admin_settingpage $settings
+ * @param string $component Frankenstyle del plugin
+ * @param string $repourl URL del repositorio GitHub del plugin
+ */
+function local_moodle_proctor_add_author_settings(admin_settingpage $settings, string $component, string $repourl): void {
+    $settings->add(new admin_setting_description(
+        $component . '/author',
+        get_string('settings_author_heading', 'local_moodle_proctor'),
+        get_string('settings_author_html', 'local_moodle_proctor', (object) [
+            'name' => 'John Rivera',
+            'email' => 'johnriveragonzalez7@gmail.com',
+            'github' => 'https://github.com/Johnrivera7',
+            'repo' => $repourl,
+        ])
+    ));
 }

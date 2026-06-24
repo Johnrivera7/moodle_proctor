@@ -1,0 +1,116 @@
+{{!
+    @template local_moodle_proctor/enrollment
+}}
+<div class="proctor-identity-enrollment" data-courseid="{{courseid}}">
+    {{^complete}}
+    <div class="proctor-step proctor-step-intro" data-step="intro">
+        <div class="proctor-consent mb-3">{{{consenttext}}}</div>
+        <p class="text-muted">{{#str}} identity_intro, local_moodle_proctor {{/str}}</p>
+        <div class="form-check mb-3">
+            <input type="checkbox" class="form-check-input" id="proctor-consent-check">
+            <label class="form-check-label" for="proctor-consent-check">
+                {{#str}} enrollment_consent, local_moodle_proctor {{/str}}
+            </label>
+        </div>
+        <button type="button" class="btn btn-primary" id="proctor-start-btn" disabled>
+            {{#str}} identity_start, local_moodle_proctor {{/str}}
+        </button>
+    </div>
+
+    <div class="proctor-step d-none" data-step="idcard">
+        <h4>{{#str}} identity_idcard_title, local_moodle_proctor {{/str}}</h4>
+        <p>{{#str}} identity_idcard_help, local_moodle_proctor {{/str}}</p>
+        <div class="proctor-camera-wrap">
+            <video id="proctor-id-video" autoplay playsinline muted></video>
+            <div class="proctor-overlay proctor-overlay-id">
+                <div class="proctor-id-frame"></div>
+                <div class="proctor-id-zone proctor-id-photo">{{#str}} identity_zone_photo, local_moodle_proctor {{/str}}</div>
+                <div class="proctor-id-zone proctor-id-rut">{{#str}} identity_zone_rut, local_moodle_proctor {{/str}}</div>
+                <div class="proctor-id-zone proctor-id-name">{{#str}} identity_zone_name, local_moodle_proctor {{/str}}</div>
+            </div>
+        </div>
+        <p class="proctor-hint" id="proctor-id-hint">{{#str}} identity_idcard_align, local_moodle_proctor {{/str}}</p>
+        <button type="button" class="btn btn-secondary me-2" id="proctor-id-back">{{#str}} identity_back, local_moodle_proctor {{/str}}</button>
+        <button type="button" class="btn btn-primary" id="proctor-id-capture">{{#str}} identity_capture_id, local_moodle_proctor {{/str}}</button>
+    </div>
+
+    <div class="proctor-step d-none" data-step="ocr">
+        <h4>{{#str}} identity_ocr_title, local_moodle_proctor {{/str}}</h4>
+        <p>{{#str}} identity_ocr_help, local_moodle_proctor {{/str}}</p>
+        <div class="row g-3 mb-3">
+            <div class="col-md-5">
+                <img id="proctor-ocr-preview" class="proctor-preview img-fluid" alt="">
+            </div>
+            <div class="col-md-7">
+                <div id="proctor-ocr-loading" class="proctor-ocr-loading">
+                    <div class="spinner-border text-primary" role="status"></div>
+                    <p class="mt-2 mb-0">{{#str}} identity_ocr_loading, local_moodle_proctor {{/str}}</p>
+                </div>
+                    <div id="proctor-ocr-form" class="d-none">
+                    {{#hasprofilerut}}
+                    <div id="proctor-ocr-profile-notice" class="alert alert-info mb-3">
+                        {{#str}} identity_ocr_profile_rut, local_moodle_proctor {{/str}}
+                        <strong>{{profilerutdisplay}}</strong>
+                    </div>
+                    {{/hasprofilerut}}
+                    <div class="mb-3">
+                        <label class="form-label" for="proctor-ocr-rut">{{#str}} identity_ocr_rut_label, local_moodle_proctor {{/str}}</label>
+                        <input type="text" class="form-control" id="proctor-ocr-rut" placeholder="12.345.678-9" autocomplete="off">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="proctor-ocr-name">{{#str}} identity_ocr_name_label, local_moodle_proctor {{/str}}</label>
+                        <input type="text" class="form-control" id="proctor-ocr-name" autocomplete="name">
+                    </div>
+                    <p id="proctor-ocr-feedback" class="small mb-3"></p>
+                    <button type="button" class="btn btn-secondary me-2" id="proctor-ocr-back">{{#str}} identity_back, local_moodle_proctor {{/str}}</button>
+                    <button type="button" class="btn btn-primary" id="proctor-ocr-continue" disabled>{{#str}} identity_ocr_continue, local_moodle_proctor {{/str}}</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="proctor-step d-none" data-step="liveness">
+        <h4>{{#str}} identity_liveness_title, local_moodle_proctor {{/str}}</h4>
+        <p id="proctor-liveness-instruction">{{#str}} identity_liveness_center, local_moodle_proctor {{/str}}</p>
+        <div class="proctor-camera-wrap">
+            <video id="proctor-face-video" autoplay playsinline muted></video>
+            <div class="proctor-overlay proctor-overlay-face">
+                <div class="proctor-face-oval"></div>
+                <div class="proctor-face-guide-h"></div>
+                <div class="proctor-face-guide-v"></div>
+            </div>
+        </div>
+        <div class="progress mb-2">
+            <div class="progress-bar" id="proctor-liveness-progress" role="progressbar" style="width:0%"></div>
+        </div>
+        <p class="proctor-hint" id="proctor-liveness-hint"></p>
+    </div>
+
+    <div class="proctor-step d-none" data-step="review">
+        <h4>{{#str}} identity_review_title, local_moodle_proctor {{/str}}</h4>
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <p class="mb-1"><strong>{{#str}} identity_review_id, local_moodle_proctor {{/str}}</strong></p>
+                <img id="proctor-preview-id" class="proctor-preview img-fluid" alt="">
+            </div>
+            <div class="col-md-6">
+                <p class="mb-1"><strong>{{#str}} identity_review_face, local_moodle_proctor {{/str}}</strong></p>
+                <img id="proctor-preview-face" class="proctor-preview img-fluid" alt="">
+            </div>
+        </div>
+        <dl class="row mb-3 proctor-review-data">
+            <dt class="col-sm-3">{{#str}} identity_ocr_rut_label, local_moodle_proctor {{/str}}</dt>
+            <dd class="col-sm-9" id="proctor-review-rut">—</dd>
+            <dt class="col-sm-3">{{#str}} identity_ocr_name_label, local_moodle_proctor {{/str}}</dt>
+            <dd class="col-sm-9" id="proctor-review-name">—</dd>
+        </dl>
+        <p id="proctor-match-result" class="fw-bold"></p>
+        <button type="button" class="btn btn-secondary me-2" id="proctor-review-retry">{{#str}} identity_retry, local_moodle_proctor {{/str}}</button>
+        <button type="button" class="btn btn-primary" id="proctor-review-submit">{{#str}} enrollment_submit, local_moodle_proctor {{/str}}</button>
+    </div>
+
+    <div class="proctor-step d-none" data-step="done">
+        <div class="alert alert-success">{{#str}} enrollment_success, local_moodle_proctor {{/str}}</div>
+    </div>
+    {{/complete}}
+</div>

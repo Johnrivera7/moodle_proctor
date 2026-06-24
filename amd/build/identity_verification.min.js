@@ -1,0 +1,524 @@
+// @license MIT
+define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_proctor/id_ocr'], function($, Ajax, Notification, Str, IdOcr) {
+    'use strict';
+
+    var stream = null;
+    var initConfig = {
+        courseid: 0,
+        profilerut: '',
+        profilerutdisplay: '',
+        comparerut: true,
+        syncrut: true,
+        requirerut: true
+    };
+    var idImageData = '';
+    var faceImageData = '';
+    var verifyDetail = {};
+    var livenessTimer = null;
+
+    var LIVENESS_STEPS = [
+        {key: 'center', minRatio: 0.18, maxRatio: 0.55},
+        {key: 'closer', minRatio: 0.32, maxRatio: 1.0},
+        {key: 'farther', minRatio: 0.0, maxRatio: 0.22},
+        {key: 'turn', minRatio: 0.15, maxRatio: 0.55, turn: true}
+    ];
+
+    function getStrings(keys) {
+        var requests = keys.map(function(key) {
+            return {key: key, component: 'local_moodle_proctor'};
+        });
+        return Str.get_strings(requests);
+    }
+
+    function showStep(name) {
+        $('.proctor-step').addClass('d-none');
+        $('.proctor-step[data-step="' + name + '"]').removeClass('d-none');
+    }
+
+    function stopCamera() {
+        if (stream) {
+            stream.getTracks().forEach(function(track) {
+                track.stop();
+            });
+            stream = null;
+        }
+        if (livenessTimer) {
+            clearInterval(livenessTimer);
+            livenessTimer = null;
+        }
+    }
+
+    function startCamera(videoEl, facingMode) {
+        stopCamera();
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            Notification.addNotification({
+                message: 'Camera not supported in this browser',
+                type: 'error'
+            });
+            return Promise.reject(new Error('no camera'));
+        }
+        var constraints = {
+            video: {
+                facingMode: facingMode || 'environment',
+                width: {ideal: 1280},
+                height: {ideal: 720}
+            },
+            audio: false
+        };
+        return navigator.mediaDevices.getUserMedia(constraints).then(function(s) {
+            stream = s;
+            videoEl.srcObject = s;
+            return videoEl.play();
+        });
+    }
+
+    function captureVideoFrame(videoEl) {
+        var canvas = document.createElement('canvas');
+        canvas.width = videoEl.videoWidth || 640;
+        canvas.height = videoEl.videoHeight || 480;
+        canvas.getContext('2d').drawImage(videoEl, 0, 0);
+        return canvas.toDataURL('image/jpeg', 0.88);
+    }
+
+    function hasFaceDetector() {
+        return typeof window.FaceDetector !== 'undefined';
+    }
+
+    function detectFaceInSource(source) {
+        if (!hasFaceDetector()) {
+            return Promise.resolve(null);
+        }
+        var detector = new FaceDetector({maxDetectedFaces: 1, fastMode: true});
+        return detector.detect(source).then(function(faces) {
+            return faces && faces.length ? faces[0] : null;
+        }).catch(function() {
+            return null;
+        });
+    }
+
+    function cropFaceFromImage(dataUrl, fallbackRegion) {
+        return new Promise(function(resolve) {
+            var img = new Image();
+            img.onload = function() {
+                detectFaceInSource(img).then(function(face) {
+                    var x, y, w, h;
+                    if (face && face.boundingBox) {
+                        x = face.boundingBox.x;
+                        y = face.boundingBox.y;
+                        w = face.boundingBox.width;
+                        h = face.boundingBox.height;
+                    } else if (fallbackRegion) {
+                        x = img.width * fallbackRegion.x;
+                        y = img.height * fallbackRegion.y;
+                        w = img.width * fallbackRegion.w;
+                        h = img.height * fallbackRegion.h;
+                    } else {
+                        x = img.width * 0.25;
+                        y = img.height * 0.15;
+                        w = img.width * 0.5;
+                        h = img.height * 0.7;
+                    }
+                    var pad = Math.min(w, h) * 0.15;
+                    x = Math.max(0, x - pad);
+                    y = Math.max(0, y - pad);
+                    w = Math.min(img.width - x, w + pad * 2);
+                    h = Math.min(img.height - y, h + pad * 2);
+                    var out = document.createElement('canvas');
+                    out.width = 64;
+                    out.height = 64;
+                    out.getContext('2d').drawImage(img, x, y, w, h, 0, 0, 64, 64);
+                    resolve(out);
+                });
+            };
+            img.src = dataUrl;
+        });
+    }
+
+    function grayscaleVector(canvas) {
+        var ctx = canvas.getContext('2d');
+        var data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        var vec = [];
+        for (var i = 0; i < data.length; i += 4) {
+            vec.push((data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) / 255);
+        }
+        return vec;
+    }
+
+    function compareVectors(a, b) {
+        var meanA = 0;
+        var meanB = 0;
+        var i;
+        for (i = 0; i < a.length; i++) {
+            meanA += a[i];
+            meanB += b[i];
+        }
+        meanA /= a.length;
+        meanB /= b.length;
+        var num = 0;
+        var denA = 0;
+        var denB = 0;
+        for (i = 0; i < a.length; i++) {
+            var da = a[i] - meanA;
+            var db = b[i] - meanB;
+            num += da * db;
+            denA += da * da;
+            denB += db * db;
+        }
+        if (denA === 0 || denB === 0) {
+            return 0;
+        }
+        var corr = num / Math.sqrt(denA * denB);
+        return Math.max(0, Math.min(100, Math.round((corr + 1) * 50)));
+    }
+
+    function computeMatchScore(idData, faceData) {
+        var idRegion = {x: 0.08, y: 0.18, w: 0.32, h: 0.62};
+        return Promise.all([
+            cropFaceFromImage(idData, idRegion),
+            cropFaceFromImage(faceData, null)
+        ]).then(function(canvases) {
+            return compareVectors(grayscaleVector(canvases[0]), grayscaleVector(canvases[1]));
+        });
+    }
+
+    function faceRatio(videoEl, face) {
+        if (!face || !face.boundingBox || !videoEl.videoWidth) {
+            return 0;
+        }
+        return face.boundingBox.width / videoEl.videoWidth;
+    }
+
+    function rutMatchesProfile(inputRut) {
+        if (!initConfig.comparerut || !initConfig.profilerut) {
+            return true;
+        }
+        return IdOcr.normalizeRutInput(inputRut) === IdOcr.normalizeRutInput(initConfig.profilerut);
+    }
+
+    function updateOcrValidation(strings) {
+        var rut = $('#proctor-ocr-rut').val().trim();
+        var name = $('#proctor-ocr-name').val().trim();
+        var valid = IdOcr.validateRut(rut) && name.length >= 3;
+        var feedback = $('#proctor-ocr-feedback');
+        feedback.removeClass('text-danger text-success text-warning');
+        if (!rut) {
+            feedback.text('');
+        } else if (!IdOcr.validateRut(rut)) {
+            feedback.text(strings[12]).addClass('text-danger');
+            valid = false;
+        } else if (!rutMatchesProfile(rut)) {
+            feedback.text(strings[15]).addClass('text-danger');
+            valid = false;
+        } else {
+            feedback.text(strings[13]).addClass('text-success');
+        }
+        $('#proctor-ocr-continue').prop('disabled', !valid);
+        return valid;
+    }
+
+    function runOcrStep(strings) {
+        showStep('ocr');
+        $('#proctor-ocr-loading').removeClass('d-none');
+        $('#proctor-ocr-form').addClass('d-none');
+        $('#proctor-ocr-preview').attr('src', idImageData);
+        $('#proctor-ocr-rut').val('');
+        $('#proctor-ocr-name').val('');
+        $('#proctor-ocr-feedback').text('');
+
+        IdOcr.run(idImageData).then(function(result) {
+            verifyDetail.ocr = result.ocr || {};
+            verifyDetail.ocrauto = {
+                rut: result.rut,
+                fullname: result.fullname,
+                rutvalid: result.rutvalid
+            };
+            $('#proctor-ocr-rut').val(result.rutdisplay || result.rut || initConfig.profilerutdisplay || '');
+            $('#proctor-ocr-name').val(result.fullname || '');
+            $('#proctor-ocr-loading').addClass('d-none');
+            $('#proctor-ocr-form').removeClass('d-none');
+            if (!result.rut && !result.fullname) {
+                $('#proctor-ocr-feedback').text(strings[14]).addClass('text-warning').removeClass('text-success text-danger');
+            }
+            updateOcrValidation(strings);
+        }).catch(function() {
+            $('#proctor-ocr-loading').addClass('d-none');
+            $('#proctor-ocr-form').removeClass('d-none');
+            $('#proctor-ocr-feedback').text(strings[14]).addClass('text-warning');
+            updateOcrValidation(strings);
+        });
+    }
+
+    function proceedToLiveness(strings) {
+        var rut = $('#proctor-ocr-rut').val().trim();
+        var fullname = $('#proctor-ocr-name').val().trim();
+        if (!updateOcrValidation(strings)) {
+            return;
+        }
+        verifyDetail.rut = IdOcr.normalizeRutInput(rut);
+        verifyDetail.fullname = fullname;
+        verifyDetail.rutvalid = IdOcr.validateRut(verifyDetail.rut);
+
+        var faceVideo = document.getElementById('proctor-face-video');
+        startCamera(faceVideo, 'user').then(function() {
+            showStep('liveness');
+            runLiveness(faceVideo, strings, function() {
+                showReview(strings);
+            });
+        });
+    }
+
+    function runLivenessManual(videoEl, strings, onComplete) {
+        var stepIndex = 0;
+        var progressEl = $('#proctor-liveness-progress');
+        var instructionEl = $('#proctor-liveness-instruction');
+        var hintEl = $('#proctor-liveness-hint');
+        verifyDetail.livenesspassed = false;
+        verifyDetail.livenesssteps = [];
+        verifyDetail.livenessmode = 'manual';
+
+        function stepLabel(key) {
+            switch (key) {
+                case 'center': return strings[1];
+                case 'closer': return strings[2];
+                case 'farther': return strings[3];
+                case 'turn': return strings[4];
+                default: return '';
+            }
+        }
+
+        function advance() {
+            if (stepIndex >= LIVENESS_STEPS.length) {
+                verifyDetail.livenesspassed = true;
+                faceImageData = captureVideoFrame(videoEl);
+                stopCamera();
+                onComplete();
+                return;
+            }
+            var step = LIVENESS_STEPS[stepIndex];
+            instructionEl.text(stepLabel(step.key));
+            hintEl.text(strings[6]);
+            progressEl.css('width', Math.round((stepIndex / LIVENESS_STEPS.length) * 100) + '%');
+            verifyDetail.livenesssteps.push({step: step.key, mode: 'manual'});
+            stepIndex += 1;
+            setTimeout(advance, 2800);
+        }
+
+        instructionEl.text(stepLabel('center'));
+        hintEl.text(strings[11] || strings[6]);
+        setTimeout(advance, 2800);
+    }
+
+    function runLiveness(videoEl, strings, onComplete) {
+        if (!hasFaceDetector()) {
+            runLivenessManual(videoEl, strings, onComplete);
+            return;
+        }
+        verifyDetail.livenessmode = 'facedetector';
+        var stepIndex = 0;
+        var baselineX = null;
+        var progressEl = $('#proctor-liveness-progress');
+        var instructionEl = $('#proctor-liveness-instruction');
+        var hintEl = $('#proctor-liveness-hint');
+        verifyDetail.livenesspassed = false;
+        verifyDetail.livenesssteps = [];
+
+        function setProgress(pct) {
+            progressEl.css('width', pct + '%').attr('aria-valuenow', pct);
+        }
+
+        function stepLabel(step) {
+            switch (step.key) {
+                case 'center': return strings[1];
+                case 'closer': return strings[2];
+                case 'farther': return strings[3];
+                case 'turn': return strings[4];
+                default: return '';
+            }
+        }
+
+        function nextStep() {
+            if (stepIndex >= LIVENESS_STEPS.length) {
+                verifyDetail.livenesspassed = true;
+                faceImageData = captureVideoFrame(videoEl);
+                stopCamera();
+                onComplete();
+                return;
+            }
+            var step = LIVENESS_STEPS[stepIndex];
+            instructionEl.text(stepLabel(step));
+            hintEl.text('');
+            setProgress(Math.round((stepIndex / LIVENESS_STEPS.length) * 100));
+        }
+
+        nextStep();
+
+        livenessTimer = setInterval(function() {
+            if (!videoEl.videoWidth) {
+                return;
+            }
+            var step = LIVENESS_STEPS[stepIndex];
+            if (!step) {
+                return;
+            }
+
+            detectFaceInSource(videoEl).then(function(face) {
+                if (!face) {
+                    hintEl.text(strings[5]);
+                    return;
+                }
+                var ratio = faceRatio(videoEl, face);
+                var ok = ratio >= step.minRatio && ratio <= step.maxRatio;
+                if (step.turn && face.boundingBox) {
+                    var centerX = face.boundingBox.x + face.boundingBox.width / 2;
+                    if (baselineX === null) {
+                        baselineX = centerX;
+                    }
+                    ok = ok && Math.abs(centerX - baselineX) > videoEl.videoWidth * 0.06;
+                }
+                if (ok) {
+                    verifyDetail.livenesssteps.push({step: step.key, ratio: ratio});
+                    stepIndex += 1;
+                    baselineX = null;
+                    setProgress(Math.round((stepIndex / LIVENESS_STEPS.length) * 100));
+                    if (stepIndex >= LIVENESS_STEPS.length) {
+                        verifyDetail.livenesspassed = true;
+                        faceImageData = captureVideoFrame(videoEl);
+                        stopCamera();
+                        onComplete();
+                    } else {
+                        instructionEl.text(stepLabel(LIVENESS_STEPS[stepIndex]));
+                        hintEl.text(strings[6]);
+                    }
+                } else if (step.key === 'closer') {
+                    hintEl.text(strings[7]);
+                } else if (step.key === 'farther') {
+                    hintEl.text(strings[8]);
+                } else if (step.key === 'turn') {
+                    hintEl.text(strings[9]);
+                } else {
+                    hintEl.text(strings[5]);
+                }
+            });
+        }, 400);
+    }
+
+    function showReview(strings) {
+        computeMatchScore(idImageData, faceImageData).then(function(score) {
+            verifyDetail.matchscore = score;
+            verifyDetail.browser = navigator.userAgent;
+            verifyDetail.facedetector = hasFaceDetector();
+            $('#proctor-preview-id').attr('src', idImageData);
+            $('#proctor-preview-face').attr('src', faceImageData);
+            $('#proctor-review-rut').text(verifyDetail.rut || '—');
+            $('#proctor-review-name').text(verifyDetail.fullname || '—');
+            var msg = strings[10].replace('{$a}', score);
+            var resultEl = $('#proctor-match-result');
+            resultEl.text(msg);
+            resultEl.toggleClass('text-success', score >= 55);
+            resultEl.toggleClass('text-danger', score < 55);
+            showStep('review');
+        });
+    }
+
+    function bindEvents(strings) {
+        $('#proctor-consent-check').on('change', function() {
+            $('#proctor-start-btn').prop('disabled', !this.checked);
+        });
+
+        $('#proctor-start-btn').on('click', function() {
+            var video = document.getElementById('proctor-id-video');
+            startCamera(video, 'environment').then(function() {
+                showStep('idcard');
+            });
+        });
+
+        $('#proctor-id-back').on('click', function() {
+            stopCamera();
+            showStep('intro');
+        });
+
+        $('#proctor-id-capture').on('click', function() {
+            var video = document.getElementById('proctor-id-video');
+            idImageData = captureVideoFrame(video);
+            stopCamera();
+            runOcrStep(strings);
+        });
+
+        $('#proctor-ocr-back').on('click', function() {
+            var video = document.getElementById('proctor-id-video');
+            startCamera(video, 'environment').then(function() {
+                showStep('idcard');
+            });
+        });
+
+        $('#proctor-ocr-rut, #proctor-ocr-name').on('input', function() {
+            updateOcrValidation(strings);
+        });
+
+        $('#proctor-ocr-continue').on('click', function() {
+            proceedToLiveness(strings);
+        });
+
+        $('#proctor-review-retry').on('click', function() {
+            idImageData = '';
+            faceImageData = '';
+            verifyDetail = {};
+            var video = document.getElementById('proctor-id-video');
+            startCamera(video, 'environment').then(function() {
+                showStep('idcard');
+            });
+        });
+
+        $('#proctor-review-submit').on('click', function() {
+            var btn = $(this);
+            btn.prop('disabled', true);
+            Ajax.call([{
+                methodname: 'local_moodle_proctor_submit_identity',
+                args: {
+                    courseid: initConfig.courseid,
+                    consent: true,
+                    idimage: idImageData,
+                    faceimage: faceImageData,
+                    verifydetail: JSON.stringify(verifyDetail)
+                }
+            }])[0].then(function() {
+                showStep('done');
+            }).catch(function(err) {
+                btn.prop('disabled', false);
+                Notification.addNotification({
+                    message: err.message || 'Verification failed',
+                    type: 'error'
+                });
+            });
+        });
+    }
+
+    return {
+        init: function(config) {
+            if (typeof config === 'number') {
+                initConfig.courseid = config;
+            } else if (config && typeof config === 'object') {
+                initConfig = $.extend({}, initConfig, config);
+            }
+            getStrings([
+                'identity_liveness_center',
+                'identity_liveness_closer',
+                'identity_liveness_farther',
+                'identity_liveness_turn',
+                'identity_liveness_noface',
+                'identity_liveness_ok',
+                'identity_liveness_move_closer',
+                'identity_liveness_move_farther',
+                'identity_liveness_turn_head',
+                'identity_match_score',
+                'identity_liveness_manual_hint',
+                'identity_ocr_rut_invalid',
+                'identity_ocr_rut_valid',
+                'identity_ocr_failed',
+                'identity_ocr_rut_mismatch'
+            ]).then(function(strings) {
+                bindEvents(strings);
+            });
+        }
+    };
+});

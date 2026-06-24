@@ -20,6 +20,12 @@ $settings = new admin_settingpage('local_moodle_proctor_settings', get_string('p
 if ($ADMIN->fulltree) {
     $ADMIN->add('localplugins', $settings);
 
+    local_moodle_proctor_add_author_settings(
+        $settings,
+        'local_moodle_proctor',
+        'https://github.com/Johnrivera7/moodle_proctor'
+    );
+
     $settings->add(new admin_setting_heading(
         'local_moodle_proctor/storage_heading',
         get_string('settings_storage', 'local_moodle_proctor'),
@@ -30,8 +36,24 @@ if ($ADMIN->fulltree) {
         'local_moodle_proctor/storagepath',
         get_string('settings_storagepath', 'local_moodle_proctor'),
         get_string('settings_storagepath_desc', 'local_moodle_proctor'),
-        '/mnt/huawei-sfs/proctor',
+        '/mnt/proctoring/{moodlehost}',
         PARAM_PATH
+    ));
+
+    $resolvedpath = local_moodle_proctor_resolve_storage_path(
+        (string) get_config('local_moodle_proctor', 'storagepath') ?: '/mnt/proctoring/{moodlehost}'
+    );
+    $storagecheck = (new \local_moodle_proctor\storage_manager())->verify();
+    $storagemsg = $storagecheck['ok']
+        ? get_string('storage_resolved_ok', 'local_moodle_proctor', $resolvedpath)
+        : get_string('storage_resolved_fail', 'local_moodle_proctor', (object) [
+            'path' => $resolvedpath,
+            'error' => $storagecheck['message'],
+        ]);
+    $settings->add(new admin_setting_description(
+        'local_moodle_proctor/storage_status',
+        get_string('settings_storage_status', 'local_moodle_proctor'),
+        $storagemsg
     ));
 
     $settings->add(new admin_setting_heading(
@@ -83,6 +105,62 @@ if ($ADMIN->fulltree) {
         get_string('settings_consenttext_desc', 'local_moodle_proctor'),
         get_string('settings_consenttext_default', 'local_moodle_proctor'),
         PARAM_RAW
+    ));
+
+    $settings->add(new admin_setting_configtext(
+        'local_moodle_proctor/facematchthreshold',
+        get_string('settings_facematchthreshold', 'local_moodle_proctor'),
+        get_string('settings_facematchthreshold_desc', 'local_moodle_proctor'),
+        55,
+        PARAM_INT
+    ));
+
+    $settings->add(new admin_setting_heading(
+        'local_moodle_proctor/rut_heading',
+        get_string('settings_rut_heading', 'local_moodle_proctor'),
+        get_string('settings_rut_heading_desc', 'local_moodle_proctor')
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'local_moodle_proctor/createrutfield',
+        get_string('settings_createrutfield', 'local_moodle_proctor'),
+        get_string('settings_createrutfield_desc', 'local_moodle_proctor'),
+        1
+    ));
+
+    $settings->add(new admin_setting_configtext(
+        'local_moodle_proctor/rutprofileshortname',
+        get_string('settings_rutprofileshortname', 'local_moodle_proctor'),
+        get_string('settings_rutprofileshortname_desc', 'local_moodle_proctor'),
+        'rut',
+        PARAM_ALPHANUMEXT
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'local_moodle_proctor/requirerutprofile',
+        get_string('settings_requirerutprofile', 'local_moodle_proctor'),
+        get_string('settings_requirerutprofile_desc', 'local_moodle_proctor'),
+        1
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'local_moodle_proctor/comparerutprofile',
+        get_string('settings_comparerutprofile', 'local_moodle_proctor'),
+        get_string('settings_comparerutprofile_desc', 'local_moodle_proctor'),
+        1
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'local_moodle_proctor/syncrutfromid',
+        get_string('settings_syncrutfromid', 'local_moodle_proctor'),
+        get_string('settings_syncrutfromid_desc', 'local_moodle_proctor'),
+        1
+    ));
+
+    $settings->add(new admin_setting_description(
+        'local_moodle_proctor/rutfield_status',
+        get_string('settings_rutfield_status', 'local_moodle_proctor'),
+        \local_moodle_proctor\profile_rut_manager::field_status_html()
     ));
 
     $settings->add(new admin_setting_heading(

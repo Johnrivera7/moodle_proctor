@@ -1,0 +1,26 @@
+.proctor-author-card {
+    background: linear-gradient(135deg, #f8f9fc 0%, #eef2f8 100%);
+    border: 1px solid #d0d9e8;
+    border-left: 4px solid #1a5490;
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    margin: 0 0 1.25rem;
+    max-width: 640px;
+}
+
+.proctor-author-card .proctor-author-name {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #1a2744;
+    margin: 0 0 0.35rem;
+}
+
+.proctor-author-card .proctor-author-meta {
+    margin: 0;
+    color: #495057;
+    line-height: 1.6;
+}
+
+.proctor-author-card a {
+    font-weight: 600;
+}

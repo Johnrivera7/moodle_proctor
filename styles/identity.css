@@ -1,0 +1,131 @@
+.proctor-identity-enrollment {
+    max-width: 720px;
+}
+
+.proctor-camera-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 640px;
+    margin: 0 auto 1rem;
+    background: #111;
+    border-radius: 8px;
+    overflow: hidden;
+    aspect-ratio: 4 / 3;
+}
+
+.proctor-camera-wrap video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.proctor-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.proctor-id-frame {
+    position: absolute;
+    inset: 8%;
+    border: 2px solid rgba(255, 255, 255, 0.85);
+    border-radius: 8px;
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+}
+
+.proctor-id-zone {
+    position: absolute;
+    border: 2px dashed rgba(255, 255, 255, 0.9);
+    color: #fff;
+    font-size: 0.65rem;
+    padding: 2px 4px;
+    background: rgba(0, 0, 0, 0.35);
+    line-height: 1.2;
+}
+
+.proctor-id-photo {
+    left: 10%;
+    top: 22%;
+    width: 28%;
+    height: 52%;
+}
+
+.proctor-id-rut {
+    right: 10%;
+    top: 58%;
+    width: 48%;
+    height: 12%;
+}
+
+.proctor-id-name {
+    right: 10%;
+    top: 28%;
+    width: 48%;
+    height: 24%;
+}
+
+.proctor-face-oval {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 55%;
+    height: 72%;
+    transform: translate(-50%, -50%);
+    border: 3px solid rgba(255, 255, 255, 0.9);
+    border-radius: 50%;
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
+}
+
+.proctor-face-guide-h,
+.proctor-face-guide-v {
+    position: absolute;
+    background: rgba(255, 255, 255, 0.35);
+}
+
+.proctor-face-guide-h {
+    left: 15%;
+    right: 15%;
+    top: 50%;
+    height: 1px;
+}
+
+.proctor-face-guide-v {
+    top: 15%;
+    bottom: 15%;
+    left: 50%;
+    width: 1px;
+}
+
+.proctor-hint {
+    text-align: center;
+    font-weight: 600;
+    min-height: 1.5em;
+}
+
+.proctor-preview {
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    max-height: 220px;
+    object-fit: contain;
+    background: #f8f9fa;
+}
+
+.proctor-ocr-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 160px;
+    text-align: center;
+}
+
+.proctor-review-data dt {
+    font-weight: 600;
+}
+
+@media (max-width: 576px) {
+    .proctor-id-zone {
+        font-size: 0.55rem;
+    }
+}

@@ -49,4 +49,14 @@ $functions = [
         'loginrequired' => true,
         'capabilities' => 'mod/quiz:attempt',
     ],
+    'local_moodle_proctor_submit_identity' => [
+        'classname' => 'local_moodle_proctor\external\submit_identity',
+        'methodname' => 'execute',
+        'classpath' => '',
+        'description' => 'Submit identity verification enrollment.',
+        'type' => 'write',
+        'ajax' => true,
+        'loginrequired' => true,
+        'capabilities' => 'local/moodle_proctor:enroll',
+    ],
 ];

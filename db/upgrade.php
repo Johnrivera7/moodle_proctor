@@ -20,5 +20,42 @@ function xmldb_local_moodle_proctor_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026061600, 'local', 'moodle_proctor');
     }
 
+    if ($oldversion < 2026062400) {
+        $table = new xmldb_table('local_moodle_proctor_enroll');
+        $fields = [
+            new xmldb_field('idphotopath', XMLDB_TYPE_CHAR, '255', null, null, null, null, 'photopath'),
+            new xmldb_field('faceverified', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'idphotopath'),
+            new xmldb_field('facematchscore', XMLDB_TYPE_NUMBER, '5, 2', null, null, null, null, 'faceverified'),
+            new xmldb_field('verifydetail', XMLDB_TYPE_TEXT, null, null, null, null, null, 'facematchscore'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026062400, 'local', 'moodle_proctor');
+    }
+
+    if ($oldversion < 2026062500) {
+        $table = new xmldb_table('local_moodle_proctor_enroll');
+        $fields = [
+            new xmldb_field('idrut', XMLDB_TYPE_CHAR, '12', null, null, null, null, 'idphotopath'),
+            new xmldb_field('idfullname', XMLDB_TYPE_CHAR, '255', null, null, null, null, 'idrut'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026062500, 'local', 'moodle_proctor');
+    }
+
+    if ($oldversion < 2026062510) {
+        if (get_config('local_moodle_proctor', 'createrutfield') !== '0') {
+            \local_moodle_proctor\profile_rut_manager::ensure_field();
+        }
+        upgrade_plugin_savepoint(true, 2026062510, 'local', 'moodle_proctor');
+    }
+
     return true;
 }

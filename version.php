@@ -16,9 +16,9 @@ defined('MOODLE_INTERNAL') || die();
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 $plugin->component   = 'local_moodle_proctor';
-$plugin->version     = 2026061600;
+$plugin->version     = 2026062510;
 $plugin->requires    = 2026042000; // Moodle 5.2.
 $plugin->supported   = [502, 503]; // Moodle 5.2 – 5.3.
 $plugin->maturity    = MATURITY_STABLE;
-$plugin->release     = '1.1.0-moodle52';
+$plugin->release     = '1.4.0-moodle52';
 $plugin->dependencies = [];

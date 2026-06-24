@@ -1,9 +1,9 @@
 <?php
 require_once(__DIR__ . '/../../config.php');
-require_once($CFG->libdir . '/adminlib.php');
 
 use local_moodle_proctor\enrollment_manager;
-use local_moodle_proctor\storage_manager;
+use local_moodle_proctor\profile_rut_manager;
+use local_moodle_proctor\rut_helper;
 
 require_login();
 
@@ -19,75 +19,46 @@ $PAGE->set_url(new moodle_url('/local/moodle_proctor/enrollment.php', ['courseid
 $PAGE->set_context($context);
 $PAGE->set_title(get_string('enrollment_title', 'local_moodle_proctor'));
 $PAGE->set_heading(get_string('enrollment_heading', 'local_moodle_proctor'));
-$PAGE->requires->js_call_amd('local_moodle_proctor/enrollment', 'init');
+$PAGE->requires->css('/local/moodle_proctor/styles/identity.css');
 
 $config = local_moodle_proctor_get_config();
 $manager = new enrollment_manager();
 $existing = $manager->get($USER->id, $courseid);
+$complete = $existing && $manager->is_complete($USER->id, $courseid);
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && confirm_sesskey()) {
-    $consent = optional_param('consent', 0, PARAM_INT);
-    $photo = optional_param('photo', '', PARAM_RAW);
+profile_rut_manager::ensure_field();
+$profilerut = profile_rut_manager::get_user_rut((int) $USER->id);
+$profilerutdisplay = $profilerut !== '' ? rut_helper::format_display($profilerut) : '';
 
-    if (!$consent) {
-        redirect($PAGE->url, get_string('enrollment_pending', 'local_moodle_proctor'), null, \core\output\notification::NOTIFY_ERROR);
-    }
+$initconfig = [
+    'courseid' => $courseid,
+    'profilerut' => $profilerut,
+    'profilerutdisplay' => $profilerutdisplay,
+    'comparerut' => !empty($config->comparerutprofile),
+    'syncrut' => !empty($config->syncrutfromid),
+    'requirerut' => !empty($config->requirerutprofile),
+];
 
-    $binary = null;
-    if ($photo !== '') {
-        $binary = base64_decode(preg_replace('#^data:image/\w+;base64,#', '', $photo));
-    }
-
-    $storage = new storage_manager();
-    if (!$storage->is_ready()) {
-        throw new moodle_exception('storage_notready', 'local_moodle_proctor');
-    }
-
-    $manager->save($USER->id, $courseid, true, $binary);
-    redirect($PAGE->url, get_string('enrollment_success', 'local_moodle_proctor'), null, \core\output\notification::NOTIFY_SUCCESS);
-}
+$PAGE->requires->js_call_amd('local_moodle_proctor/identity_verification', 'init', [$initconfig]);
 
 echo $OUTPUT->header();
 
-if ($existing && $manager->is_complete($USER->id, $courseid)) {
+if ($complete) {
     echo $OUTPUT->notification(get_string('enrollment_complete', 'local_moodle_proctor'), 'success');
 }
 
-echo $OUTPUT->box(format_text($config->consenttext ?: get_string('settings_consenttext_default', 'local_moodle_proctor'), FORMAT_HTML));
+$data = (object) [
+    'complete' => $complete,
+    'consenttext' => format_text(
+        $config->consenttext ?: get_string('settings_consenttext_default', 'local_moodle_proctor'),
+        FORMAT_HTML
+    ),
+    'courseid' => $courseid,
+    'sesskey' => sesskey(),
+    'hasprofilerut' => $profilerut !== '',
+    'profilerutdisplay' => $profilerutdisplay,
+];
 
-echo html_writer::start_tag('form', ['method' => 'post', 'id' => 'proctor-enrollment-form']);
-echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
-echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'photo', 'id' => 'proctor-photo-data', 'value' => '']);
-
-echo html_writer::start_div('proctor-enrollment-video mb-3');
-echo html_writer::tag('video', '', ['id' => 'proctor-enrollment-video', 'autoplay' => 'autoplay', 'playsinline' => 'playsinline', 'width' => '320', 'height' => '240']);
-echo html_writer::end_div();
-
-echo html_writer::tag('button', get_string('enrollment_capture', 'local_moodle_proctor'), [
-    'type' => 'button',
-    'class' => 'btn btn-secondary mb-3',
-    'id' => 'proctor-capture-btn',
-]);
-
-echo html_writer::start_div('form-check mb-3');
-echo html_writer::empty_tag('input', [
-    'type' => 'checkbox',
-    'class' => 'form-check-input',
-    'name' => 'consent',
-    'id' => 'proctor-consent',
-    'value' => '1',
-]);
-echo html_writer::tag('label', get_string('enrollment_consent', 'local_moodle_proctor'), [
-    'class' => 'form-check-label',
-    'for' => 'proctor-consent',
-]);
-echo html_writer::end_div();
-
-echo html_writer::empty_tag('input', [
-    'type' => 'submit',
-    'class' => 'btn btn-primary',
-    'value' => get_string('enrollment_submit', 'local_moodle_proctor'),
-]);
-echo html_writer::end_tag('form');
+echo $OUTPUT->render_from_template('local_moodle_proctor/enrollment', $data);
 
 echo $OUTPUT->footer();

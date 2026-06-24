@@ -23,10 +23,33 @@ class storage_manager {
     }
 
     /**
+     * Create storage directory if missing.
+     *
+     * @return bool
+     */
+    public function ensure_directory_exists(): bool {
+        if ($this->basepath === '') {
+            return false;
+        }
+        if (!is_dir($this->basepath)) {
+            if (!@mkdir($this->basepath, 0770, true) && !is_dir($this->basepath)) {
+                return false;
+            }
+        }
+        return is_dir($this->basepath);
+    }
+
+    /**
      * @return bool
      */
     public function is_ready(): bool {
-        return !empty($this->basepath) && is_dir($this->basepath) && is_writable($this->basepath);
+        if ($this->basepath === '') {
+            return false;
+        }
+        if (!$this->ensure_directory_exists()) {
+            return false;
+        }
+        return is_writable($this->basepath);
     }
 
     /**
@@ -42,11 +65,13 @@ class storage_manager {
      * @return array{ok: bool, message: string}
      */
     public function verify(): array {
-        if (empty($this->basepath)) {
+        if ($this->basepath === '') {
             return ['ok' => false, 'message' => get_string('storage_notconfigured', 'local_moodle_proctor')];
         }
         if (!is_dir($this->basepath)) {
-            return ['ok' => false, 'message' => get_string('storage_notdir', 'local_moodle_proctor')];
+            if (!$this->ensure_directory_exists()) {
+                return ['ok' => false, 'message' => get_string('storage_createfailed', 'local_moodle_proctor', $this->basepath)];
+            }
         }
         if (!is_writable($this->basepath)) {
             return ['ok' => false, 'message' => get_string('storage_notwritable', 'local_moodle_proctor')];
@@ -131,6 +156,15 @@ class storage_manager {
      */
     public function enrollment_photo_path(int $userid, int $courseid): string {
         return 'enrollments/' . $userid . '/course_' . $courseid . '/reference.jpg';
+    }
+
+    /**
+     * @param int $userid
+     * @param int $courseid
+     * @return string
+     */
+    public function enrollment_id_photo_path(int $userid, int $courseid): string {
+        return 'enrollments/' . $userid . '/course_' . $courseid . '/id_card.jpg';
     }
 
     /**
