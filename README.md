@@ -7,7 +7,7 @@
 [![Version](https://img.shields.io/badge/Version-1.0.0-informational?style=flat-square)](version.php)
 [![Status](https://img.shields.io/badge/Status-Manual%20testing-yellow?style=flat-square)](#-checklist-de-pruebas)
 
-Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle. Alternativa open source con almacenamiento en **disco compartido (Huawei SFS)**, worker **Python** separado y extensión **Chromium** opcional.
+Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle con almacenamiento en **disco compartido montado**, worker **Python** opcional y extensión **Chromium** opcional.
 
 | | |
 |---|---|
@@ -15,6 +15,8 @@ Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle. Alternativa open
 | **Componente** | `local_moodle_proctor` |
 | **Instalación** | `local/moodle_proctor/` |
 | **Repositorio** | https://github.com/Johnrivera7/moodle_proctor |
+
+> **Rama activa (Moodle 5.2+):** [`MOODLE_52`](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_52)
 
 ---
 
@@ -25,10 +27,54 @@ Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle. Alternativa open
 | 🧠 | [**moodle_proctor**](https://github.com/Johnrivera7/moodle_proctor) | `local_moodle_proctor` | `local/moodle_proctor/` |
 | 📝 | [**moodle_quizaccess_proctor**](https://github.com/Johnrivera7/moodle_quizaccess_proctor) | `quizaccess_moodle_proctor` | `mod/quiz/accessrule/moodle_proctor/` |
 | 🧩 | [**moodle_block_proctor**](https://github.com/Johnrivera7/moodle_block_proctor) | `block_moodle_proctor` | `blocks/moodle_proctor/` |
-| 🐍 | [**moodle_proctor_python**](https://github.com/Johnrivera7/moodle_proctor_python) | Worker OpenCV | Servidor Huawei |
+| 🐍 | [**moodle_proctor_python**](https://github.com/Johnrivera7/moodle_proctor_python) | Worker OpenCV | Mismo servidor o disco compartido |
 | 🌐 | [**moodle_proctor_extension**](https://github.com/Johnrivera7/moodle_proctor_extension) | Extensión Chrome MV3 | Navegador estudiante |
 
-> Instalar **en ese orden**. El worker Python y la extensión son **opcionales** para la primera prueba.
+> Instalar **en ese orden**. Python y extensión son **opcionales**.
+
+---
+
+## Arquitectura (cola JSON en disco)
+
+**No hay API HTTP** entre Moodle y Python. Todo pasa por una **ruta montada y escribible** — da igual el proveedor (AWS EFS, Azure Files, GCP Filestore, NFS on‑premise, disco local, etc.).
+
+```mermaid
+flowchart LR
+    subgraph moodle [Moodle PHP]
+        CORE[local_moodle_proctor]
+        QUIZ[quizaccess_moodle_proctor]
+    end
+
+    subgraph disk [Disco compartido]
+        ENR[enrollments/]
+        SES[sessions/]
+        Q[analysis_queue/]
+        R[analysis_results/]
+    end
+
+    subgraph opt [Opcional]
+        PY[Worker Python]
+    end
+
+    QUIZ --> CORE
+    CORE --> ENR
+    CORE --> SES
+    CORE --> Q
+    Q --> PY
+    PY --> R
+    R --> CORE
+```
+
+### Nombrado de archivos (IDs de Moodle, no hashes)
+
+| Archivo | Convención | Referencia |
+|---------|------------|------------|
+| `enrollments/{userid}/course_{courseid}/reference.jpg` | usuario + curso | enrollment |
+| `sessions/{courseid}/{quizid}/{attemptid}/snap_{NNNN}.jpg` | intento + secuencia | snapshot |
+| `analysis_queue/job_{snapshotid}.json` | ID del snapshot | BD Moodle |
+| `analysis_results/result_{snapshotid}.json` | mismo ID | BD Moodle |
+
+El JSON del job incluye la **ruta absoluta** a la imagen; Python la abre directamente.
 
 ---
 
@@ -39,7 +85,7 @@ Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle. Alternativa open
 | Moodle | **4.5+** (`2024100700`) | ✅ |
 | PHP | **8.1+** | ✅ |
 | Extensiones PHP | `json`, `fileinfo`, `curl` | ✅ |
-| Disco compartido (SFS) | Montado en todos los nodos web | ✅ |
+| Disco compartido / ruta montada | Escritura por usuario web | ✅ |
 | Python | **3.9+** + OpenCV | ⚪ Opcional |
 | Chromium + extensión | MV3 | ⚪ Opcional |
 | HTTPS | Recomendado (webcam) | ⚠️ Fuerte |
@@ -49,12 +95,12 @@ Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle. Alternativa open
 ## Características
 
 - ✅ **Enrollment de proctoring** — consentimiento GDPR + foto de referencia
-- ✅ **Almacenamiento SFS** — ruta configurable, sin S3 ni blobs en BD
+- ✅ **Almacenamiento en disco** — ruta configurable, sin blobs en BD
 - ✅ **Captura webcam** durante cuestionarios (intervalo configurable)
 - ✅ **Incidencias** — pestaña oculta, foco, cámara, copiar/pegar
 - ✅ **Informes** por curso, usuario y sesión
-- ✅ **Cola Python** — detección multi-cara (repo separado)
-- ✅ **Extensión Chromium** — browser lock (repo separado)
+- ✅ **Cola Python** — detección multi-cara (repo separado, opcional)
+- ✅ **Extensión Chromium** — browser lock (repo separado, opcional)
 - ✅ **Privacy API** + tareas de limpieza
 
 ---
@@ -92,16 +138,18 @@ git clone -b MOODLE_45 https://github.com/Johnrivera7/moodle_block_proctor.git m
 
 | Ajuste | Ejemplo |
 |--------|---------|
-| **Storage path** | `/mnt/huawei-sfs/proctor` |
+| **Storage path** | `/mnt/proctor` o `/mnt/storage/{moodlehost}` |
 | **Capture interval** | `30` segundos |
 | **Require enrollment** | Sí |
 | **Python analysis** | No (primera prueba) |
 
 ```bash
-sudo mkdir -p /mnt/huawei-sfs/proctor
-sudo chown www-data:www-data /mnt/huawei-sfs/proctor
-sudo chmod 770 /mnt/huawei-sfs/proctor
+sudo mkdir -p /mnt/proctor
+sudo chown www-data:www-data /mnt/proctor
+sudo chmod 770 /mnt/proctor
 ```
+
+La **misma ruta** debe estar montada en todos los nodos web y ser legible/escribible por el worker Python si lo usa.
 
 ### 6 · Componentes opcionales
 
@@ -112,26 +160,23 @@ sudo chmod 770 /mnt/huawei-sfs/proctor
 
 ## Uso
 
-```
-Admin configura SFS
-       ↓
-Docente añade bloque "Moodle Proctor" al curso
-       ↓
-Estudiante completa enrollment (consentimiento + foto)
-       ↓
-Docente activa "Enable proctoring" en el cuestionario
-       ↓
-Estudiante intenta el quiz → webcam + capturas + incidencias
-       ↓
-Docente revisa Informes de supervisión
+```mermaid
+flowchart TD
+    A[Admin: ruta de almacenamiento] --> B[Docente: bloque en curso]
+    B --> C[Estudiante: enrollment consentimiento + foto]
+    C --> D[Docente: proctoring en quiz]
+    D --> E[Estudiante: quiz webcam + capturas]
+    E --> F[Docente: informes]
+    E -.-> G[Opcional: Python multi-cara]
+    G --> F
 ```
 
 ---
 
-## Estructura SFS
+## Estructura en disco
 
 ```
-/mnt/huawei-sfs/proctor/
+/mnt/proctor/
 ├── enrollments/{userid}/course_{courseid}/reference.jpg
 ├── sessions/{courseid}/{quizid}/{attemptid}/snap_0001.jpg
 ├── analysis_queue/job_{snapshotid}.json      ← Python (opcional)
@@ -169,11 +214,11 @@ Usa [TESTING.md](TESTING.md) para la guía paso a paso.
 | # | Prueba | ¿Listo? |
 |---|--------|---------|
 | 1 | Instalar 3 plugins sin errores | ✅ Probar |
-| 2 | Configurar ruta SFS escribible | ✅ Probar |
+| 2 | Configurar ruta de disco escribible | ✅ Probar |
 | 3 | Enrollment: consentimiento + foto | ✅ Probar |
 | 4 | Bloque muestra semáforo correcto | ✅ Probar |
 | 5 | Quiz con proctoring + preflight | ✅ Probar |
-| 6 | Capturas en SFS durante intento | ✅ Probar |
+| 6 | Capturas en disco durante intento | ✅ Probar |
 | 7 | Informes muestran sesión e incidencias | ✅ Probar |
 | 8 | Worker Python multi-cara | ⚪ Opcional |
 | 9 | Extensión browser lock | ⚪ Opcional |
@@ -186,7 +231,7 @@ Usa [TESTING.md](TESTING.md) para la guía paso a paso.
 | Ámbito | Estado |
 |--------|--------|
 | **Prueba manual en Moodle 4.5** | ✅ Sí — puedes probar ya |
-| **Producción masiva** | ⚠️ Tras validar en tu entorno Huawei |
+| **Producción masiva** | ⚠️ Tras validar en tu entorno |
 | **Moodle Marketplace** | ❌ Faltan tests PHPUnit y validator oficial |
 
 ---
@@ -195,7 +240,7 @@ Usa [TESTING.md](TESTING.md) para la guía paso a paso.
 
 | | Moodle Proctor | [quizaccess_proctoring](https://moodle.org/plugins/quizaccess_proctoring) |
 |---|----------------|---------------------------------------------------------------------------|
-| Almacenamiento | SFS configurable | moodledata + LONGTEXT |
+| Almacenamiento | Disco compartido configurable | moodledata + LONGTEXT |
 | Enrollment estudiante | ✅ | Solo admin |
 | Python local | ✅ Repo separado | ❌ |
 | API comercial | ❌ | Brain Station |
