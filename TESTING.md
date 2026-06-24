@@ -1,17 +1,17 @@
 # Guía de pruebas — Moodle Proctor (Moodle 5.2+)
 
-Checklist para validar la suite en **Moodle 5.2+** con **PHP 8.5+**.
+Checklist para validar la suite en **Moodle 5.2+** con **PHP 8.5+** — versión **1.4.0**.
 
 ---
 
 ## Antes de empezar
 
-- [ ] Moodle **5.2+** (`2026042000`) con HTTPS
+- [ ] Moodle **5.2+** (`2026042000`) con **HTTPS**
 - [ ] PHP **8.5+** con extensiones `json`, `fileinfo`, `mbstring`
 - [ ] Rama Git **`MOODLE_52`** en los 3 plugins Moodle
-- [ ] Carpeta SFS o `/tmp/moodle_proctor` escribible por el usuario web
+- [ ] Ruta de storage escribible (ej. `/tmp/moodle_proctor` o `/mnt/proctoring/{moodlehost}`)
 - [ ] Cron Moodle activo
-- [ ] Navegador Chrome/Edge/Firefox con webcam
+- [ ] Navegador móvil o PC con cámara (Chrome, Safari, Firefox)
 
 ### Clonar rama correcta
 
@@ -21,7 +21,7 @@ git clone -b MOODLE_52 https://github.com/Johnrivera7/moodle_quizaccess_proctor.
 git clone -b MOODLE_52 https://github.com/Johnrivera7/moodle_block_proctor.git
 ```
 
-### SFS de prueba (desarrollo)
+### Storage de prueba (desarrollo)
 
 ```bash
 mkdir -p /tmp/moodle_proctor && chmod 777 /tmp/moodle_proctor
@@ -36,25 +36,41 @@ Configurar en admin: **Storage path** = `/tmp/moodle_proctor`
 Orden: `local` → `quizaccess` → `block`
 
 - [ ] Notificaciones sin errores
-- [ ] Versión reportada: **1.1.0-moodle52**
+- [ ] Versión reportada: **1.4.0-moodle52**
 
 ---
 
 ## Paso 2 — Configuración admin
 
-- [ ] Storage path OK
+- [ ] Storage path OK (estado verde en ajustes)
+- [ ] Campo RUT detectado o creado
+- [ ] Comparar RUT / sincronizar desde cédula = Sí
 - [ ] Require enrollment = Sí
 - [ ] Python / extensión = No (primera prueba)
 
 ---
 
-## Paso 3–7
+## Paso 3 — Verificación de identidad
 
-Ver pasos 3–7 en la guía equivalente de la rama MOODLE_45 (flujo idéntico).
+- [ ] Bloque del curso → **Verificar identidad**
+- [ ] Captura cédula (cámara trasera en móvil)
+- [ ] OCR lee RUT y nombre (o ingreso manual)
+- [ ] Liveness facial (acercarse / alejarse)
+- [ ] RUT guardado en perfil si estaba vacío
 
 ---
 
-## Python (opcional)
+## Paso 4 — Quiz supervisado
+
+- [ ] Activar proctoring en un cuestionario
+- [ ] Intento con webcam y capturas
+- [ ] Informes muestran sesión e incidencias
+
+---
+
+## Python (opcional, mismo servidor)
+
+Ver [moodle_proctor_python README](https://github.com/Johnrivera7/moodle_proctor_python/blob/MOODLE_52/README.md).
 
 ```bash
 git clone -b MOODLE_52 https://github.com/Johnrivera7/moodle_proctor_python.git
