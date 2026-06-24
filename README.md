@@ -152,6 +152,22 @@ Ejemplo de `analysis_queue/job_42.json`:
 
 Moodle también exporta la ruta base a `/var/lib/moodle_proctor/worker.json` para que Python no la configure por separado.
 
+### Nombrado de archivos (IDs de Moodle, no hashes)
+
+Las imágenes y los JSON **no usan hashes aleatorios**. Los nombres llevan **IDs numéricos** de la base de datos de Moodle para que PHP, Python e informes apunten al mismo registro:
+
+| Archivo | Convención | ID en BD |
+|---------|------------|----------|
+| `enrollments/{userid}/course_{courseid}/id_card.jpg` | usuario + curso | enrollment |
+| `enrollments/{userid}/course_{courseid}/reference.jpg` | rostro de referencia | enrollment |
+| `sessions/{courseid}/{quizid}/{attemptid}/snap_{NNNN}.jpg` | intento + secuencia | session / snapshot |
+| `analysis_queue/job_{snapshotid}.json` | id del snapshot | `local_moodle_proctor_snapshot.id` |
+| `analysis_results/result_{snapshotid}.json` | mismo snapshot | idem |
+
+El job JSON incluye la **ruta absoluta** a la imagen (`image`) y dónde escribir el resultado (`result`). Python abre esa ruta directamente; el cron de Moodle importa el JSON por `snapshotid`.
+
+> **Cloud / proveedor:** da igual AWS, Azure, GCP, on‑premise, etc. Solo hace falta una **ruta montada y escribible** por PHP y (opcionalmente) Python — NFS, SMB, EFS, Filestore, disco local, lo que use su infraestructura.
+
 ---
 
 ## Requisitos
