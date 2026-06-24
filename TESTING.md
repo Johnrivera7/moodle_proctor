@@ -9,7 +9,7 @@ Checklist para validar la suite en **Moodle 5.2+** con **PHP 8.5+** — versión
 - [ ] Moodle **5.2+** (`2026042000`) con **HTTPS**
 - [ ] PHP **8.5+** con extensiones `json`, `fileinfo`, `mbstring`
 - [ ] Rama Git **`MOODLE_52`** en los 3 plugins Moodle
-- [ ] Ruta de storage escribible (ej. `/tmp/moodle_proctor` o `/mnt/proctoring/{moodlehost}`)
+- [ ] Ruta de storage escribible (ej. `/tmp/moodle_proctor` o `/mnt/storage/{moodlehost}`)
 - [ ] Cron Moodle activo
 - [ ] Navegador móvil o PC con cámara (Chrome, Safari, Firefox)
 

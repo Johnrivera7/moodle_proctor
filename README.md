@@ -96,17 +96,17 @@ git clone -b MOODLE_52 https://github.com/Johnrivera7/moodle_block_proctor.git m
 
 | Ajuste | Ejemplo |
 |--------|---------|
-| **Storage path** | `/mnt/proctoring/{moodlehost}` |
+| **Storage path** | `/mnt/storage/{moodlehost}` |
 | **Crear campo RUT si no existe** | Sí |
 | **Comparar RUT cédula vs perfil** | Sí |
 | **Guardar RUT desde cédula** | Sí |
 | **Capture interval** | `30` segundos |
 
 ```bash
-# Ejemplo: Moodle en https://campus.ejemplo.cl → /mnt/proctoring/campus.ejemplo.cl
-sudo mkdir -p /mnt/proctoring
-sudo chown www-data:www-data /mnt/proctoring
-sudo chmod 770 /mnt/proctoring
+# Ejemplo: Moodle en https://campus.ejemplo.cl → /mnt/storage/campus.ejemplo.cl
+sudo mkdir -p /mnt/storage
+sudo chown www-data:www-data /mnt/storage
+sudo chmod 770 /mnt/storage
 ```
 
 El plugin **crea la subcarpeta del sitio** automáticamente si tiene permisos de escritura en la ruta base.
@@ -146,7 +146,7 @@ Docente revisa Informes de supervisión
 
 ## Worker Python (opcional)
 
-Puede instalarse **en el mismo servidor donde corre Moodle**. Ver [moodle_proctor_python](https://github.com/Johnrivera7/moodle_proctor_python/tree/MOODLE_52).
+Puede instalarse **en el mismo servidor donde corre Moodle**. Debe usar **exactamente la misma ruta resuelta** que muestra el plugin local en ajustes (ej. `/mnt/storage/campus.ejemplo.cl`). Ver [moodle_proctor_python](https://github.com/Johnrivera7/moodle_proctor_python/tree/MOODLE_52).
 
 ---
 

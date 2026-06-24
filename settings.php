@@ -36,12 +36,12 @@ if ($ADMIN->fulltree) {
         'local_moodle_proctor/storagepath',
         get_string('settings_storagepath', 'local_moodle_proctor'),
         get_string('settings_storagepath_desc', 'local_moodle_proctor'),
-        '/mnt/proctoring/{moodlehost}',
+        '/mnt/storage/{moodlehost}',
         PARAM_PATH
     ));
 
     $resolvedpath = local_moodle_proctor_resolve_storage_path(
-        (string) get_config('local_moodle_proctor', 'storagepath') ?: '/mnt/proctoring/{moodlehost}'
+        (string) get_config('local_moodle_proctor', 'storagepath') ?: '/mnt/storage/{moodlehost}'
     );
     $storagecheck = (new \local_moodle_proctor\storage_manager())->verify();
     $storagemsg = $storagecheck['ok']

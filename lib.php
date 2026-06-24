@@ -24,7 +24,7 @@ function local_moodle_proctor_resolve_storage_path(?string $template = null): st
         $template = (string) get_config('local_moodle_proctor', 'storagepath');
     }
     if ($template === '') {
-        $template = '/mnt/proctoring/{moodlehost}';
+        $template = '/mnt/storage/{moodlehost}';
     }
 
     $host = parse_url($CFG->wwwroot, PHP_URL_HOST);
@@ -46,7 +46,7 @@ function local_moodle_proctor_resolve_storage_path(?string $template = null): st
 
 function local_moodle_proctor_get_config(): stdClass {
     $defaults = (object) [
-        'storagepath' => '/mnt/proctoring/{moodlehost}',
+        'storagepath' => '/mnt/storage/{moodlehost}',
         'camshotinterval' => 30,
         'camshotwidth' => 640,
         'camshotheight' => 480,
