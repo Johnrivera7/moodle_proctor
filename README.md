@@ -4,7 +4,7 @@
 [![PHP](https://img.shields.io/badge/PHP-8.5%2B-777BB4?style=flat-square&logo=php&logoColor=white)](https://www.php.net)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square)](LICENSE)
 [![Branch](https://img.shields.io/badge/Branch-MOODLE__52-green?style=flat-square)](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_52)
-[![Version](https://img.shields.io/badge/Version-1.4.0-informational?style=flat-square)](version.php)
+[![Version](https://img.shields.io/badge/Version-1.4.1-informational?style=flat-square)](version.php)
 
 Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle con **verificación de identidad en el navegador** (cédula chilena + rostro), almacenamiento en disco compartido, worker Python opcional y extensión Chromium opcional.
 
@@ -49,16 +49,17 @@ Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle con **verificaci�
 
 ---
 
-## Características (v1.4.0)
+## Características (v1.4.1)
 
 - ✅ **Verificación de identidad en navegador** — cédula chilena (cámara trasera) + liveness facial (acercarse/alejarse/girar)
 - ✅ **OCR automático** — lectura de RUT y nombre con Tesseract.js
 - ✅ **Campo RUT en perfil Moodle** — detecta campo existente, lo crea si falta, compara y sincroniza
-- ✅ **Almacenamiento flexible** — ruta con placeholder `{moodlehost}`, auto-creación y verificación de permisos
+- ✅ **Almacenamiento flexible** — `/mnt/storage/{moodlehost}`, auto-creación y verificación de permisos
+- ✅ **Sync automático con Python** — escribe `worker.json`; el worker no necesita `--storage` en systemd
 - ✅ **Captura webcam** durante cuestionarios (intervalo configurable)
 - ✅ **Incidencias** — pestaña oculta, foco, cámara, copiar/pegar
 - ✅ **Informes** por curso, usuario y sesión
-- ✅ **Cola Python** — detección multi-cara (repo separado, opcional)
+- ✅ **Cola Python** — detección multi-cara (opcional)
 - ✅ **Privacy API** + tareas de limpieza
 
 ---
@@ -109,7 +110,17 @@ sudo chown www-data:www-data /mnt/storage
 sudo chmod 770 /mnt/storage
 ```
 
-El plugin **crea la subcarpeta del sitio** automáticamente si tiene permisos de escritura en la ruta base.
+El plugin **crea la subcarpeta del sitio** automáticamente y genera **`/var/lib/moodle_proctor/worker.json`** para el servicio Python.
+
+---
+
+## ¿Para qué usa la ruta cada componente?
+
+| Componente | Usa la ruta para |
+|------------|------------------|
+| **Plugin local** | Cédula, rostro, capturas del quiz, cola y resultados de análisis |
+| **Python** | Solo lee la cola `analysis_queue/` y escribe `analysis_results/` (opcional) |
+| **worker.json** | Moodle pasa la ruta resuelta a Python — **sin configurar dos veces** |
 
 ---
 
