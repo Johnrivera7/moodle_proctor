@@ -10,7 +10,7 @@ namespace local_moodle_proctor;
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Manages file storage on Huawei SFS or local shared disk.
+ * Manages file storage on a shared or local writable disk path.
  */
 class storage_manager {
 

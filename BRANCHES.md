@@ -40,6 +40,6 @@ Aplicar la **misma rama** en los 5 repositorios de la suite:
 2. Actualizar PHP a 8.5+
 3. Reemplazar plugins con rama `MOODLE_52`
 4. Ejecutar **Notificaciones** (upgrade automático)
-5. Verificar ruta SFS y permisos (sin cambios en datos)
+5. Verificar ruta de almacenamiento compartido y permisos (sin cambios en datos)
 
-Los archivos en SFS (`enrollments/`, `sessions/`) son **compatibles** entre ramas.
+Los archivos en el disco compartido (`enrollments/`, `sessions/`) son **compatibles** entre ramas.

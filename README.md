@@ -28,10 +28,129 @@ Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle con **verificaci�
 | 🧠 | [**moodle_proctor**](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_52) | `local_moodle_proctor` | `local/moodle_proctor/` |
 | 📝 | [**moodle_quizaccess_proctor**](https://github.com/Johnrivera7/moodle_quizaccess_proctor/tree/MOODLE_52) | `quizaccess_moodle_proctor` | `mod/quiz/accessrule/moodle_proctor/` |
 | 🧩 | [**moodle_block_proctor**](https://github.com/Johnrivera7/moodle_block_proctor/tree/MOODLE_52) | `block_moodle_proctor` | `blocks/moodle_proctor/` |
-| 🐍 | [**moodle_proctor_python**](https://github.com/Johnrivera7/moodle_proctor_python/tree/MOODLE_52) | Worker OpenCV | Mismo servidor o nodo con SFS |
+| 🐍 | [**moodle_proctor_python**](https://github.com/Johnrivera7/moodle_proctor_python/tree/MOODLE_52) | Worker OpenCV | Mismo servidor o nodo con disco compartido |
 | 🌐 | [**moodle_proctor_extension**](https://github.com/Johnrivera7/moodle_proctor_extension/tree/MOODLE_52) | Extensión Chrome MV3 | Navegador (opcional) |
 
 > Instalar **en ese orden**. Python y extensión son **opcionales** — la verificación de identidad funciona solo con el navegador.
+
+---
+
+## Arquitectura de la suite
+
+La integración entre componentes es **por archivos en disco** (imágenes + JSON). No hay API HTTP entre Moodle y Python: cualquier ruta escribible sirve (disco local, NFS, NAS, montaje en la nube, etc.).
+
+```mermaid
+flowchart LR
+    subgraph nav [Navegador]
+        STU[Estudiante]
+    end
+
+    subgraph moodle [Moodle]
+        CORE[local_moodle_proctor]
+        BLOCK[block_moodle_proctor]
+        QUIZ[quizaccess_moodle_proctor]
+    end
+
+    subgraph disk [Disco compartido /mnt/storage/sitio]
+        ENR[enrollments/]
+        SES[sessions/]
+        Q[analysis_queue/]
+        R[analysis_results/]
+    end
+
+    subgraph opt [Opcional]
+        PY[Worker Python]
+        EXT[Extensión Chromium]
+    end
+
+    STU --> BLOCK
+    STU --> QUIZ
+    BLOCK --> CORE
+    QUIZ --> CORE
+    CORE --> ENR
+    CORE --> SES
+    CORE --> Q
+    Q --> PY
+    PY --> R
+    R --> CORE
+    STU -.-> EXT
+    QUIZ -.-> EXT
+```
+
+### Despliegue típico
+
+```mermaid
+flowchart TB
+    subgraph single [Un servidor — recomendado]
+        M1[Moodle + PHP]
+        P1[Worker Python]
+        D1["/mnt/storage/campus.ejemplo.cl"]
+        M1 --> D1
+        P1 --> D1
+    end
+
+    subgraph multi [Varios nodos web]
+        M2[Nodo web 1]
+        M3[Nodo web 2]
+        D2["Disco compartido montado en todos los nodos"]
+        P2[Worker Python en cualquier nodo]
+        M2 --> D2
+        M3 --> D2
+        P2 --> D2
+    end
+```
+
+---
+
+## Cola JSON en disco (integración Moodle ↔ Python)
+
+El worker **no recibe peticiones HTTP**. Moodle escribe trabajos como archivos JSON; Python los procesa y devuelve resultados en la misma carpeta. Funciona igual en **disco local**, **NFS**, **NAS** o cualquier montaje con lectura/escritura para `www-data`.
+
+```mermaid
+sequenceDiagram
+    participant Q as quizaccess + JS
+    participant M as local_moodle_proctor
+    participant S as Disco compartido
+    participant W as Worker Python
+    participant C as Cron Moodle
+
+    Q->>M: Captura webcam durante quiz
+    M->>S: Guarda sessions/.../snap_N.jpg
+    M->>S: Escribe analysis_queue/job_N.json
+    W->>S: Lee job_N.json
+    W->>S: Analiza imagen OpenCV
+    W->>S: Escribe analysis_results/result_N.json
+    C->>S: Lee result_N.json
+    C->>M: Actualiza snapshot + incidencia si hay varias caras
+```
+
+Estructura de carpetas bajo la ruta resuelta (ej. `/mnt/storage/campus.ejemplo.cl/`):
+
+```
+/mnt/storage/campus.ejemplo.cl/
+├── enrollments/{userid}/course_{id}/
+│   ├── id_card.jpg          ← cédula capturada
+│   └── reference.jpg        ← rostro de referencia
+├── sessions/{course}/{quiz}/{attempt}/
+│   └── snap_0001.jpg        ← capturas del quiz
+├── analysis_queue/
+│   └── job_42.json          ← cola hacia Python
+└── analysis_results/
+    └── result_42.json       ← respuesta del worker
+```
+
+Ejemplo de `analysis_queue/job_42.json`:
+
+```json
+{
+  "snapshotid": 42,
+  "image": "/mnt/storage/campus.ejemplo.cl/sessions/3/7/12/snap_0003.jpg",
+  "result": "/mnt/storage/campus.ejemplo.cl/analysis_results/result_42.json",
+  "created": 1719234567
+}
+```
+
+Moodle también exporta la ruta base a `/var/lib/moodle_proctor/worker.json` para que Python no la configure por separado.
 
 ---
 
@@ -42,7 +161,7 @@ Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle con **verificaci�
 | Moodle | **5.2+** (`2026042000`) | ✅ |
 | PHP | **8.5+** | ✅ |
 | Extensiones PHP | `json`, `fileinfo`, `curl`, `mbstring` | ✅ |
-| Disco compartido / ruta montada | Escritura por usuario web | ✅ |
+| Disco compartido / ruta montada | Escritura por usuario web (local, NFS, NAS, etc.) | ✅ |
 | HTTPS | Webcam + OCR en móvil | ⚠️ Fuerte |
 | Python 3.9+ + OpenCV | Worker facial | ⚪ Opcional |
 | Extensión Chromium | Browser lock | ⚪ Opcional |
@@ -126,20 +245,26 @@ El plugin **crea la subcarpeta del sitio** automáticamente y genera **`/var/lib
 
 ## Flujo de uso
 
+```mermaid
+flowchart TD
+    A[Admin: almacenamiento + RUT + worker.json] --> B[Docente: bloque Moodle Proctor en curso]
+    B --> C[Estudiante: verificación identidad cédula + OCR + rostro]
+    C --> D[RUT guardado o comparado con perfil Moodle]
+    D --> E[Docente: activa proctoring en cuestionario]
+    E --> F[Estudiante: quiz con webcam + capturas + incidencias]
+    F --> G[Docente: informes de supervisión]
+    F -.-> H[Opcional: Python detecta múltiples rostros]
+    H --> G
 ```
-Admin configura almacenamiento + RUT
-       ↓
-Docente añade bloque "Moodle Proctor" al curso
-       ↓
-Estudiante verifica identidad (cédula + OCR + rostro) desde móvil o PC
-       ↓
-RUT se guarda/compara con perfil Moodle
-       ↓
-Docente activa "Enable proctoring" en el cuestionario
-       ↓
-Estudiante intenta el quiz → webcam + capturas + incidencias
-       ↓
-Docente revisa Informes de supervisión
+
+### Verificación de identidad (detalle)
+
+```mermaid
+flowchart LR
+    S1[Paso 1: captura cédula] --> S2[Paso 1b: OCR RUT y nombre]
+    S2 --> S3[Paso 2: liveness facial]
+    S3 --> S4[Paso 3: revisión y envío]
+    S4 --> S5[Perfil Moodle + enrollments/ en disco]
 ```
 
 ---
