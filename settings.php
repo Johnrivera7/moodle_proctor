@@ -31,17 +31,14 @@ if ($hassiteconfig) {
     }
 
     $settings = new admin_settingpage('local_moodle_proctor_settings', get_string('pluginname', 'local_moodle_proctor'));
-    if ($ADMIN->fulltree) {
-        global $CFG;
-        $ADMIN->add('localplugins', $settings);
 
-        local_moodle_proctor_add_author_settings(
-            $settings,
-            'local_moodle_proctor',
-            'https://github.com/Johnrivera7/moodle_proctor'
-        );
+    local_moodle_proctor_add_author_settings(
+        $settings,
+        'local_moodle_proctor',
+        'https://github.com/Johnrivera7/moodle_proctor'
+    );
 
-        $settings->add(new admin_setting_heading(
+    $settings->add(new admin_setting_heading(
             'local_moodle_proctor/install_heading',
             get_string('settings_install', 'local_moodle_proctor'),
             get_string('settings_install_desc', 'local_moodle_proctor')
@@ -69,6 +66,8 @@ if ($hassiteconfig) {
             get_string('settings_storage', 'local_moodle_proctor'),
             get_string('settings_storage_desc', 'local_moodle_proctor')
         ));
+
+        global $CFG;
 
         $settings->add(new \local_moodle_proctor\admin_setting_storagepath(
             'local_moodle_proctor/storagepath',
@@ -363,5 +362,6 @@ if ($hassiteconfig) {
             90,
             PARAM_INT
         ));
-    }
+
+    $ADMIN->add('localplugins', $settings);
 }
