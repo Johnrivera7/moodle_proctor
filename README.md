@@ -1,9 +1,9 @@
 # Moodle Proctor
 
-[![Moodle](https://img.shields.io/badge/Moodle-5.2%2B-orange?style=flat-square&logo=moodle)](https://moodle.org)
-[![PHP](https://img.shields.io/badge/PHP-8.5%2B-777BB4?style=flat-square&logo=php&logoColor=white)](https://www.php.net)
+[![Moodle](https://img.shields.io/badge/Moodle-5.0%2B-orange?style=flat-square&logo=moodle)](https://moodle.org)
+[![PHP](https://img.shields.io/badge/PHP-8.2%2B-777BB4?style=flat-square&logo=php&logoColor=white)](https://www.php.net)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square)](LICENSE)
-[![Branch](https://img.shields.io/badge/Branch-MOODLE__52-green?style=flat-square)](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_52)
+[![Branch](https://img.shields.io/badge/Branch-MOODLE__50-green?style=flat-square)](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_50)
 [![Version](https://img.shields.io/badge/Version-1.5.2-informational?style=flat-square)](version.php)
 
 Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle con **verificación de identidad en el navegador** (cédula chilena + rostro), almacenamiento en disco compartido, worker Python opcional y extensión Chromium opcional.
@@ -16,18 +16,18 @@ Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle con **verificaci�
 | **Instalación** | `local/moodle_proctor/` |
 | **Repositorio** | https://github.com/Johnrivera7/moodle_proctor |
 
-> **Rama actual:** `MOODLE_52` — Moodle **5.2+** / PHP **8.5+**  
-> Para Moodle 4.5 use la rama [`MOODLE_45`](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_45).
+> **Rama actual:** `MOODLE_50` — Moodle **5.0 / 5.1** / PHP **8.2+** (mismo feature set que `MOODLE_52`)  
+> Para Moodle **5.2+** use [`MOODLE_52`](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_52). Para Moodle 4.5 use [`MOODLE_45`](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_45).
 
 ---
 
-## Suite Moodle Proctor (rama MOODLE_52 — versión **1.5.2**)
+## Suite Moodle Proctor (rama MOODLE_50 — versión **1.5.2**)
 
 | | Repositorio | Plugin | Versión | Ruta Moodle |
 |---|-------------|--------|---------|-------------|
-| 🧠 | [**moodle_proctor**](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_52) | `local_moodle_proctor` | **1.5.2** | `local/moodle_proctor/` |
-| 📝 | [**moodle_quizaccess_proctor**](https://github.com/Johnrivera7/moodle_quizaccess_proctor/tree/MOODLE_52) | `quizaccess_moodle_proctor` | **1.5.2** | `mod/quiz/accessrule/moodle_proctor/` |
-| 🧩 | [**moodle_block_proctor**](https://github.com/Johnrivera7/moodle_block_proctor/tree/MOODLE_52) | `block_moodle_proctor` | **1.5.2** | `blocks/moodle_proctor/` |
+| 🧠 | [**moodle_proctor**](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_50) | `local_moodle_proctor` | **1.5.2** | `local/moodle_proctor/` |
+| 📝 | [**moodle_quizaccess_proctor**](https://github.com/Johnrivera7/moodle_quizaccess_proctor/tree/MOODLE_50) | `quizaccess_moodle_proctor` | **1.5.2** | `mod/quiz/accessrule/moodle_proctor/` |
+| 🧩 | [**moodle_block_proctor**](https://github.com/Johnrivera7/moodle_block_proctor/tree/MOODLE_50) | `block_moodle_proctor` | **1.5.2** | `blocks/moodle_proctor/` |
 | 🐍 | [**moodle_proctor_python**](https://github.com/Johnrivera7/moodle_proctor_python/tree/MOODLE_52) | Worker OpenCV legacy | opcional | Solo si desactiva Python embebido |
 | 🌐 | [**moodle_proctor_extension**](https://github.com/Johnrivera7/moodle_proctor_extension/tree/MOODLE_52) | Extensión Chrome MV3 | opcional | Navegador |
 
@@ -93,8 +93,8 @@ flowchart TD
 
 | Requisito | Obligatorio | Notas |
 |-----------|:-----------:|-------|
-| Moodle 5.2+ | ✅ | |
-| PHP 8.5+ + `json`, `fileinfo`, `mbstring`, `curl` | ✅ | |
+| Moodle 5.0+ | ✅ | |
+| PHP 8.2+ + `json`, `fileinfo`, `mbstring`, `curl` | ✅ | |
 | HTTPS | ⚠️ | Webcam y OCR en móvil |
 | Ruta de almacenamiento escribible | ✅ | ej. `/mnt/storage/{moodlehost}` |
 | Cron Moodle | ⚠️ | Respaldo análisis + limpieza + email cola |
@@ -296,7 +296,7 @@ El job JSON incluye la **ruta absoluta** a la imagen (`image`) y dónde escribir
 
 | Requisito | Versión | Obligatorio |
 |-----------|---------|:-----------:|
-| Moodle | **5.2+** (`2026042000`) | ✅ |
+| Moodle | **5.0+** (`2025041400`) | ✅ |
 | PHP | **8.5+** | ✅ |
 | Extensiones PHP | `json`, `fileinfo`, `curl`, `mbstring` | ✅ |
 | Disco compartido / ruta montada | Escritura por usuario web (local, NFS, NAS, etc.) | ✅ |
@@ -327,21 +327,21 @@ El job JSON incluye la **ruta absoluta** a la imagen (`image`) y dónde escribir
 
 ```bash
 cd /path/to/moodle/local
-git clone -b MOODLE_52 https://github.com/Johnrivera7/moodle_proctor.git moodle_proctor
+git clone -b MOODLE_50 https://github.com/Johnrivera7/moodle_proctor.git moodle_proctor
 ```
 
 ### 2 · Regla de cuestionario
 
 ```bash
 cd /path/to/moodle/mod/quiz/accessrule
-git clone -b MOODLE_52 https://github.com/Johnrivera7/moodle_quizaccess_proctor.git moodle_proctor
+git clone -b MOODLE_50 https://github.com/Johnrivera7/moodle_quizaccess_proctor.git moodle_proctor
 ```
 
 ### 3 · Bloque de curso
 
 ```bash
 cd /path/to/moodle/blocks
-git clone -b MOODLE_52 https://github.com/Johnrivera7/moodle_block_proctor.git moodle_proctor
+git clone -b MOODLE_50 https://github.com/Johnrivera7/moodle_block_proctor.git moodle_proctor
 ```
 
 ### 4 · Actualizar Moodle
@@ -433,7 +433,7 @@ Ver [python/README.md](python/README.md) y [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ### Modo legacy: worker externo
 
-Si desactiva **embedded Python**, puede usar [moodle_proctor_python](https://github.com/Johnrivera7/moodle_proctor_python/tree/MOODLE_52) con systemd. **No use ambos modos a la vez** sobre la misma cola.
+Si desactiva **embedded Python**, puede usar [moodle_proctor_python](https://github.com/Johnrivera7/moodle_proctor_python/tree/MOODLE_50) con systemd. **No use ambos modos a la vez** sobre la misma cola.
 
 ```bash
 sudo mkdir -p /var/lib/moodle_proctor
@@ -448,6 +448,7 @@ sudo systemctl start moodle-proctor-worker
 
 | Rama | Moodle | PHP | Estado |
 |------|--------|-----|--------|
+| **`MOODLE_50`** | 5.0 – 5.1 | 8.2+ | Activa (esta rama) |
 | **`MOODLE_52`** | 5.2+ | 8.5+ | Activa |
 | `MOODLE_45` | 4.5+ | 8.1+ | Mantenimiento |
 

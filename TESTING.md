@@ -1,14 +1,14 @@
-# Guía de pruebas — Moodle Proctor (Moodle 5.2+)
+# Guía de pruebas — Moodle Proctor (Moodle 5.0+)
 
-Checklist para validar la suite en **Moodle 5.2+** con **PHP 8.5+** — versión **1.5.2**.
+Checklist para validar la suite en **Moodle 5.0+** con **PHP 8.2+** — versión **1.5.2**.
 
 ---
 
 ## Antes de empezar
 
-- [ ] Moodle **5.2+** con **HTTPS** (obligatorio para webcam en móvil)
-- [ ] PHP **8.5+** con `json`, `fileinfo`, `mbstring`, `curl`
-- [ ] Rama **`MOODLE_52`** en los 3 plugins Moodle
+- [ ] Moodle **5.0+** con **HTTPS** (obligatorio para webcam en móvil)
+- [ ] PHP **8.2+** con `json`, `fileinfo`, `mbstring`, `curl`
+- [ ] Rama **`MOODLE_50`** en los 3 plugins Moodle
 - [ ] Storage escribible (dev: `/tmp/moodle_proctor`)
 - [ ] Cron Moodle activo (respaldo análisis + email cola)
 - [ ] `python3` y `proc_open` habilitados (análisis facial embebido)
@@ -17,9 +17,9 @@ Checklist para validar la suite en **Moodle 5.2+** con **PHP 8.5+** — versión
 ### Clonar
 
 ```bash
-git clone -b MOODLE_52 https://github.com/Johnrivera7/moodle_proctor.git
-git clone -b MOODLE_52 https://github.com/Johnrivera7/moodle_quizaccess_proctor.git
-git clone -b MOODLE_52 https://github.com/Johnrivera7/moodle_block_proctor.git
+git clone -b MOODLE_50 https://github.com/Johnrivera7/moodle_proctor.git
+git clone -b MOODLE_50 https://github.com/Johnrivera7/moodle_quizaccess_proctor.git
+git clone -b MOODLE_50 https://github.com/Johnrivera7/moodle_block_proctor.git
 ```
 
 ---
@@ -29,7 +29,7 @@ git clone -b MOODLE_52 https://github.com/Johnrivera7/moodle_block_proctor.git
 Orden: `local/moodle_proctor` → `mod/quiz/accessrule/moodle_proctor` → `blocks/moodle_proctor`
 
 - [ ] **Administración → Notificaciones** sin errores
-- [ ] Versión **1.5.2-moodle52**
+- [ ] Versión **1.5.2-moodle50**
 
 ---
 

@@ -1,13 +1,8 @@
-Moodle Proctor (local plugin)
-=============================
+Moodle Proctor local plugin
+============================
 
-Core plugin for the Moodle Proctor suite.
+Branch MOODLE_50 — Moodle 5.0–5.1 / PHP 8.2+
 
-Installation path: /local/moodle_proctor/
+Same feature set as MOODLE_52 (live alerts, embedded Python, sandbox, identity verification).
 
-Branch MOODLE_52 — Moodle 5.2+ / PHP 8.5+
-Branch MOODLE_45 — Moodle 4.5+ / PHP 8.1+
-
-Install quizaccess_moodle_proctor and block_moodle_proctor after this plugin.
-
-Documentation: https://github.com/Johnrivera7/moodle_proctor
+See README.md and https://github.com/Johnrivera7/moodle_proctor

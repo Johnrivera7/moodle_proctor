@@ -245,7 +245,7 @@ $string['settings_install_links'] = 'Test before going live';
 $string['settings_install_links_desc'] = '<a href="{$a->enrollurl}">Test identity verification</a> (ID card + face enrollment) · <a href="{$a->sandboxurl}">Proctoring sandbox</a> (webcam alerts without a quiz)';
 
 $string['install_check_php'] = 'PHP version';
-$string['install_check_php_detail'] = 'Current: {$a->version} (Moodle 5.2 requires 8.5+)';
+$string['install_check_php_detail'] = 'Current: {$a->version} (Moodle 5.0 requires 8.2+)';
 $string['install_check_extension'] = 'PHP extension: {$a->ext}';
 $string['install_check_extension_missing'] = 'Extension not loaded — enable it in php.ini';
 $string['install_check_proc_open'] = 'PHP proc_open (embedded Python)';

@@ -60,7 +60,7 @@ class install_checker {
      * @return array{ok: bool, required: bool, label: string, detail: string}
      */
     protected static function check_php_version(): array {
-        $ok = version_compare(PHP_VERSION, '8.5.0', '>=');
+        $ok = version_compare(PHP_VERSION, '8.2.0', '>=');
         return [
             'ok' => $ok,
             'required' => true,

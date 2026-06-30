@@ -245,7 +245,7 @@ $string['settings_install_links'] = 'Probar antes de producción';
 $string['settings_install_links_desc'] = '<a href="{$a->enrollurl}">Probar verificación de identidad</a> (cédula + rostro) · <a href="{$a->sandboxurl}">Sandbox de proctoring</a> (alertas sin cuestionario)';
 
 $string['install_check_php'] = 'Versión PHP';
-$string['install_check_php_detail'] = 'Actual: {$a->version} (Moodle 5.2 requiere 8.5+)';
+$string['install_check_php_detail'] = 'Actual: {$a->version} (Moodle 5.0 requiere 8.2+)';
 $string['install_check_extension'] = 'Extensión PHP: {$a->ext}';
 $string['install_check_extension_missing'] = 'Extensión no cargada — habilítela en php.ini';
 $string['install_check_proc_open'] = 'PHP proc_open (Python embebido)';
