@@ -1,26 +1,43 @@
 // @license MIT
 /**
- * OCR de cédula chilena con Tesseract.js (carga dinámica).
+ * Lectura de cédula chilena con Tesseract.js.
  *
  * @module local_moodle_proctor/id_ocr
  */
 define([], function() {
     'use strict';
 
-    var TESSERACT_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+    var CDN_BASE = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/';
     var LANG_CDN = 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/spa/4.0.0_best_int';
+
+    var moduleConfig = {
+        tesseractBase: CDN_BASE,
+        corePath: CDN_BASE + 'tesseract-core.wasm.js'
+    };
 
     /** Marco interior donde el usuario alinea la cédula (coincide con CSS). */
     var CARD_FRAME = {x: 0.08, y: 0.08, w: 0.84, h: 0.84};
 
-    /** Zonas relativas al marco de cédula (formato chileno actual: foto+RUN izquierda). */
+    /** Cédula chilena actual: foto arriba-izquierda, RUN justo debajo del rostro. */
     var ID_ZONES_FRAME = {
-        rut: {x: 0.04, y: 0.70, w: 0.36, h: 0.22},
-        name: {x: 0.38, y: 0.16, w: 0.58, h: 0.44}
+        rut: {x: 0.03, y: 0.60, w: 0.38, h: 0.18},
+        name: {x: 0.36, y: 0.12, w: 0.62, h: 0.42}
     };
 
     var tesseractLoadPromise = null;
     var workerPromise = null;
+    var workerReady = false;
+
+    function configure(cfg) {
+        if (cfg && cfg.tesseractBase) {
+            moduleConfig.tesseractBase = String(cfg.tesseractBase).replace(/\/?$/, '/');
+            moduleConfig.corePath = moduleConfig.tesseractBase + 'tesseract-core.wasm.js';
+        }
+    }
+
+    function scriptUrl(filename) {
+        return moduleConfig.tesseractBase + filename;
+    }
 
     function mapZoneToImage(zone) {
         return {
@@ -33,13 +50,20 @@ define([], function() {
 
     function loadScript(src) {
         return new Promise(function(resolve, reject) {
-            if (document.querySelector('script[src="' + src + '"]')) {
-                resolve();
+            var existing = document.querySelector('script[data-proctor-tesseract="' + src + '"]');
+            if (existing) {
+                if (window.Tesseract) {
+                    resolve();
+                } else {
+                    existing.addEventListener('load', resolve);
+                    existing.addEventListener('error', reject);
+                }
                 return;
             }
             var script = document.createElement('script');
             script.src = src;
             script.async = true;
+            script.setAttribute('data-proctor-tesseract', src);
             script.onload = function() {
                 resolve();
             };
@@ -55,7 +79,7 @@ define([], function() {
             return Promise.resolve(window.Tesseract);
         }
         if (!tesseractLoadPromise) {
-            tesseractLoadPromise = loadScript(TESSERACT_CDN).then(function() {
+            tesseractLoadPromise = loadScript(scriptUrl('tesseract.min.js')).then(function() {
                 if (!window.Tesseract) {
                     throw new Error('Tesseract not available');
                 }
@@ -69,11 +93,17 @@ define([], function() {
         if (!workerPromise) {
             workerPromise = loadTesseract().then(function(Tesseract) {
                 return Tesseract.createWorker('spa', 1, {
+                    workerPath: scriptUrl('worker.min.js'),
+                    corePath: moduleConfig.corePath,
                     langPath: LANG_CDN,
+                    gzip: false,
                     logger: function() {
                         // Silencioso en producción.
                     }
                 });
+            }).then(function(worker) {
+                workerReady = true;
+                return worker;
             });
         }
         return workerPromise;
@@ -83,8 +113,13 @@ define([], function() {
         return getWorker().then(function() {
             return true;
         }).catch(function() {
+            workerReady = false;
             return false;
         });
+    }
+
+    function isReady() {
+        return workerReady;
     }
 
     function loadImage(dataUrl) {
@@ -139,7 +174,7 @@ define([], function() {
         for (i = 0; i < d.length; i += 4) {
             gray = grays[i / 4];
             var norm = ((gray - min) / range) * 255;
-            var v = norm > 145 ? 255 : 0;
+            var v = norm > 130 ? 255 : 0;
             d[i] = d[i + 1] = d[i + 2] = v;
         }
         ctx.putImageData(imgData, 0, 0);
@@ -181,6 +216,19 @@ define([], function() {
         return '';
     }
 
+    function extractNameFromChileanId(text) {
+        if (!text) {
+            return '';
+        }
+        var normalized = text.replace(/\r/g, '\n');
+        var apellidos = normalized.match(/APELLIDOS?\s*[:\s]*\n?\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ\s]{2,40})/i);
+        var nombres = normalized.match(/NOMBRES?\s*[:\s]*\n?\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ\s]{2,40})/i);
+        if (nombres && apellidos) {
+            return (nombres[1].trim() + ' ' + apellidos[1].trim()).replace(/\s+/g, ' ').trim();
+        }
+        return extractName(text);
+    }
+
     function extractName(text) {
         if (!text) {
             return '';
@@ -198,7 +246,17 @@ define([], function() {
                 parts.push(line);
             }
         }
-        return parts.join(' ').trim();
+        return parts.slice(0, 2).join(' ').trim();
+    }
+
+    function buildResult(rut, fullname, ocr) {
+        return {
+            rut: rut,
+            rutdisplay: formatRutDisplay(rut),
+            fullname: fullname,
+            rutvalid: validateRut(rut),
+            ocr: ocr || {}
+        };
     }
 
     function validateRut(rut) {
@@ -261,42 +319,49 @@ define([], function() {
     }
 
     /**
-     * Ejecuta OCR sobre la imagen de cédula capturada.
+     * Lee RUT y nombre desde la imagen de cédula.
      *
      * @param {string} dataUrl Imagen JPEG base64
      * @return {Promise<object>}
      */
     function run(dataUrl) {
         return loadImage(dataUrl).then(function(img) {
-            var rutCanvas = enhanceForOcr(cropZone(img, mapZoneToImage(ID_ZONES_FRAME.rut)));
-            var nameCanvas = enhanceForOcr(cropZone(img, mapZoneToImage(ID_ZONES_FRAME.name)));
-            var fullCanvas = enhanceForOcr(cropZone(img, CARD_FRAME, 1.5));
+            var fullCanvas = enhanceForOcr(cropZone(img, CARD_FRAME, 2));
+            return recognizeCanvas(fullCanvas, '6').then(function(fullText) {
+                var rut = extractRut(fullText);
+                var fullname = extractNameFromChileanId(fullText);
+                if (rut && fullname.length >= 3) {
+                    return buildResult(rut, fullname, {fullraw: fullText});
+                }
 
-            return Promise.all([
-                recognizeCanvas(rutCanvas, '7'),
-                recognizeCanvas(nameCanvas, '6'),
-                recognizeCanvas(fullCanvas, '6')
-            ]).then(function(texts) {
-                var rut = extractRut(texts[0]) || extractRut(texts[2]);
-                var fullname = extractName(texts[1]) || extractName(texts[2]);
-                return {
-                    rut: rut,
-                    rutdisplay: formatRutDisplay(rut),
-                    fullname: fullname,
-                    rutvalid: validateRut(rut),
-                    ocr: {
+                var rutCanvas = enhanceForOcr(cropZone(img, mapZoneToImage(ID_ZONES_FRAME.rut)));
+                var nameCanvas = enhanceForOcr(cropZone(img, mapZoneToImage(ID_ZONES_FRAME.name)));
+
+                return Promise.all([
+                    recognizeCanvas(rutCanvas, '7'),
+                    recognizeCanvas(nameCanvas, '6')
+                ]).then(function(texts) {
+                    if (!rut) {
+                        rut = extractRut(texts[0]) || extractRut(fullText);
+                    }
+                    if (!fullname || fullname.length < 3) {
+                        fullname = extractNameFromChileanId(texts[1]) || extractName(texts[1]) || fullname;
+                    }
+                    return buildResult(rut, fullname, {
                         rutraw: texts[0],
                         nameraw: texts[1],
-                        fullraw: texts[2]
-                    }
-                };
+                        fullraw: fullText
+                    });
+                });
             });
         });
     }
 
     return {
+        configure: configure,
         run: run,
         warmup: warmup,
+        isReady: isReady,
         validateRut: validateRut,
         formatRutDisplay: formatRutDisplay,
         normalizeRutInput: normalizeRutInput,
