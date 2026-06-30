@@ -51,16 +51,31 @@ class python_runner {
     }
 
     /**
+     * Preferred venv directory (writable storage, fallback plugin dir).
+     *
+     * @return string
+     */
+    public static function venv_dir(): string {
+        $storage = new storage_manager();
+        if ($storage->is_ready()) {
+            $storage->ensure_directory('python_venv');
+            return $storage->absolute_path('python_venv');
+        }
+        return self::python_dir() . '/venv';
+    }
+
+    /**
      * Path to venv Python interpreter.
      *
      * @return string
      */
     public static function venv_python_binary(): string {
-        $unix = self::python_dir() . '/venv/bin/python';
+        $dir = self::venv_dir();
+        $unix = $dir . '/bin/python';
         if (is_executable($unix)) {
             return $unix;
         }
-        $win = self::python_dir() . '/venv/Scripts/python.exe';
+        $win = $dir . '/Scripts/python.exe';
         if (is_executable($win)) {
             return $win;
         }
@@ -105,7 +120,8 @@ class python_runner {
         $result = self::run_process(
             ['bash', $bootstrap],
             self::python_dir(),
-            600
+            600,
+            ['PROCTOR_VENV_DIR' => self::venv_dir()]
         );
 
         if (!$result['success']) {
@@ -243,14 +259,27 @@ class python_runner {
      * @param int $timeout Seconds before kill.
      * @return array{success: bool, exitcode: int, stdout: string, stderr: string}
      */
-    public static function run_process(array $command, string $cwd, int $timeout = self::DEFAULT_TIMEOUT): array {
+    public static function run_process(array $command, string $cwd, int $timeout = self::DEFAULT_TIMEOUT, array $envextra = []): array {
         $descriptors = [
             0 => ['pipe', 'r'],
             1 => ['pipe', 'w'],
             2 => ['pipe', 'w'],
         ];
 
-        $process = @proc_open($command, $descriptors, $pipes, $cwd, null, ['bypass_shell' => true]);
+        $env = null;
+        if ($envextra !== []) {
+            $env = [];
+            foreach ($_SERVER as $key => $value) {
+                if (is_string($key) && is_string($value)) {
+                    $env[$key] = $value;
+                }
+            }
+            foreach ($envextra as $key => $value) {
+                $env[$key] = (string) $value;
+            }
+        }
+
+        $process = @proc_open($command, $descriptors, $pipes, $cwd, $env, ['bypass_shell' => true]);
         if (!is_resource($process)) {
             return [
                 'success' => false,
@@ -325,14 +354,55 @@ class python_runner {
             : get_string('python_script_missing', 'local_moodle_proctor');
 
         if (self::venv_is_ready()) {
-            $lines[] = get_string('python_venv_ready', 'local_moodle_proctor');
+            $lines[] = get_string('python_venv_ready', 'local_moodle_proctor') . ' (' . s(self::venv_dir()) . ')';
         } else if (!function_exists('proc_open')) {
             $lines[] = get_string('python_proc_open_disabled', 'local_moodle_proctor');
         } else {
-            $lines[] = get_string('python_venv_pending', 'local_moodle_proctor');
+            $lines[] = get_string('python_venv_pending', 'local_moodle_proctor', (object) [
+                'path' => self::venv_dir(),
+            ]);
         }
 
+        $testurl = new \moodle_url('/local/moodle_proctor/python_test.php');
+        $lines[] = '<a href="' . $testurl->out(false) . '">' .
+            get_string('python_test_link', 'local_moodle_proctor') . '</a>';
+
         return implode('<br />', $lines);
+    }
+
+    /**
+     * Bootstrap venv and verify OpenCV import (admin diagnostic).
+     *
+     * @return array{ok: bool, message: string, detail: string}
+     */
+    public static function run_diagnostic(): array {
+        $bootstrap = self::ensure_venv();
+        if (!$bootstrap['ok']) {
+            return ['ok' => false, 'message' => $bootstrap['message'], 'detail' => ''];
+        }
+
+        $python = self::venv_python_binary();
+        $result = self::run_process(
+            [$python, '-c', 'import cv2, numpy; print(cv2.__version__)'],
+            self::python_dir(),
+            30
+        );
+
+        if (!$result['success']) {
+            return [
+                'ok' => false,
+                'message' => get_string('python_diagnostic_failed', 'local_moodle_proctor'),
+                'detail' => self::sanitize_log($result['stderr'] ?: $result['stdout']),
+            ];
+        }
+
+        return [
+            'ok' => true,
+            'message' => get_string('python_diagnostic_ok', 'local_moodle_proctor', (object) [
+                'version' => trim($result['stdout']),
+            ]),
+            'detail' => self::venv_dir(),
+        ];
     }
 
     /**

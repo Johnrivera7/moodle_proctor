@@ -21,6 +21,15 @@ if ($hassiteconfig) {
         ));
     }
 
+    if (!$ADMIN->locate('local_moodle_proctor_enrollments')) {
+        $ADMIN->add('reports', new admin_externalpage(
+            'local_moodle_proctor_enrollments',
+            get_string('enrollments_menu', 'local_moodle_proctor'),
+            new moodle_url('/local/moodle_proctor/enrollments.php'),
+            'local/moodle_proctor:manage'
+        ));
+    }
+
     if (!$ADMIN->locate('local_moodle_proctor_sandbox')) {
         $ADMIN->add('reports', new admin_externalpage(
             'local_moodle_proctor_sandbox',

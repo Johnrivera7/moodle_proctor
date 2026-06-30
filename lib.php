@@ -196,6 +196,14 @@ function local_moodle_proctor_extend_settings_navigation(settings_navigation $se
         null,
         'local_moodle_proctor_reports'
     );
+    $enrollurl = new moodle_url('/local/moodle_proctor/enrollments.php', ['courseid' => $context->instanceid]);
+    $coursenode->add(
+        get_string('enrollments_menu', 'local_moodle_proctor'),
+        $enrollurl,
+        navigation_node::TYPE_SETTING,
+        null,
+        'local_moodle_proctor_enrollments'
+    );
 }
 
 /**

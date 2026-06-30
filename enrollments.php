@@ -1,0 +1,115 @@
+<?php
+require_once(__DIR__ . '/../../config.php');
+
+use local_moodle_proctor\rut_helper;
+use local_moodle_proctor\storage_manager;
+
+require_login();
+
+$courseid = optional_param('courseid', 0, PARAM_INT);
+$context = $courseid ? context_course::instance($courseid) : context_system::instance();
+require_capability('local/moodle_proctor:viewreports', $context);
+if ($courseid) {
+    require_course_login($courseid);
+}
+
+$PAGE->set_url(new moodle_url('/local/moodle_proctor/enrollments.php', ['courseid' => $courseid]));
+$PAGE->set_context($context);
+$PAGE->set_title(get_string('enrollments_heading', 'local_moodle_proctor'));
+$PAGE->set_heading(get_string('enrollments_heading', 'local_moodle_proctor'));
+
+echo $OUTPUT->header();
+
+$reportsurl = new moodle_url('/local/moodle_proctor/reports.php', ['courseid' => $courseid]);
+$enrollmentsurl = new moodle_url('/local/moodle_proctor/enrollments.php', ['courseid' => $courseid]);
+echo html_writer::start_div('mb-3');
+echo html_writer::link($reportsurl, get_string('reports_tab_sessions', 'local_moodle_proctor'), ['class' => 'btn btn-outline-secondary me-2']);
+echo html_writer::link($enrollmentsurl, get_string('reports_tab_enrollments', 'local_moodle_proctor'), ['class' => 'btn btn-secondary me-2']);
+echo html_writer::end_div();
+
+echo html_writer::start_tag('form', ['method' => 'get', 'class' => 'mb-3 row g-2 align-items-end']);
+echo html_writer::start_div('col-auto');
+echo html_writer::label(get_string('reports_filter_course', 'local_moodle_proctor'), 'courseid', false, ['class' => 'form-label']);
+$courses = $DB->get_records_menu('course', null, 'fullname ASC', 'id, fullname');
+echo html_writer::select($courses, 'courseid', $courseid, [0 => get_string('reports_all_courses', 'local_moodle_proctor')], ['class' => 'form-select', 'id' => 'courseid']);
+echo html_writer::end_div();
+echo html_writer::start_div('col-auto');
+echo html_writer::empty_tag('input', ['type' => 'submit', 'value' => get_string('reports_filter_apply', 'local_moodle_proctor'), 'class' => 'btn btn-primary']);
+echo html_writer::end_div();
+echo html_writer::end_tag('form');
+
+$params = [];
+$sql = "SELECT e.*, u.firstname, u.lastname, u.email,
+               c.fullname AS coursename
+          FROM {local_moodle_proctor_enroll} e
+          JOIN {user} u ON u.id = e.userid
+          LEFT JOIN {course} c ON c.id = e.courseid
+         WHERE e.status = 1";
+if ($courseid) {
+    $sql .= " AND e.courseid = :courseid";
+    $params['courseid'] = $courseid;
+}
+$sql .= " ORDER BY e.timemodified DESC";
+
+$rows = $DB->get_records_sql($sql, $params, 0, 300);
+$storage = new storage_manager();
+
+if (!$rows) {
+    echo $OUTPUT->notification(get_string('enrollments_none', 'local_moodle_proctor'), 'info');
+    echo $OUTPUT->footer();
+    exit;
+}
+
+$table = new html_table();
+$table->head = [
+    get_string('reports_course', 'local_moodle_proctor'),
+    get_string('reports_user', 'local_moodle_proctor'),
+    get_string('identity_ocr_rut_label', 'local_moodle_proctor'),
+    get_string('identity_ocr_name_label', 'local_moodle_proctor'),
+    get_string('enrollments_match', 'local_moodle_proctor'),
+    get_string('enrollments_photos', 'local_moodle_proctor'),
+    get_string('enrollments_date', 'local_moodle_proctor'),
+];
+$table->data = [];
+
+foreach ($rows as $row) {
+    $photos = '';
+    if (!empty($row->idphotopath) && $storage->read_file($row->idphotopath) !== null) {
+        $idurl = new moodle_url('/local/moodle_proctor/serve_enrollment.php', ['id' => $row->id, 'type' => 'id']);
+        $photos .= html_writer::empty_tag('img', [
+            'src' => $idurl->out(false),
+            'alt' => get_string('identity_review_id', 'local_moodle_proctor'),
+            'width' => 90,
+            'class' => 'me-1 border',
+        ]);
+    }
+    if (!empty($row->photopath) && $storage->read_file($row->photopath) !== null) {
+        $faceurl = new moodle_url('/local/moodle_proctor/serve_enrollment.php', ['id' => $row->id, 'type' => 'face']);
+        $photos .= html_writer::empty_tag('img', [
+            'src' => $faceurl->out(false),
+            'alt' => get_string('identity_review_face', 'local_moodle_proctor'),
+            'width' => 90,
+            'class' => 'border',
+        ]);
+    }
+    if ($photos === '') {
+        $photos = '—';
+    }
+
+    $rutdisplay = $row->idrut !== '' ? rut_helper::format_display($row->idrut) : '—';
+    $match = $row->facematchscore !== null ? round((float) $row->facematchscore) . '%' : '—';
+    $courselabel = $row->courseid ? format_string($row->coursename) : get_string('enrollments_site_wide', 'local_moodle_proctor');
+
+    $table->data[] = [
+        $courselabel,
+        fullname($row) . html_writer::tag('br', '') . html_writer::tag('small', s($row->email)),
+        s($rutdisplay),
+        s($row->idfullname ?: '—'),
+        s($match),
+        $photos,
+        userdate($row->timemodified),
+    ];
+}
+
+echo html_writer::table($table);
+echo $OUTPUT->footer();

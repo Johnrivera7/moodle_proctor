@@ -2,16 +2,60 @@
 require_once(__DIR__ . '/../../config.php');
 
 require_login();
-require_capability('local/moodle_proctor:viewreports', context_system::instance());
 
 $courseid = optional_param('courseid', 0, PARAM_INT);
+$context = $courseid ? context_course::instance($courseid) : context_system::instance();
+require_capability('local/moodle_proctor:viewreports', $context);
+if ($courseid) {
+    require_course_login($courseid);
+}
 
 $PAGE->set_url(new moodle_url('/local/moodle_proctor/reports.php', ['courseid' => $courseid]));
-$PAGE->set_context(context_system::instance());
+$PAGE->set_context($context);
 $PAGE->set_title(get_string('reports_heading', 'local_moodle_proctor'));
 $PAGE->set_heading(get_string('reports_heading', 'local_moodle_proctor'));
 
 echo $OUTPUT->header();
+
+$reportsurl = new moodle_url('/local/moodle_proctor/reports.php', ['courseid' => $courseid]);
+$enrollmentsurl = new moodle_url('/local/moodle_proctor/enrollments.php', ['courseid' => $courseid]);
+echo html_writer::start_div('mb-3');
+echo html_writer::link($reportsurl, get_string('reports_tab_sessions', 'local_moodle_proctor'), ['class' => 'btn btn-secondary me-2']);
+echo html_writer::link($enrollmentsurl, get_string('reports_tab_enrollments', 'local_moodle_proctor'), ['class' => 'btn btn-outline-secondary me-2']);
+echo html_writer::end_div();
+
+echo html_writer::start_tag('form', ['method' => 'get', 'class' => 'mb-3 row g-2 align-items-end']);
+echo html_writer::start_div('col-auto');
+echo html_writer::label(get_string('reports_filter_course', 'local_moodle_proctor'), 'courseid', false, ['class' => 'form-label']);
+$courses = $DB->get_records_menu('course', null, 'fullname ASC', 'id, fullname');
+echo html_writer::select($courses, 'courseid', $courseid, [0 => get_string('reports_all_courses', 'local_moodle_proctor')], ['class' => 'form-select', 'id' => 'courseid']);
+echo html_writer::end_div();
+echo html_writer::start_div('col-auto');
+echo html_writer::empty_tag('input', ['type' => 'submit', 'value' => get_string('reports_filter_apply', 'local_moodle_proctor'), 'class' => 'btn btn-primary']);
+echo html_writer::end_div();
+echo html_writer::end_tag('form');
+
+$incparams = [];
+$incsql = "SELECT i.type, COUNT(1) AS cnt
+             FROM {local_moodle_proctor_incident} i
+             JOIN {local_moodle_proctor_session} s ON s.id = i.sessionid
+            WHERE 1=1";
+if ($courseid) {
+    $incsql .= " AND s.courseid = :courseid";
+    $incparams['courseid'] = $courseid;
+}
+$incsql .= " GROUP BY i.type ORDER BY cnt DESC";
+$incidentsummary = $DB->get_records_sql($incsql, $incparams);
+
+if ($incidentsummary) {
+    echo $OUTPUT->heading(get_string('reports_incident_summary', 'local_moodle_proctor'), 4);
+    $sumtable = new html_table();
+    $sumtable->head = [get_string('reports_incident_type', 'local_moodle_proctor'), get_string('reports_incident_count', 'local_moodle_proctor')];
+    foreach ($incidentsummary as $row) {
+        $sumtable->data[] = [s($row->type), (int) $row->cnt];
+    }
+    echo html_writer::table($sumtable);
+}
 
 $params = [];
 $sql = "SELECT s.*, u.firstname, u.lastname, u.email, q.name AS quizname, c.fullname AS coursename
@@ -27,6 +71,8 @@ if ($courseid) {
 $sql .= " ORDER BY s.timestarted DESC";
 
 $sessions = $DB->get_records_sql($sql, $params, 0, 200);
+
+echo $OUTPUT->heading(get_string('reports_tab_sessions', 'local_moodle_proctor'), 4);
 
 if (!$sessions) {
     echo $OUTPUT->notification(get_string('reports_nosessions', 'local_moodle_proctor'), 'info');

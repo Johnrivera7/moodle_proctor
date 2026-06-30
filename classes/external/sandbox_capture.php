@@ -96,10 +96,15 @@ class sandbox_capture extends external_api {
         $jobpath = $storage->absolute_path($jobrelpath);
         $run = python_runner::run_job($jobpath, $storage->get_basepath());
         if (!$run['success']) {
+            $detail = trim($run['stderr'] ?? '');
+            if ($detail === '' && !empty($run['stdout'])) {
+                $detail = trim($run['stdout']);
+            }
             return array_merge([
                 'success' => false,
                 'analysisskipped' => false,
                 'message' => get_string('sandbox_analysis_failed', 'local_moodle_proctor'),
+                'errordetail' => $detail,
             ], analysis_processor::empty_alert_response());
         }
 
@@ -109,6 +114,7 @@ class sandbox_capture extends external_api {
                 'success' => false,
                 'analysisskipped' => false,
                 'message' => get_string('sandbox_analysis_failed', 'local_moodle_proctor'),
+                'errordetail' => get_string('sandbox_analysis_no_result', 'local_moodle_proctor'),
             ], analysis_processor::empty_alert_response());
         }
 
@@ -118,6 +124,7 @@ class sandbox_capture extends external_api {
                 'success' => false,
                 'analysisskipped' => false,
                 'message' => get_string('sandbox_analysis_failed', 'local_moodle_proctor'),
+                'errordetail' => get_string('sandbox_analysis_bad_json', 'local_moodle_proctor'),
             ], analysis_processor::empty_alert_response());
         }
 
@@ -143,6 +150,7 @@ class sandbox_capture extends external_api {
             'success' => new external_value(PARAM_BOOL, 'Success'),
             'analysisskipped' => new external_value(PARAM_BOOL, 'Analysis was skipped'),
             'message' => new external_value(PARAM_TEXT, 'Status message'),
+            'errordetail' => new external_value(PARAM_TEXT, 'Diagnostic detail for admins', VALUE_DEFAULT, ''),
         ], upload_snapshot::alert_return_structure()));
     }
 }

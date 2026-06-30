@@ -23,12 +23,10 @@ define([], function() {
      * Valores alineados con enrollment.mustache (inline styles).
      */
     var ID_ZONES_FRAME = {
-        rut: {x: 0.02, y: 0.64, w: 0.34, h: 0.22},
-        apellidos: {x: 0.38, y: 0.16, w: 0.58, h: 0.16},
-        nombres: {x: 0.38, y: 0.34, w: 0.58, h: 0.16},
-        nacionalidad: {x: 0.38, y: 0.52, w: 0.26, h: 0.12},
-        sexo: {x: 0.66, y: 0.52, w: 0.30, h: 0.12},
-        fechanac: {x: 0.38, y: 0.66, w: 0.58, h: 0.14}
+        rut: {x: 0.02, y: 0.60, w: 0.32, h: 0.22},
+        apellidos: {x: 0.35, y: 0.17, w: 0.51, h: 0.11},
+        nombres: {x: 0.35, y: 0.30, w: 0.51, h: 0.11},
+        fechanac: {x: 0.35, y: 0.56, w: 0.28, h: 0.11}
     };
 
     var tesseractLoadPromise = null;
