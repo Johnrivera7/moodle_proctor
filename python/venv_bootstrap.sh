@@ -11,22 +11,30 @@ if ! command -v python3 >/dev/null 2>&1; then
     exit 1
 fi
 
-if [ ! -d "${VENV_DIR}" ]; then
+resolve_venv_python() {
+    if [ -x "${VENV_DIR}/bin/python" ]; then
+        echo "${VENV_DIR}/bin/python"
+        return 0
+    fi
+    if [ -x "${VENV_DIR}/Scripts/python.exe" ]; then
+        echo "${VENV_DIR}/Scripts/python.exe"
+        return 0
+    fi
+    return 1
+}
+
+if ! resolve_venv_python >/dev/null 2>&1; then
+    rm -rf "${VENV_DIR}"
     python3 -m venv "${VENV_DIR}"
 fi
 
-PIP="${VENV_DIR}/bin/pip"
-if [ ! -x "${PIP}" ]; then
-    PIP="${VENV_DIR}/Scripts/pip.exe"
-fi
-
-"${PIP}" install --upgrade pip
-"${PIP}" install -r "${REQ_FILE}"
-
-PYTHON="${VENV_DIR}/bin/python"
+PYTHON="$(resolve_venv_python)"
 if [ ! -x "${PYTHON}" ]; then
-    PYTHON="${VENV_DIR}/Scripts/python.exe"
+    echo "venv python not found after creation: ${VENV_DIR}" >&2
+    exit 1
 fi
 
-"${PYTHON}" -c "import cv2; import numpy" 
+"${PYTHON}" -m pip install --upgrade pip
+"${PYTHON}" -m pip install -r "${REQ_FILE}"
+"${PYTHON}" -c "import cv2; import numpy"
 echo "venv ready: ${VENV_DIR}"

@@ -26,7 +26,7 @@ define([], function() {
         rut: {x: 0.02, y: 0.60, w: 0.32, h: 0.22},
         apellidos: {x: 0.35, y: 0.17, w: 0.51, h: 0.11},
         nombres: {x: 0.35, y: 0.30, w: 0.51, h: 0.11},
-        fechanac: {x: 0.35, y: 0.56, w: 0.28, h: 0.11}
+        fechanac: {x: 0.35, y: 0.56, w: 0.24, h: 0.10}
     };
 
     var tesseractLoadPromise = null;
