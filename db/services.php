@@ -59,6 +59,16 @@ $functions = [
         'loginrequired' => true,
         'capabilities' => 'local/moodle_proctor:enroll',
     ],
+    'local_moodle_proctor_parse_id_card' => [
+        'classname' => 'local_moodle_proctor\external\parse_id_card',
+        'methodname' => 'execute',
+        'classpath' => '',
+        'description' => 'Server-side OCR of a Chilean ID card still capture during enrollment.',
+        'type' => 'write',
+        'ajax' => true,
+        'loginrequired' => true,
+        'capabilities' => 'local/moodle_proctor:enroll',
+    ],
     'local_moodle_proctor_sandbox_capture' => [
         'classname' => 'local_moodle_proctor\external\sandbox_capture',
         'methodname' => 'execute',

@@ -14,7 +14,8 @@ define([
         syncrut: true,
         requirerut: true,
         tesseractbase: '',
-        jsqrbase: ''
+        jsqrbase: '',
+        serverocr: false
     };
     var idImageData = '';
     var faceImageData = '';
@@ -162,22 +163,6 @@ define([
             return playPromise;
         });
     }
-
-    function guideLabelsFromStrings(strings) {
-        return {
-            photo: strings[27],
-            rut: strings[28],
-            apellidos: strings[29],
-            nombres: strings[30],
-            nacionalidad: strings[31],
-            sexo: strings[32],
-            fechanac: strings[33],
-            numdoc: strings[34],
-            fechaemision: strings[35],
-            fechavenc: strings[36]
-        };
-    }
-
     function stopGuideLoop() {
         if (guideTimer) {
             clearInterval(guideTimer);
@@ -290,11 +275,26 @@ define([
     function openIdCamera(strings) {
         showStep('idcard');
         resetLiveReadout();
+        var video = document.getElementById('proctor-id-video');
+        setIdScanUi('idle', strings);
+
+        if (initConfig.serverocr) {
+            // Server-side OCR: only guide the user, capture happens on button click.
+            $('#proctor-id-hint').text(strings[39]);
+            $('#proctor-live-status').text('').removeClass('text-primary text-warning text-success');
+            return startCamera(video, 'environment').then(function() {
+                startGuideLoop(strings);
+            }).catch(function(err) {
+                stopGuideLoop();
+                $('#proctor-live-status').text('');
+                showCameraError(strings, err, 'intro');
+                throw err;
+            });
+        }
+
         if (initConfig.tesseractbase) {
             IdOcr.configure({tesseractBase: initConfig.tesseractbase});
         }
-        var video = document.getElementById('proctor-id-video');
-        setIdScanUi('idle', strings);
         $('#proctor-live-status').text(strings[25]).addClass('text-primary').removeClass('text-warning text-success');
 
         ensureOcrWarmup(strings);
@@ -308,6 +308,38 @@ define([
             $('#proctor-live-status').text('');
             showCameraError(strings, err, 'intro');
             throw err;
+        });
+    }
+
+    function buildResultFromServer(data) {
+        var rut = data.rut || '';
+        return {
+            rut: rut,
+            rutdisplay: data.rutdisplay || IdOcr.formatRutDisplay(rut),
+            fullname: data.fullname || '',
+            birthdate: data.birthdate || '',
+            nacionalidad: data.nacionalidad || '',
+            sexo: data.sexo || '',
+            numdoc: data.numdoc || '',
+            fechaemision: data.fechaemision || '',
+            fechavenc: data.fechavenc || '',
+            rutvalid: !!data.rutvalid || IdOcr.validateRut(rut),
+            ocr: {engine: data.engine || 'tesseract-server'}
+        };
+    }
+
+    function parseIdCardOnServer(dataUrl) {
+        return Ajax.call([{
+            methodname: 'local_moodle_proctor_parse_id_card',
+            args: {
+                courseid: initConfig.courseid,
+                image: dataUrl
+            }
+        }])[0].then(function(resp) {
+            if (!resp || !resp.success) {
+                throw new Error((resp && resp.error) || 'server ocr failed');
+            }
+            return buildResultFromServer(resp);
         });
     }
 
@@ -643,7 +675,36 @@ define([
         liveScanTimer = window.setInterval(scanOnce, LIVE_SCAN_INTERVAL);
     }
 
+    function captureIdAndServerOcr(strings) {
+        stopLiveIdScan();
+        var video = document.getElementById('proctor-id-video');
+        idImageData = IdOcr.captureFrame(video) || captureVideoFrame(video);
+        setCameraLoading(true);
+        setIdScanUi('scanning', strings);
+        stopCamera();
+        showStep('ocr');
+        $('#proctor-ocr-preview').attr('src', idImageData);
+        $('#proctor-ocr-loading').removeClass('d-none');
+        $('#proctor-ocr-form').addClass('d-none');
+
+        parseIdCardOnServer(idImageData).then(function(result) {
+            setCameraLoading(false);
+            applyOcrResult(strings, result, false);
+            if (!result.rut && !result.fullname) {
+                Notification.addNotification({message: strings[13], type: 'warning'});
+            }
+        }).catch(function() {
+            setCameraLoading(false);
+            applyOcrResult(strings, buildResultFromServer({}), false);
+            $('#proctor-ocr-feedback').text(strings[13]).addClass('text-warning').removeClass('text-success text-danger');
+        });
+    }
+
     function captureIdAndOcr(strings) {
+        if (initConfig.serverocr) {
+            captureIdAndServerOcr(strings);
+            return;
+        }
         stopLiveIdScan();
         var video = document.getElementById('proctor-id-video');
         setCameraLoading(true);
@@ -950,7 +1011,9 @@ define([
             }
             if (initConfig.tesseractbase) {
                 IdOcr.configure({tesseractBase: initConfig.tesseractbase});
-                IdOcr.warmup();
+                if (!initConfig.serverocr) {
+                    IdOcr.warmup();
+                }
             }
             if (initConfig.jsqrbase) {
                 IdQr.configure({jsqrBase: initConfig.jsqrbase});
@@ -994,7 +1057,8 @@ define([
                 'identity_zone_fechavenc',
                 'identity_qr_scanning',
                 'identity_qr_detected',
-                'identity_qr_invalid'
+                'identity_qr_invalid',
+                'identity_idcard_align_capture'
             ]).then(function(strings) {
                 bindEvents(strings);
             });

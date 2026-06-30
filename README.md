@@ -302,6 +302,7 @@ El job JSON incluye la **ruta absoluta** a la imagen (`image`) y dónde escribir
 | Disco compartido / ruta montada | Escritura por usuario web (local, NFS, NAS, etc.) | ✅ |
 | HTTPS | Webcam + OCR en móvil | ⚠️ Fuerte |
 | Python 3.9+ + OpenCV | Worker facial | ⚪ Opcional |
+| Tesseract OCR + `spa` | Lectura de cédula en servidor (`apt install tesseract-ocr tesseract-ocr-spa`) | ⚪ Recomendado |
 | Extensión Chromium | Browser lock | ⚪ Opcional |
 
 ---
@@ -309,7 +310,8 @@ El job JSON incluye la **ruta absoluta** a la imagen (`image`) y dónde escribir
 ## Características (v1.5.2)
 
 - ✅ **Verificación de identidad en navegador** — cédula chilena (recomendado **celular**, cámara trasera) + liveness facial
-- ✅ **OCR automático** — RUT y nombre con Tesseract.js
+- ✅ **OCR de cédula en servidor** — el navegador solo guía (óvalo + líneas) y captura una foto; el OCR lo hace Python con Tesseract (`tesseract-ocr-spa`). Lee RUT, apellidos, nombres y fechas con mucha mejor precisión que en el móvil. Si Tesseract no está instalado, **fallback automático** a Tesseract.js en el navegador.
+- ✅ **QR del dorso** — RUN y serial leídos del código QR SIDIV (sin pasar el captcha del Registro Civil)
 - ✅ **Campo RUT en perfil** — detecta existente (no duplica), crea si falta, compara y sincroniza desde cédula
 - ✅ **Alertas en vivo** — banner al estudiante con miniatura y cajas faciales (2 rostros, identidad, pestaña, copiar)
 - ✅ **Análisis facial inmediato** — Python embebido al subir captura; cron como respaldo
@@ -399,11 +401,15 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    S1[Paso 1: captura cédula] --> S2[Paso 1b: OCR RUT y nombre]
-    S2 --> S3[Paso 2: liveness facial]
-    S3 --> S4[Paso 3: revisión y envío]
-    S4 --> S5[Perfil Moodle + enrollments/ en disco]
+    S1[Paso 1: alinear y capturar cédula] --> S2[OCR en servidor Python+Tesseract]
+    S2 --> S2b[Confirmar / corregir RUT y nombre]
+    S2b --> S3[Paso 2: liveness facial]
+    S3 --> S4[Paso 3: QR dorso -> RUN/serial]
+    S4 --> S5[Revisión y envío]
+    S5 --> S6[Perfil Moodle + enrollments/ en disco]
 ```
+
+> El OCR de cédula se ejecuta en el servidor (`python/id_card_ocr.py` vía `proc_open`, mismo venv que el análisis facial). El navegador solo muestra las guías (óvalo del rostro + líneas blancas sobre cada campo) y envía una sola foto. Requiere `apt install tesseract-ocr tesseract-ocr-spa`; sin ello, cae automáticamente al OCR en navegador (Tesseract.js).
 
 ---
 

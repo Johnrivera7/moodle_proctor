@@ -126,7 +126,7 @@ Funciones en `lib.php`:
 ### 4.1 Responsabilidades
 
 - Configuración admin (storage, RUT, umbrales, Python, consentimiento)
-- Verificación de identidad (cédula chilena + OCR Tesseract.js + liveness facial en navegador)
+- Verificación de identidad (cédula chilena + OCR en servidor con Python/Tesseract, fallback Tesseract.js + liveness facial + QR dorso)
 - Sesiones de proctoring durante intentos de quiz
 - Capturas webcam, incidencias, informes
 - Cola de análisis facial para Python
@@ -428,20 +428,23 @@ flowchart TD
 ```mermaid
 flowchart LR
     S1[Docente añade bloque] --> S2[Estudiante → enrollment.php]
-    S2 --> S3[Captura cédula + OCR + liveness]
-    S3 --> S4[AJAX submit_identity]
-    S4 --> S5[BD enroll + disco + perfil RUT]
+    S2 --> S3[Captura cédula]
+    S3 --> S4[OCR servidor Python+Tesseract]
+    S4 --> S5[Confirmar + liveness + QR dorso]
+    S5 --> S6[AJAX submit_identity]
+    S6 --> S7[BD enroll + disco + perfil RUT]
 ```
 
 Detalle:
 
 1. Docente añade `block_moodle_proctor` al curso
 2. Estudiante abre `/local/moodle_proctor/enrollment.php?courseid=X` (desde bloque o URL)
-3. JS (`identity_verification.js` + `id_ocr.js`): captura cédula → OCR Tesseract.js → liveness facial → revisión
-4. AJAX `submit_identity` → `enrollment_manager.save_identity()`
-5. Disco: `id_card.jpg` + `reference.jpg`
-6. BD: `local_moodle_proctor_enroll` (status=complete, RUT, faceverified)
-7. Perfil Moodle: campo RUT vía `profile_rut_manager`
+3. JS (`identity_verification.js` + `id_card_detect.js`): muestra guías (óvalo del rostro + líneas) y captura **una sola foto** de la cédula
+4. AJAX `parse_id_card` → `python_runner::run_id_card_ocr()` → `python/id_card_ocr.py` (OpenCV recorta zonas + Tesseract `spa` por campo) → JSON con RUT, apellidos, nombres, fechas
+   - Si Tesseract no está disponible (`python_runner::id_ocr_ready()` = false), el JS usa **Tesseract.js** en el navegador como fallback
+5. Estudiante confirma/corrige RUT y nombre → liveness facial → QR del dorso (RUN/serial SIDIV) → revisión
+6. AJAX `submit_identity` → `enrollment_manager.save_identity()`
+7. Disco: `id_card.jpg` + `reference.jpg`; BD: `local_moodle_proctor_enroll` (status=complete, RUT, faceverified); Perfil Moodle: campo RUT vía `profile_rut_manager`
 
 ### 8.3 Intento de quiz supervisado
 
