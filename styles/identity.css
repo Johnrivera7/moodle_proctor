@@ -54,15 +54,31 @@
 
 .proctor-detected-card {
     position: absolute;
-    border: 2px solid rgba(255, 220, 80, 0.85);
+    border: 2px solid rgba(255, 255, 255, 0.55);
     border-radius: 6px;
     box-sizing: border-box;
     pointer-events: none;
 }
 
 .proctor-detected-card-live {
-    border-color: rgba(72, 255, 190, 0.9);
-    box-shadow: 0 0 0 1px rgba(72, 255, 190, 0.35);
+    border-color: rgba(255, 255, 255, 0.75);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+
+.proctor-id-photo-oval {
+    position: absolute;
+    box-sizing: border-box;
+    border: 2px dashed rgba(255, 255, 255, 0.88);
+    border-radius: 50% 50% 44% 44% / 56% 56% 46% 46%;
+    pointer-events: none;
+}
+
+.proctor-id-guide-line-only {
+    position: absolute;
+    height: 0;
+    border-bottom: 2px dashed rgba(255, 255, 255, 0.92);
+    pointer-events: none;
+    box-sizing: border-box;
 }
 
 .proctor-id-guide-row {
@@ -71,30 +87,11 @@
 }
 
 .proctor-id-guide-row .proctor-id-guide-label {
-    position: absolute;
-    top: 0;
-    left: 0;
-    font-size: 0.48rem;
-    font-weight: 600;
-    color: rgba(255, 255, 255, 0.92);
-    text-transform: uppercase;
-    background: rgba(0, 0, 0, 0.55);
-    padding: 1px 4px;
-    line-height: 1.1;
-    border-radius: 2px;
+    display: none;
 }
 
 .proctor-id-guide-row .proctor-id-guide-line {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 0;
-    border-bottom: 2px dashed rgba(72, 255, 190, 0.95);
-}
-
-.proctor-id-guide-visual .proctor-id-guide-line {
-    border-bottom-color: rgba(255, 255, 255, 0.55);
+    border-bottom-color: rgba(255, 255, 255, 0.92);
 }
 
 .proctor-qr-frame {

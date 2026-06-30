@@ -503,7 +503,7 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         var apellidos = normalized.match(/APELLIDOS?\s*[:\s]*\n?\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ\s]{2,40})/i);
         var nombres = normalized.match(/NOMBRES?\s*[:\s]*\n?\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ\s]{2,40})/i);
         if (nombres && apellidos) {
-            var full = (cleanNameLine(nombres[1]) + ' ' + cleanNameLine(apellidos[1])).replace(/\s+/g, ' ').trim();
+            var full = (cleanNameLine(apellidos[1]) + ' ' + cleanNameLine(nombres[1])).replace(/\s+/g, ' ').trim();
             if (isPlausibleName(full)) {
                 return full;
             }
@@ -532,21 +532,31 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         return isPlausibleName(joined) ? joined : '';
     }
 
+    function stripFieldNoise(text) {
+        if (!text) {
+            return '';
+        }
+        return text.replace(/\b(NACIONALIDAD|SEXO|CHILENA|CHILE|REPUBLICA|CEDULA|IDENTIDAD|DOCUMENTO|EMISION|VENCIMIENTO|FECHA|NUMERO|NOMBRES|APELLIDOS|RUN|RUT)\b/gi, ' ');
+    }
+
     function extractFieldValue(text, labels, maxWords) {
         maxWords = maxWords || 4;
         if (!text) {
             return '';
         }
-        var line = stripLabelPrefix(text.replace(/\r/g, '\n'), labels);
+        var line = stripLabelPrefix(stripFieldNoise(text.replace(/\r/g, '\n')), labels);
         line = line.split('\n').map(function(row) {
             return cleanNameLine(row);
         }).filter(Boolean)[0] || '';
-        var stop = /^(NACIONALIDAD|SEXO|CHILENA|CHILE|FECHA|NUMERO|DOCUMENTO|EMISION|VENCIMIENTO|NOMBRES|APELLIDOS)/i;
+        var stop = /^(NACIONALIDAD|SEXO|CHILENA|CHILE|FECHA|NUMERO|DOCUMENTO|EMISION|VENCIMIENTO|NOMBRES|APELLIDOS|RUN|RUT|REPUBLICA|CEDULA|IDENTIDAD)/i;
         var words = line.split(/\s+/).filter(Boolean);
         var out = [];
         var i;
         for (i = 0; i < words.length; i++) {
             if (stop.test(words[i])) {
+                break;
+            }
+            if (words[i].length === 1 && words[i] !== 'Y') {
                 break;
             }
             out.push(words[i]);
@@ -557,15 +567,18 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         return out.join(' ').trim();
     }
 
-    function extractNameFromParts(apellidosText, nombresText) {
-        var ap = extractFieldValue(apellidosText, ['APELLIDOS', 'APELLIDO'], 4);
-        var nom = extractFieldValue(nombresText, ['NOMBRES', 'NOMBRE'], 4);
-        if (nom && ap) {
-            var full = (nom + ' ' + ap).replace(/\s+/g, ' ').trim();
-            return isPlausibleName(full) ? full : '';
+    function buildFullNameFromFields(apellidosText, nombresText) {
+        var ap = extractFieldValue(apellidosText, ['APELLIDOS', 'APELLIDO'], 2);
+        var nom = extractFieldValue(nombresText, ['NOMBRES', 'NOMBRE'], 2);
+        var parts = [];
+        if (ap) {
+            parts.push(ap);
         }
-        var single = nom || ap;
-        return isPlausibleName(single) ? single : '';
+        if (nom) {
+            parts.push(nom);
+        }
+        var fullname = parts.join(' ').replace(/\s+/g, ' ').trim();
+        return isPlausibleName(fullname) ? fullname : '';
     }
 
     function pickBestRut() {
@@ -703,17 +716,7 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
 
     function parseOcrTexts(texts) {
         var rut = extractRut(texts.rut);
-        var ap = extractFieldValue(texts.apellidos, ['APELLIDOS', 'APELLIDO'], 4);
-        var nom = extractFieldValue(texts.nombres, ['NOMBRES', 'NOMBRE'], 4);
-        var fullname = '';
-        if (nom && ap) {
-            fullname = (nom + ' ' + ap).replace(/\s+/g, ' ').trim();
-        } else {
-            fullname = nom || ap || '';
-        }
-        if (!isPlausibleName(fullname)) {
-            fullname = '';
-        }
+        var fullname = buildFullNameFromFields(texts.apellidos, texts.nombres);
         return {
             rut: rut,
             fullname: fullname,

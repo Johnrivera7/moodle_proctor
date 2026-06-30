@@ -8,17 +8,18 @@ define([], function() {
     'use strict';
 
     var CARD_ASPECT = 1.586;
+    /** Zonas relativas a la cédula chilena (frente): foto izq., datos der., RUN abajo izq. */
     var CARD_LAYOUT = {
-        photo: {x: 0.04, y: 0.14, w: 0.30, h: 0.62, guide: true},
-        rut: {x: 0.04, y: 0.82, w: 0.30, h: 0.10, ocr: true},
-        apellidos: {x: 0.35, y: 0.28, w: 0.55, h: 0.06, ocr: true},
-        nombres: {x: 0.35, y: 0.42, w: 0.55, h: 0.06, ocr: true},
-        nacionalidad: {x: 0.35, y: 0.54, w: 0.22, h: 0.06, ocr: true},
-        sexo: {x: 0.58, y: 0.54, w: 0.30, h: 0.06, ocr: true},
-        fechanac: {x: 0.35, y: 0.64, w: 0.24, h: 0.06, ocr: true},
-        numdoc: {x: 0.58, y: 0.64, w: 0.30, h: 0.06, ocr: true},
-        fechaemision: {x: 0.35, y: 0.74, w: 0.24, h: 0.06, ocr: true},
-        fechavenc: {x: 0.58, y: 0.74, w: 0.30, h: 0.06, ocr: true}
+        photo: {x: 0.05, y: 0.24, w: 0.27, h: 0.50, guide: true, shape: 'oval'},
+        rut: {x: 0.04, y: 0.88, w: 0.48, h: 0.08, ocr: true},
+        apellidos: {x: 0.36, y: 0.31, w: 0.58, h: 0.038, ocr: true},
+        nombres: {x: 0.36, y: 0.40, w: 0.58, h: 0.038, ocr: true},
+        nacionalidad: {x: 0.36, y: 0.49, w: 0.24, h: 0.038, ocr: true},
+        sexo: {x: 0.62, y: 0.49, w: 0.18, h: 0.038, ocr: true},
+        fechanac: {x: 0.36, y: 0.58, w: 0.24, h: 0.038, ocr: true},
+        numdoc: {x: 0.62, y: 0.58, w: 0.32, h: 0.038, ocr: true},
+        fechaemision: {x: 0.36, y: 0.67, w: 0.24, h: 0.038, ocr: true},
+        fechavenc: {x: 0.62, y: 0.67, w: 0.32, h: 0.038, ocr: true}
     };
 
     var OCR_KEYS = [
@@ -80,7 +81,7 @@ define([], function() {
             for (x = 0; x < sampleW; x++) {
                 i = (y * sampleW + x) * 4;
                 lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-                if (lum > 132) {
+                if (lum > 108) {
                     hits++;
                     if (x < minX) {
                         minX = x;
@@ -111,7 +112,8 @@ define([], function() {
 
         var padX = w * 0.02;
         var padY = h * 0.02;
-        minX = Math.max(0, minX - padX);
+        var padLeft = w * 0.14;
+        minX = Math.max(0, minX - padX - padLeft);
         minY = Math.max(0, minY - padY);
         maxX = Math.min(sampleW - 1, maxX + padX);
         maxY = Math.min(sampleH - 1, maxY + padY);
@@ -148,11 +150,20 @@ define([], function() {
     }
 
     function resolveCardRect(videoEl, frameEl) {
+        var frame = fallbackFrameRect(videoEl, frameEl);
         var detected = detectCardRect(videoEl);
-        if (detected) {
-            return detected;
+        if (!detected) {
+            return frame;
         }
-        return fallbackFrameRect(videoEl, frameEl);
+        var detectedArea = detected.w * detected.h;
+        var frameArea = frame.w * frame.h;
+        if (detectedArea < frameArea * 0.72) {
+            return frame;
+        }
+        if (Math.abs((detected.w / detected.h) - CARD_ASPECT) > 0.22) {
+            return frame;
+        }
+        return detected;
     }
 
     function layoutZones(cardRect) {
@@ -209,7 +220,7 @@ define([], function() {
         return canvas.toDataURL('image/jpeg', quality);
     }
 
-    function renderGuides(videoEl, overlayEl, labels) {
+    function renderGuides(videoEl, overlayEl) {
         if (!overlayEl || !videoEl) {
             return null;
         }
@@ -217,7 +228,6 @@ define([], function() {
         var frameEl = document.querySelector('.proctor-id-frame');
         var cardRect = resolveCardRect(videoEl, frameEl);
         var mapping = getCoverMapping(videoEl);
-        var html = '';
         var key;
 
         overlayEl.innerHTML = '';
@@ -240,7 +250,6 @@ define([], function() {
                 continue;
             }
             var z = CARD_LAYOUT[key];
-            var label = labels[key] || key;
             var left = cardLeft + z.x * cardW;
             var top = cardTop + z.y * cardH;
             var width = z.w * cardW;
@@ -250,23 +259,27 @@ define([], function() {
             var pctW = width / mapping.rect.width * 100;
             var pctH = height / mapping.rect.height * 100;
 
-            var row = document.createElement('div');
-            row.className = 'proctor-id-guide-row' + (z.ocr ? ' proctor-id-guide-ocr' : ' proctor-id-guide-visual');
-            row.style.left = pctLeft + '%';
-            row.style.top = pctTop + '%';
-            row.style.width = pctW + '%';
-            row.style.height = pctH + '%';
+            if (z.shape === 'oval') {
+                var oval = document.createElement('div');
+                oval.className = 'proctor-id-photo-oval';
+                oval.style.left = pctLeft + '%';
+                oval.style.top = pctTop + '%';
+                oval.style.width = pctW + '%';
+                oval.style.height = pctH + '%';
+                overlayEl.appendChild(oval);
+                continue;
+            }
 
-            var tag = document.createElement('span');
-            tag.className = 'proctor-id-guide-label';
-            tag.textContent = label;
-            row.appendChild(tag);
+            if (!z.ocr) {
+                continue;
+            }
 
             var line = document.createElement('div');
-            line.className = 'proctor-id-guide-line';
-            row.appendChild(line);
-
-            overlayEl.appendChild(row);
+            line.className = 'proctor-id-guide-line-only';
+            line.style.left = pctLeft + '%';
+            line.style.top = (pctTop + pctH) + '%';
+            line.style.width = pctW + '%';
+            overlayEl.appendChild(line);
         }
 
         return cardRect;
