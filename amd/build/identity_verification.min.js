@@ -424,7 +424,7 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
         }
         updateOcrValidation(strings);
 
-        if (autoContinue && result.rutvalid && result.fullname && result.fullname.length >= 3 &&
+        if (autoContinue && result.rutvalid && IdOcr.isPlausibleName(result.fullname) &&
             rutMatchesProfile(verifyDetail.rut)) {
             window.setTimeout(function() {
                 if (!$('#proctor-ocr-continue').prop('disabled')) {
@@ -471,19 +471,39 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
             $('#proctor-live-status').text(strings[19])
                 .addClass('text-primary').removeClass('text-warning text-success');
             IdOcr.runOnVideo(video).then(function(result) {
-                if (result.rut || result.fullname) {
-                    updateLiveReadout(result);
+                if (result.rut) {
+                    $('#proctor-live-rut').text(result.rutdisplay || result.rut)
+                        .toggleClass('text-success', !!result.rutvalid);
                 }
-                if (result.rutvalid && result.fullname && result.fullname.length >= 3) {
+                if (IdOcr.isPlausibleName(result.fullname)) {
+                    $('#proctor-live-name').text(result.fullname).addClass('text-success');
+                }
+                if (result.birthdate) {
+                    $('#proctor-live-birth').text(result.birthdate).addClass('text-success');
+                }
+                if (result.rutvalid && IdOcr.isPlausibleName(result.fullname)) {
                     stopLiveIdScan();
-                    idImageData = captureVideoFrame(video);
+                    idImageData = IdOcr.captureFrame(video) || captureVideoFrame(video);
                     setIdScanUi('success', strings);
                     $('#proctor-live-status').text(strings[20]).addClass('text-success').removeClass('text-primary text-warning');
                     window.setTimeout(function() {
                         stopCamera();
-                        applyOcrResult(strings, result, true);
+                        IdOcr.run(idImageData, {frameCrop: true}).then(function(refined) {
+                            var finalResult = refined;
+                            if (!IdOcr.isPlausibleName(refined.fullname) && IdOcr.isPlausibleName(result.fullname)) {
+                                finalResult.fullname = result.fullname;
+                            }
+                            if (!refined.rutvalid && result.rutvalid) {
+                                finalResult.rut = result.rut;
+                                finalResult.rutdisplay = result.rutdisplay;
+                                finalResult.rutvalid = true;
+                            }
+                            applyOcrResult(strings, finalResult, IdOcr.isPlausibleName(finalResult.fullname));
+                        }).catch(function() {
+                            applyOcrResult(strings, result, IdOcr.isPlausibleName(result.fullname));
+                        });
                     }, 900);
-                } else if (result.rut || (result.fullname && result.fullname.length >= 3)) {
+                } else if (result.rutvalid || IdOcr.isPlausibleName(result.fullname)) {
                     setIdScanUi('partial', strings);
                     $('#proctor-live-status').text(strings[21]).addClass('text-warning').removeClass('text-primary text-success');
                 } else {
@@ -510,16 +530,26 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
         setIdScanUi('scanning', strings);
 
         function finishCapture(result) {
-            idImageData = captureVideoFrame(video);
+            idImageData = IdOcr.captureFrame(video) || captureVideoFrame(video);
             stopCamera();
             setCameraLoading(false);
-            applyOcrResult(strings, result, false);
-            if (!result.rut && !result.fullname) {
-                Notification.addNotification({
-                    message: strings[13],
-                    type: 'warning'
-                });
-            }
+            IdOcr.run(idImageData, {frameCrop: true}).then(function(refined) {
+                applyOcrResult(strings, refined, false);
+                if (!refined.rut && !refined.fullname) {
+                    Notification.addNotification({
+                        message: strings[13],
+                        type: 'warning'
+                    });
+                }
+            }).catch(function() {
+                applyOcrResult(strings, result, false);
+                if (!result.rut && !result.fullname) {
+                    Notification.addNotification({
+                        message: strings[13],
+                        type: 'warning'
+                    });
+                }
+            });
         }
 
         IdOcr.runOnVideo(video).then(finishCapture).catch(function() {

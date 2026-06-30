@@ -19,9 +19,10 @@ define([], function() {
     var CARD_FRAME = {x: 0.03, y: 0.10, w: 0.94, h: 0.78};
 
     var DEFAULT_ZONES = {
-        rut: {x: 0.02, y: 0.60, w: 0.32, h: 0.22},
-        apellidos: {x: 0.35, y: 0.19, w: 0.51, h: 0.11},
-        nombres: {x: 0.35, y: 0.32, w: 0.51, h: 0.11},
+        rut: {x: 0.02, y: 0.62, w: 0.32, h: 0.20},
+        apellidos: {x: 0.35, y: 0.20, w: 0.52, h: 0.12},
+        nombres: {x: 0.35, y: 0.34, w: 0.52, h: 0.12},
+        nameblock: {x: 0.35, y: 0.20, w: 0.52, h: 0.28},
         fechanac: {x: 0.35, y: 0.60, w: 0.24, h: 0.10}
     };
 
@@ -74,10 +75,28 @@ define([], function() {
                 zones[keys[i]] = parseZonePct(el);
             }
         }
+        if (zones.apellidos && zones.nombres) {
+            zones.nameblock = {
+                x: zones.apellidos.x,
+                y: zones.apellidos.y,
+                w: Math.max(zones.apellidos.w, zones.nombres.w),
+                h: (zones.nombres.y + zones.nombres.h) - zones.apellidos.y
+            };
+        }
         if (!zones.rut) {
             return DEFAULT_ZONES;
         }
+        if (!zones.nameblock) {
+            zones.nameblock = DEFAULT_ZONES.nameblock;
+        }
         return zones;
+    }
+
+    function zoneRegion(zone, frameCrop) {
+        if (frameCrop) {
+            return zone;
+        }
+        return mapZoneToImage(zone);
     }
 
     function mapZoneToImage(zone) {
@@ -317,11 +336,43 @@ define([], function() {
         }
 
         var range = Math.max(1, max - min);
-        var threshold = min + range * 0.42;
+        var threshold = min + range * 0.38;
         for (i = 0; i < d.length; i += 4) {
             gray = grays[i / 4];
             var norm = ((gray - min) / range) * 255;
             var v = norm > threshold ? 255 : 0;
+            d[i] = d[i + 1] = d[i + 2] = v;
+        }
+        ctx.putImageData(imgData, 0, 0);
+        return canvas;
+    }
+
+    function enhanceForOcrText(canvas) {
+        var ctx = canvas.getContext('2d');
+        var imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        var d = imgData.data;
+        var i;
+        var gray;
+        var min = 255;
+        var max = 0;
+        var grays = [];
+
+        for (i = 0; i < d.length; i += 4) {
+            gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            grays.push(gray);
+            if (gray < min) {
+                min = gray;
+            }
+            if (gray > max) {
+                max = gray;
+            }
+        }
+
+        var range = Math.max(1, max - min);
+        for (i = 0; i < d.length; i += 4) {
+            gray = grays[i / 4];
+            var norm = Math.max(0, Math.min(255, ((gray - min) / range) * 255));
+            var v = norm < 28 ? 0 : (norm > 215 ? 255 : Math.round(norm * 1.08));
             d[i] = d[i + 1] = d[i + 2] = v;
         }
         ctx.putImageData(imgData, 0, 0);
@@ -366,6 +417,63 @@ define([], function() {
         return '';
     }
 
+    function stripLabelPrefix(text, labels) {
+        if (!text) {
+            return '';
+        }
+        var out = text.replace(/\r/g, '\n');
+        var i;
+        for (i = 0; i < labels.length; i++) {
+            var re = new RegExp('^\\s*' + labels[i] + '\\s*[:\\-]?\\s*', 'i');
+            out = out.replace(re, '');
+        }
+        return out.trim();
+    }
+
+    function cleanNameLine(text) {
+        return stripLabelPrefix(text, [
+            'APELLIDOS', 'APELLIDO', 'NOMBRES', 'NOMBRE', 'RUN', 'RUT',
+            'NACIONALIDAD', 'SEXO', 'CHILENA', 'CHILE', 'REPUBLICA'
+        ]).replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+
+    function nameQualityScore(name) {
+        if (!name) {
+            return 0;
+        }
+        var words = name.split(/\s+/).filter(Boolean);
+        if (words.length < 2) {
+            return 0;
+        }
+        var single = 0;
+        var letters = 0;
+        var total = name.length;
+        var i;
+        for (i = 0; i < words.length; i++) {
+            if (words[i].length === 1) {
+                single++;
+            }
+            letters += (words[i].match(/[A-Za-zÁÉÍÓÚÑáéíóúñ]/g) || []).length;
+        }
+        if (single > 1 || letters / Math.max(1, total) < 0.82) {
+            return 0;
+        }
+        if (!/[aeiouáéíóúAEIOUÁÉÍÓÚ]/.test(name)) {
+            return 0;
+        }
+        var score = words.length * 10 + letters;
+        if (words.every(function(w) {
+            return w.length >= 2;
+        })) {
+            score += 20;
+        }
+        return score;
+    }
+
+    function isPlausibleName(name) {
+        return nameQualityScore(name) >= 24;
+    }
+
     function extractBirthDate(text) {
         if (!text) {
             return '';
@@ -389,7 +497,10 @@ define([], function() {
         var apellidos = normalized.match(/APELLIDOS?\s*[:\s]*\n?\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ\s]{2,40})/i);
         var nombres = normalized.match(/NOMBRES?\s*[:\s]*\n?\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ\s]{2,40})/i);
         if (nombres && apellidos) {
-            return (nombres[1].trim() + ' ' + apellidos[1].trim()).replace(/\s+/g, ' ').trim();
+            var full = (cleanNameLine(nombres[1]) + ' ' + cleanNameLine(apellidos[1])).replace(/\s+/g, ' ').trim();
+            if (isPlausibleName(full)) {
+                return full;
+            }
         }
         return extractName(text);
     }
@@ -403,15 +514,76 @@ define([], function() {
         var parts = [];
         var i;
         for (i = 0; i < lines.length; i++) {
-            var line = lines[i].replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ\s]/g, ' ').replace(/\s+/g, ' ').trim();
+            var line = cleanNameLine(lines[i]);
             if (line.length < 3 || skip.test(line)) {
                 continue;
             }
-            if (/^[A-Za-zÁÉÍÓÚÑáéíóúñ\s]+$/.test(line)) {
+            if (/^[A-Za-zÁÉÍÓÚÑáéíóúñ\s]+$/.test(line) && nameQualityScore(line) > 0) {
                 parts.push(line);
             }
         }
-        return parts.slice(0, 2).join(' ').trim();
+        var joined = parts.slice(0, 2).join(' ').trim();
+        return isPlausibleName(joined) ? joined : '';
+    }
+
+    function extractNameFromParts(apellidosText, nombresText, nameblockText) {
+        var candidates = [];
+        var block = cleanNameLine(nameblockText || '');
+        var ap = cleanNameLine(extractName(apellidosText) || stripLabelPrefix(apellidosText, ['APELLIDOS', 'APELLIDO']));
+        var nom = cleanNameLine(extractName(nombresText) || stripLabelPrefix(nombresText, ['NOMBRES', 'NOMBRE']));
+        if (nom && ap) {
+            candidates.push((nom + ' ' + ap).replace(/\s+/g, ' ').trim());
+        }
+        if (block) {
+            candidates.push(block);
+            candidates.push(extractNameFromChileanId(block));
+        }
+        var fromFull = extractNameFromChileanId((apellidosText || '') + '\n' + (nombresText || '') + '\n' + (nameblockText || ''));
+        if (fromFull) {
+            candidates.push(fromFull);
+        }
+        var best = '';
+        var bestScore = 0;
+        var j;
+        for (j = 0; j < candidates.length; j++) {
+            var score = nameQualityScore(candidates[j]);
+            if (score > bestScore) {
+                bestScore = score;
+                best = candidates[j];
+            }
+        }
+        return bestScore > 0 ? best : '';
+    }
+
+    function pickBestRut() {
+        var args = arguments;
+        var best = '';
+        var i;
+        for (i = 0; i < args.length; i++) {
+            var rut = extractRut(args[i]);
+            if (rut && validateRut(rut)) {
+                return rut;
+            }
+            if (rut && !best) {
+                best = rut;
+            }
+        }
+        return best;
+    }
+
+    function pickBestName() {
+        var args = arguments;
+        var best = '';
+        var bestScore = 0;
+        var i;
+        for (i = 0; i < args.length; i++) {
+            var score = nameQualityScore(args[i]);
+            if (score > bestScore) {
+                bestScore = score;
+                best = args[i];
+            }
+        }
+        return bestScore > 0 ? best : '';
     }
 
     function buildResult(rut, fullname, ocr) {
@@ -484,25 +656,24 @@ define([], function() {
         return clean.slice(0, -1) + '-' + clean.slice(-1).toLowerCase();
     }
 
-    function extractNameFromParts(apellidosText, nombresText) {
-        var ap = extractName(apellidosText);
-        var nom = extractName(nombresText);
-        if (nom && ap) {
-            return (nom + ' ' + ap).replace(/\s+/g, ' ').trim();
-        }
-        return nom || ap || '';
-    }
-
     function recognizeZonesFromCanvases(canvases) {
         var rutParams = {tessedit_char_whitelist: '0123456789.-kKRUN '};
-        return Promise.all([
+        var nameParams = {
+            tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZÁÉÍÓÚÑabcdefghijklmnopqrstuvwxyzáéíóúñ '
+        };
+        var tasks = [
             recognizeCanvas(canvases.rut, '7', rutParams),
-            recognizeCanvas(canvases.apellidos, '6'),
-            recognizeCanvas(canvases.nombres, '6'),
+            recognizeCanvas(canvases.apellidos, '6', nameParams),
+            recognizeCanvas(canvases.nombres, '6', nameParams),
             recognizeCanvas(canvases.fechanac, '6')
-        ]).then(function(texts) {
+        ];
+        if (canvases.nameblock) {
+            tasks.push(recognizeCanvas(canvases.nameblock, '6', nameParams));
+        }
+        return Promise.all(tasks).then(function(texts) {
+            var nameblockText = canvases.nameblock ? texts[4] : '';
             var rut = extractRut(texts[0]);
-            var fullname = extractNameFromParts(texts[1], texts[2]);
+            var fullname = extractNameFromParts(texts[1], texts[2], nameblockText);
             var birthdate = extractBirthDate(texts[3]);
             return {
                 rut: rut,
@@ -513,19 +684,48 @@ define([], function() {
                     apellidosraw: texts[1],
                     nombresraw: texts[2],
                     fechanacraw: texts[3],
+                    nameblockraw: nameblockText,
                     birthdate: birthdate
                 }
             };
         });
     }
 
+    function mergeOcrPartial(partial, fullText) {
+        var rut = pickBestRut(partial.ocr.rutraw, fullText);
+        var fullname = pickBestName(
+            partial.fullname,
+            extractNameFromChileanId(fullText),
+            extractNameFromParts(partial.ocr.apellidosraw, partial.ocr.nombresraw, partial.ocr.nameblockraw)
+        );
+        var birthdate = partial.birthdate || extractBirthDate(fullText);
+        partial.ocr.fullraw = fullText;
+        if (birthdate) {
+            partial.ocr.birthdate = birthdate;
+        }
+        return buildResult(rut, fullname, partial.ocr);
+    }
+
     function buildCanvasesFromVideo(videoEl, frameEl, zones) {
         return {
-            rut: enhanceForOcr(cropVideoZone(videoEl, frameEl, zones.rut)),
-            apellidos: enhanceForOcr(cropVideoZone(videoEl, frameEl, zones.apellidos)),
-            nombres: enhanceForOcr(cropVideoZone(videoEl, frameEl, zones.nombres)),
-            fechanac: enhanceForOcr(cropVideoZone(videoEl, frameEl, zones.fechanac))
+            rut: enhanceForOcr(cropVideoZone(videoEl, frameEl, zones.rut, 5)),
+            apellidos: enhanceForOcrText(cropVideoZone(videoEl, frameEl, zones.apellidos, 5)),
+            nombres: enhanceForOcrText(cropVideoZone(videoEl, frameEl, zones.nombres, 5)),
+            nameblock: enhanceForOcrText(cropVideoZone(videoEl, frameEl, zones.nameblock, 4)),
+            fechanac: enhanceForOcrText(cropVideoZone(videoEl, frameEl, zones.fechanac, 4))
         };
+    }
+
+    function captureFrame(videoEl, quality) {
+        var frameEl = document.querySelector('.proctor-id-frame');
+        if (!frameEl || !videoEl || !videoEl.videoWidth) {
+            return '';
+        }
+        var canvas = cropVideoZone(videoEl, frameEl, {x: 0, y: 0, w: 1, h: 1}, 2);
+        if (!canvas) {
+            return '';
+        }
+        return canvas.toDataURL('image/jpeg', quality || 0.92);
     }
 
     function runOnVideo(videoEl) {
@@ -541,48 +741,33 @@ define([], function() {
         }
 
         return recognizeZonesFromCanvases(canvases).then(function(partial) {
-            if (partial.rut && partial.fullname.length >= 3) {
-                return buildResult(partial.rut, partial.fullname, partial.ocr);
-            }
-
-            var fullCanvas = enhanceForOcr(cropVideoZone(videoEl, frameEl, {x: 0, y: 0, w: 1, h: 1}, 2));
+            var fullCanvas = enhanceForOcrText(cropVideoZone(videoEl, frameEl, {x: 0, y: 0, w: 1, h: 1}, 3));
             return recognizeCanvas(fullCanvas, '6').then(function(fullText) {
-                var rut = partial.rut || extractRut(fullText);
-                var fullname = partial.fullname || extractNameFromChileanId(fullText);
-                var birthdate = partial.birthdate || extractBirthDate(fullText);
-                partial.ocr.fullraw = fullText;
-                if (birthdate) {
-                    partial.ocr.birthdate = birthdate;
-                }
-                return buildResult(rut, fullname, partial.ocr);
+                return mergeOcrPartial(partial, fullText);
             });
         });
     }
 
-    function run(dataUrl) {
+    function run(dataUrl, options) {
+        options = options || {};
+        var frameCrop = !!options.frameCrop;
         return loadImage(dataUrl).then(function(img) {
             var zones = DEFAULT_ZONES;
+            function cropZoneLocal(zone, scale) {
+                return cropZone(img, zoneRegion(zone, frameCrop), scale);
+            }
             var canvases = {
-                rut: enhanceForOcr(cropZone(img, mapZoneToImage(zones.rut))),
-                apellidos: enhanceForOcr(cropZone(img, mapZoneToImage(zones.apellidos))),
-                nombres: enhanceForOcr(cropZone(img, mapZoneToImage(zones.nombres))),
-                fechanac: enhanceForOcr(cropZone(img, mapZoneToImage(zones.fechanac)))
+                rut: enhanceForOcr(cropZoneLocal(zones.rut, 5)),
+                apellidos: enhanceForOcrText(cropZoneLocal(zones.apellidos, 5)),
+                nombres: enhanceForOcrText(cropZoneLocal(zones.nombres, 5)),
+                nameblock: enhanceForOcrText(cropZoneLocal(zones.nameblock, 4)),
+                fechanac: enhanceForOcrText(cropZoneLocal(zones.fechanac, 4))
             };
             return recognizeZonesFromCanvases(canvases).then(function(partial) {
-                if (partial.rut && partial.fullname.length >= 3) {
-                    return buildResult(partial.rut, partial.fullname, partial.ocr);
-                }
-
-                var fullCanvas = enhanceForOcr(cropZone(img, CARD_FRAME, 2));
+                var fullRegion = frameCrop ? {x: 0, y: 0, w: 1, h: 1} : CARD_FRAME;
+                var fullCanvas = enhanceForOcrText(cropZone(img, fullRegion, 3));
                 return recognizeCanvas(fullCanvas, '6').then(function(fullText) {
-                    var rut = partial.rut || extractRut(fullText);
-                    var fullname = partial.fullname || extractNameFromChileanId(fullText);
-                    var birthdate = partial.birthdate || extractBirthDate(fullText);
-                    partial.ocr.fullraw = fullText;
-                    if (birthdate) {
-                        partial.ocr.birthdate = birthdate;
-                    }
-                    return buildResult(rut, fullname, partial.ocr);
+                    return mergeOcrPartial(partial, fullText);
                 });
             });
         });
@@ -592,10 +777,12 @@ define([], function() {
         configure: configure,
         run: run,
         runOnVideo: runOnVideo,
+        captureFrame: captureFrame,
         warmup: warmup,
         isReady: isReady,
         getLastError: getLastError,
         validateRut: validateRut,
+        isPlausibleName: isPlausibleName,
         formatRutDisplay: formatRutDisplay,
         normalizeRutInput: normalizeRutInput,
         extractRut: extractRut,
