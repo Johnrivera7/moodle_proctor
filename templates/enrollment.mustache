@@ -25,16 +25,55 @@
             <div class="proctor-overlay proctor-overlay-id">
                 <div class="proctor-id-frame">
                     <div class="proctor-scan-halo" id="proctor-scan-halo" aria-hidden="true"></div>
-                    <div class="proctor-id-zone proctor-id-photo" style="left:2%;top:6%;width:32%;height:52%;">{{#str}} identity_zone_photo, local_moodle_proctor {{/str}}</div>
-                    <div class="proctor-id-zone proctor-id-rut" style="left:2%;top:62%;width:32%;height:20%;">{{#str}} identity_zone_rut, local_moodle_proctor {{/str}}</div>
-                    <div class="proctor-id-zone proctor-id-apellidos" style="left:35%;top:20%;width:52%;height:12%;">{{#str}} identity_zone_apellidos, local_moodle_proctor {{/str}}</div>
-                    <div class="proctor-id-zone proctor-id-nombres" style="left:35%;top:34%;width:52%;height:12%;">{{#str}} identity_zone_nombres, local_moodle_proctor {{/str}}</div>
-                    <div class="proctor-id-zone proctor-id-nacionalidad" style="left:35%;top:46%;width:22%;height:10%;">{{#str}} identity_zone_nacionalidad, local_moodle_proctor {{/str}}</div>
-                    <div class="proctor-id-zone proctor-id-sexo" style="left:59%;top:46%;width:26%;height:10%;">{{#str}} identity_zone_sexo, local_moodle_proctor {{/str}}</div>
-                    <div class="proctor-id-zone proctor-id-fechanac" style="left:35%;top:60%;width:24%;height:10%;">{{#str}} identity_zone_fechanac, local_moodle_proctor {{/str}}</div>
-                    <div class="proctor-id-zone proctor-id-numdoc" style="left:59%;top:60%;width:26%;height:10%;">{{#str}} identity_zone_numdoc, local_moodle_proctor {{/str}}</div>
-                    <div class="proctor-id-zone proctor-id-fechaemision" style="left:35%;top:72%;width:24%;height:10%;">{{#str}} identity_zone_fechaemision, local_moodle_proctor {{/str}}</div>
-                    <div class="proctor-id-zone proctor-id-fechavenc" style="left:59%;top:72%;width:26%;height:10%;">{{#str}} identity_zone_fechavenc, local_moodle_proctor {{/str}}</div>
+
+                    <div class="proctor-id-guide proctor-id-guide-photo" style="left:3%;top:5%;width:30%;height:55%;">
+                        <span class="proctor-id-guide-label">{{#str}} identity_zone_photo, local_moodle_proctor {{/str}}</span>
+                    </div>
+
+                    <div class="proctor-id-guide" style="left:3%;top:64%;width:30%;height:20%;">
+                        <span class="proctor-id-guide-label">{{#str}} identity_zone_rut, local_moodle_proctor {{/str}}</span>
+                        <div class="proctor-id-zone proctor-id-zone-value proctor-id-rut" style="left:0;top:55%;width:100%;height:45%;"></div>
+                    </div>
+
+                    <div class="proctor-id-guide" style="left:34%;top:16%;width:53%;height:13%;">
+                        <span class="proctor-id-guide-label">{{#str}} identity_zone_apellidos, local_moodle_proctor {{/str}}</span>
+                        <div class="proctor-id-zone proctor-id-zone-value proctor-id-apellidos" style="left:0;top:52%;width:100%;height:48%;"></div>
+                    </div>
+
+                    <div class="proctor-id-guide" style="left:34%;top:31%;width:53%;height:13%;">
+                        <span class="proctor-id-guide-label">{{#str}} identity_zone_nombres, local_moodle_proctor {{/str}}</span>
+                        <div class="proctor-id-zone proctor-id-zone-value proctor-id-nombres" style="left:0;top:52%;width:100%;height:48%;"></div>
+                    </div>
+
+                    <div class="proctor-id-guide" style="left:34%;top:46%;width:22%;height:11%;">
+                        <span class="proctor-id-guide-label">{{#str}} identity_zone_nacionalidad, local_moodle_proctor {{/str}}</span>
+                        <div class="proctor-id-zone proctor-id-zone-value proctor-id-guide-only" style="left:0;top:52%;width:100%;height:48%;"></div>
+                    </div>
+
+                    <div class="proctor-id-guide" style="left:58%;top:46%;width:29%;height:11%;">
+                        <span class="proctor-id-guide-label">{{#str}} identity_zone_sexo, local_moodle_proctor {{/str}}</span>
+                        <div class="proctor-id-zone proctor-id-zone-value proctor-id-guide-only" style="left:0;top:52%;width:100%;height:48%;"></div>
+                    </div>
+
+                    <div class="proctor-id-guide" style="left:34%;top:59%;width:24%;height:11%;">
+                        <span class="proctor-id-guide-label">{{#str}} identity_zone_fechanac, local_moodle_proctor {{/str}}</span>
+                        <div class="proctor-id-zone proctor-id-zone-value proctor-id-fechanac" style="left:0;top:52%;width:100%;height:48%;"></div>
+                    </div>
+
+                    <div class="proctor-id-guide" style="left:60%;top:59%;width:27%;height:11%;">
+                        <span class="proctor-id-guide-label">{{#str}} identity_zone_numdoc, local_moodle_proctor {{/str}}</span>
+                        <div class="proctor-id-zone proctor-id-zone-value proctor-id-guide-only" style="left:0;top:52%;width:100%;height:48%;"></div>
+                    </div>
+
+                    <div class="proctor-id-guide" style="left:34%;top:72%;width:24%;height:11%;">
+                        <span class="proctor-id-guide-label">{{#str}} identity_zone_fechaemision, local_moodle_proctor {{/str}}</span>
+                        <div class="proctor-id-zone proctor-id-zone-value proctor-id-guide-only" style="left:0;top:52%;width:100%;height:48%;"></div>
+                    </div>
+
+                    <div class="proctor-id-guide" style="left:60%;top:72%;width:27%;height:11%;">
+                        <span class="proctor-id-guide-label">{{#str}} identity_zone_fechavenc, local_moodle_proctor {{/str}}</span>
+                        <div class="proctor-id-zone proctor-id-zone-value proctor-id-guide-only" style="left:0;top:52%;width:100%;height:48%;"></div>
+                    </div>
                 </div>
             </div>
             <div class="proctor-camera-loading d-none" id="proctor-camera-loading">

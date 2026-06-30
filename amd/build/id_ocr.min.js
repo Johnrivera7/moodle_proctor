@@ -19,11 +19,10 @@ define([], function() {
     var CARD_FRAME = {x: 0.03, y: 0.10, w: 0.94, h: 0.78};
 
     var DEFAULT_ZONES = {
-        rut: {x: 0.02, y: 0.62, w: 0.32, h: 0.20},
-        apellidos: {x: 0.35, y: 0.20, w: 0.52, h: 0.12},
-        nombres: {x: 0.35, y: 0.34, w: 0.52, h: 0.12},
-        nameblock: {x: 0.35, y: 0.20, w: 0.52, h: 0.28},
-        fechanac: {x: 0.35, y: 0.60, w: 0.24, h: 0.10}
+        rut: {x: 0.03, y: 0.75, w: 0.30, h: 0.10},
+        apellidos: {x: 0.34, y: 0.24, w: 0.53, h: 0.07},
+        nombres: {x: 0.34, y: 0.38, w: 0.53, h: 0.07},
+        fechanac: {x: 0.34, y: 0.65, w: 0.24, h: 0.06}
     };
 
     var tesseractLoadPromise = null;
@@ -65,29 +64,35 @@ define([], function() {
         };
     }
 
+    function parseZoneAbs(el, frameEl) {
+        var frameRect = frameEl.getBoundingClientRect();
+        var zoneRect = el.getBoundingClientRect();
+        if (frameRect.width > 0 && frameRect.height > 0 && zoneRect.width > 0) {
+            return {
+                x: (zoneRect.left - frameRect.left) / frameRect.width,
+                y: (zoneRect.top - frameRect.top) / frameRect.height,
+                w: zoneRect.width / frameRect.width,
+                h: zoneRect.height / frameRect.height
+            };
+        }
+        if (el.style.left) {
+            return parseZonePct(el);
+        }
+        return null;
+    }
+
     function getZonesFromDom(frameEl) {
         var zones = {};
         var keys = ['rut', 'apellidos', 'nombres', 'fechanac'];
         var i;
         for (i = 0; i < keys.length; i++) {
             var el = frameEl.querySelector('.proctor-id-' + keys[i]);
-            if (el && el.style.left) {
-                zones[keys[i]] = parseZonePct(el);
+            if (el && !el.classList.contains('proctor-id-guide-only')) {
+                zones[keys[i]] = parseZoneAbs(el, frameEl);
             }
-        }
-        if (zones.apellidos && zones.nombres) {
-            zones.nameblock = {
-                x: zones.apellidos.x,
-                y: zones.apellidos.y,
-                w: Math.max(zones.apellidos.w, zones.nombres.w),
-                h: (zones.nombres.y + zones.nombres.h) - zones.apellidos.y
-            };
         }
         if (!zones.rut) {
             return DEFAULT_ZONES;
-        }
-        if (!zones.nameblock) {
-            zones.nameblock = DEFAULT_ZONES.nameblock;
         }
         return zones;
     }
@@ -441,8 +446,11 @@ define([], function() {
         if (!name) {
             return 0;
         }
+        if (/NACIONALIDAD|SEXO|CHILENA|DOCUMENTO|EMISI|VENCIMIENTO|\bFECHA\b|\bRUN\b|\bRUT\b/i.test(name)) {
+            return 0;
+        }
         var words = name.split(/\s+/).filter(Boolean);
-        if (words.length < 2) {
+        if (words.length < 2 || words.length > 6) {
             return 0;
         }
         var single = 0;
@@ -526,33 +534,40 @@ define([], function() {
         return isPlausibleName(joined) ? joined : '';
     }
 
-    function extractNameFromParts(apellidosText, nombresText, nameblockText) {
-        var candidates = [];
-        var block = cleanNameLine(nameblockText || '');
-        var ap = cleanNameLine(extractName(apellidosText) || stripLabelPrefix(apellidosText, ['APELLIDOS', 'APELLIDO']));
-        var nom = cleanNameLine(extractName(nombresText) || stripLabelPrefix(nombresText, ['NOMBRES', 'NOMBRE']));
-        if (nom && ap) {
-            candidates.push((nom + ' ' + ap).replace(/\s+/g, ' ').trim());
+    function extractFieldValue(text, labels, maxWords) {
+        maxWords = maxWords || 4;
+        if (!text) {
+            return '';
         }
-        if (block) {
-            candidates.push(block);
-            candidates.push(extractNameFromChileanId(block));
-        }
-        var fromFull = extractNameFromChileanId((apellidosText || '') + '\n' + (nombresText || '') + '\n' + (nameblockText || ''));
-        if (fromFull) {
-            candidates.push(fromFull);
-        }
-        var best = '';
-        var bestScore = 0;
-        var j;
-        for (j = 0; j < candidates.length; j++) {
-            var score = nameQualityScore(candidates[j]);
-            if (score > bestScore) {
-                bestScore = score;
-                best = candidates[j];
+        var line = stripLabelPrefix(text.replace(/\r/g, '\n'), labels);
+        line = line.split('\n').map(function(row) {
+            return cleanNameLine(row);
+        }).filter(Boolean)[0] || '';
+        var stop = /^(NACIONALIDAD|SEXO|CHILENA|CHILE|FECHA|NUMERO|DOCUMENTO|EMISION|VENCIMIENTO|NOMBRES|APELLIDOS)/i;
+        var words = line.split(/\s+/).filter(Boolean);
+        var out = [];
+        var i;
+        for (i = 0; i < words.length; i++) {
+            if (stop.test(words[i])) {
+                break;
+            }
+            out.push(words[i]);
+            if (out.length >= maxWords) {
+                break;
             }
         }
-        return bestScore > 0 ? best : '';
+        return out.join(' ').trim();
+    }
+
+    function extractNameFromParts(apellidosText, nombresText) {
+        var ap = extractFieldValue(apellidosText, ['APELLIDOS', 'APELLIDO'], 4);
+        var nom = extractFieldValue(nombresText, ['NOMBRES', 'NOMBRE'], 4);
+        if (nom && ap) {
+            var full = (nom + ' ' + ap).replace(/\s+/g, ' ').trim();
+            return isPlausibleName(full) ? full : '';
+        }
+        var single = nom || ap;
+        return isPlausibleName(single) ? single : '';
     }
 
     function pickBestRut() {
@@ -661,19 +676,14 @@ define([], function() {
         var nameParams = {
             tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZÁÉÍÓÚÑabcdefghijklmnopqrstuvwxyzáéíóúñ '
         };
-        var tasks = [
+        return Promise.all([
             recognizeCanvas(canvases.rut, '7', rutParams),
-            recognizeCanvas(canvases.apellidos, '6', nameParams),
-            recognizeCanvas(canvases.nombres, '6', nameParams),
-            recognizeCanvas(canvases.fechanac, '6')
-        ];
-        if (canvases.nameblock) {
-            tasks.push(recognizeCanvas(canvases.nameblock, '6', nameParams));
-        }
-        return Promise.all(tasks).then(function(texts) {
-            var nameblockText = canvases.nameblock ? texts[4] : '';
+            recognizeCanvas(canvases.apellidos, '7', nameParams),
+            recognizeCanvas(canvases.nombres, '7', nameParams),
+            recognizeCanvas(canvases.fechanac, '7')
+        ]).then(function(texts) {
             var rut = extractRut(texts[0]);
-            var fullname = extractNameFromParts(texts[1], texts[2], nameblockText);
+            var fullname = extractNameFromParts(texts[1], texts[2]);
             var birthdate = extractBirthDate(texts[3]);
             return {
                 rut: rut,
@@ -684,7 +694,6 @@ define([], function() {
                     apellidosraw: texts[1],
                     nombresraw: texts[2],
                     fechanacraw: texts[3],
-                    nameblockraw: nameblockText,
                     birthdate: birthdate
                 }
             };
@@ -693,10 +702,11 @@ define([], function() {
 
     function mergeOcrPartial(partial, fullText) {
         var rut = pickBestRut(partial.ocr.rutraw, fullText);
+        var fromParts = extractNameFromParts(partial.ocr.apellidosraw, partial.ocr.nombresraw);
         var fullname = pickBestName(
+            fromParts,
             partial.fullname,
-            extractNameFromChileanId(fullText),
-            extractNameFromParts(partial.ocr.apellidosraw, partial.ocr.nombresraw, partial.ocr.nameblockraw)
+            extractNameFromChileanId(fullText)
         );
         var birthdate = partial.birthdate || extractBirthDate(fullText);
         partial.ocr.fullraw = fullText;
@@ -708,11 +718,10 @@ define([], function() {
 
     function buildCanvasesFromVideo(videoEl, frameEl, zones) {
         return {
-            rut: enhanceForOcr(cropVideoZone(videoEl, frameEl, zones.rut, 5)),
-            apellidos: enhanceForOcrText(cropVideoZone(videoEl, frameEl, zones.apellidos, 5)),
-            nombres: enhanceForOcrText(cropVideoZone(videoEl, frameEl, zones.nombres, 5)),
-            nameblock: enhanceForOcrText(cropVideoZone(videoEl, frameEl, zones.nameblock, 4)),
-            fechanac: enhanceForOcrText(cropVideoZone(videoEl, frameEl, zones.fechanac, 4))
+            rut: enhanceForOcr(cropVideoZone(videoEl, frameEl, zones.rut, 6)),
+            apellidos: enhanceForOcrText(cropVideoZone(videoEl, frameEl, zones.apellidos, 6)),
+            nombres: enhanceForOcrText(cropVideoZone(videoEl, frameEl, zones.nombres, 6)),
+            fechanac: enhanceForOcrText(cropVideoZone(videoEl, frameEl, zones.fechanac, 5))
         };
     }
 
@@ -757,11 +766,10 @@ define([], function() {
                 return cropZone(img, zoneRegion(zone, frameCrop), scale);
             }
             var canvases = {
-                rut: enhanceForOcr(cropZoneLocal(zones.rut, 5)),
-                apellidos: enhanceForOcrText(cropZoneLocal(zones.apellidos, 5)),
-                nombres: enhanceForOcrText(cropZoneLocal(zones.nombres, 5)),
-                nameblock: enhanceForOcrText(cropZoneLocal(zones.nameblock, 4)),
-                fechanac: enhanceForOcrText(cropZoneLocal(zones.fechanac, 4))
+                rut: enhanceForOcr(cropZoneLocal(zones.rut, 6)),
+                apellidos: enhanceForOcrText(cropZoneLocal(zones.apellidos, 6)),
+                nombres: enhanceForOcrText(cropZoneLocal(zones.nombres, 6)),
+                fechanac: enhanceForOcrText(cropZoneLocal(zones.fechanac, 5))
             };
             return recognizeZonesFromCanvases(canvases).then(function(partial) {
                 var fullRegion = frameCrop ? {x: 0, y: 0, w: 1, h: 1} : CARD_FRAME;
