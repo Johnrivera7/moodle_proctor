@@ -1,0 +1,286 @@
+// @license MIT
+/**
+ * Detección de cédula chilena en video y layout de campos.
+ *
+ * @module local_moodle_proctor/id_card_detect
+ */
+define([], function() {
+    'use strict';
+
+    var CARD_ASPECT = 1.586;
+    var CARD_LAYOUT = {
+        photo: {x: 0.04, y: 0.14, w: 0.30, h: 0.62, guide: true},
+        rut: {x: 0.04, y: 0.82, w: 0.30, h: 0.10, ocr: true},
+        apellidos: {x: 0.35, y: 0.28, w: 0.55, h: 0.06, ocr: true},
+        nombres: {x: 0.35, y: 0.42, w: 0.55, h: 0.06, ocr: true},
+        nacionalidad: {x: 0.35, y: 0.54, w: 0.22, h: 0.06, ocr: true},
+        sexo: {x: 0.58, y: 0.54, w: 0.30, h: 0.06, ocr: true},
+        fechanac: {x: 0.35, y: 0.64, w: 0.24, h: 0.06, ocr: true},
+        numdoc: {x: 0.58, y: 0.64, w: 0.30, h: 0.06, ocr: true},
+        fechaemision: {x: 0.35, y: 0.74, w: 0.24, h: 0.06, ocr: true},
+        fechavenc: {x: 0.58, y: 0.74, w: 0.30, h: 0.06, ocr: true}
+    };
+
+    var OCR_KEYS = [
+        'rut', 'apellidos', 'nombres', 'nacionalidad', 'sexo',
+        'fechanac', 'numdoc', 'fechaemision', 'fechavenc'
+    ];
+
+    function getCoverMapping(videoEl) {
+        var rect = videoEl.getBoundingClientRect();
+        var vw = videoEl.videoWidth || 1;
+        var vh = videoEl.videoHeight || 1;
+        var videoAspect = vw / vh;
+        var rectAspect = rect.width / rect.height;
+        var renderW;
+        var renderH;
+        var offsetX;
+        var offsetY;
+
+        if (videoAspect > rectAspect) {
+            renderH = rect.height;
+            renderW = renderH * videoAspect;
+            offsetX = (rect.width - renderW) / 2;
+            offsetY = 0;
+        } else {
+            renderW = rect.width;
+            renderH = renderW / videoAspect;
+            offsetX = 0;
+            offsetY = (rect.height - renderH) / 2;
+        }
+
+        return {renderW: renderW, renderH: renderH, offsetX: offsetX, offsetY: offsetY, rect: rect};
+    }
+
+    function detectCardRect(videoEl) {
+        if (!videoEl || !videoEl.videoWidth) {
+            return null;
+        }
+
+        var sampleW = 400;
+        var sampleH = Math.max(1, Math.round(sampleW * videoEl.videoHeight / videoEl.videoWidth));
+        var canvas = document.createElement('canvas');
+        canvas.width = sampleW;
+        canvas.height = sampleH;
+        var ctx = canvas.getContext('2d');
+        ctx.drawImage(videoEl, 0, 0, sampleW, sampleH);
+        var img = ctx.getImageData(0, 0, sampleW, sampleH);
+        var data = img.data;
+        var x;
+        var y;
+        var i;
+        var lum;
+        var minX = sampleW;
+        var minY = sampleH;
+        var maxX = 0;
+        var maxY = 0;
+        var hits = 0;
+
+        for (y = 0; y < sampleH; y++) {
+            for (x = 0; x < sampleW; x++) {
+                i = (y * sampleW + x) * 4;
+                lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+                if (lum > 132) {
+                    hits++;
+                    if (x < minX) {
+                        minX = x;
+                    }
+                    if (x > maxX) {
+                        maxX = x;
+                    }
+                    if (y < minY) {
+                        minY = y;
+                    }
+                    if (y > maxY) {
+                        maxY = y;
+                    }
+                }
+            }
+        }
+
+        if (hits < sampleW * sampleH * 0.06) {
+            return null;
+        }
+
+        var w = maxX - minX + 1;
+        var h = maxY - minY + 1;
+        var aspect = w / h;
+        if (aspect < 1.25 || aspect > 1.95) {
+            return null;
+        }
+
+        var padX = w * 0.02;
+        var padY = h * 0.02;
+        minX = Math.max(0, minX - padX);
+        minY = Math.max(0, minY - padY);
+        maxX = Math.min(sampleW - 1, maxX + padX);
+        maxY = Math.min(sampleH - 1, maxY + padY);
+        w = maxX - minX + 1;
+        h = maxY - minY + 1;
+
+        return {
+            x: minX / sampleW,
+            y: minY / sampleH,
+            w: w / sampleW,
+            h: h / sampleH,
+            detected: true
+        };
+    }
+
+    function fallbackFrameRect(videoEl, frameEl) {
+        if (!frameEl || !videoEl.videoWidth) {
+            return {x: 0.03, y: 0.10, w: 0.94, h: 0.78, detected: false};
+        }
+
+        var mapping = getCoverMapping(videoEl);
+        var videoRect = mapping.rect;
+        var frameRect = frameEl.getBoundingClientRect();
+        var frameLeft = frameRect.left - videoRect.left - mapping.offsetX;
+        var frameTop = frameRect.top - videoRect.top - mapping.offsetY;
+
+        return {
+            x: Math.max(0, frameLeft / mapping.renderW),
+            y: Math.max(0, frameTop / mapping.renderH),
+            w: Math.min(1, frameRect.width / mapping.renderW),
+            h: Math.min(1, frameRect.height / mapping.renderH),
+            detected: false
+        };
+    }
+
+    function resolveCardRect(videoEl, frameEl) {
+        var detected = detectCardRect(videoEl);
+        if (detected) {
+            return detected;
+        }
+        return fallbackFrameRect(videoEl, frameEl);
+    }
+
+    function layoutZones(cardRect) {
+        var zones = {};
+        var key;
+        for (key in CARD_LAYOUT) {
+            if (!CARD_LAYOUT.hasOwnProperty(key)) {
+                continue;
+            }
+            var z = CARD_LAYOUT[key];
+            if (!z.ocr) {
+                continue;
+            }
+            zones[key] = {
+                x: cardRect.x + z.x * cardRect.w,
+                y: cardRect.y + z.y * cardRect.h,
+                w: z.w * cardRect.w,
+                h: z.h * cardRect.h
+            };
+        }
+        return zones;
+    }
+
+    function cropVideoRegion(videoEl, region, scale) {
+        scale = scale || 4;
+        if (!videoEl || !videoEl.videoWidth || !region) {
+            return null;
+        }
+
+        var sx = Math.max(0, region.x * videoEl.videoWidth);
+        var sy = Math.max(0, region.y * videoEl.videoHeight);
+        var sw = Math.max(1, region.w * videoEl.videoWidth);
+        var sh = Math.max(1, region.h * videoEl.videoHeight);
+
+        sw = Math.min(sw, videoEl.videoWidth - sx);
+        sh = Math.min(sh, videoEl.videoHeight - sy);
+
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.round(sw * scale);
+        canvas.height = Math.round(sh * scale);
+        var ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+        return canvas;
+    }
+
+    function cropCardFrame(videoEl, cardRect, quality) {
+        quality = quality || 0.92;
+        var canvas = cropVideoRegion(videoEl, cardRect, 2);
+        if (!canvas) {
+            return '';
+        }
+        return canvas.toDataURL('image/jpeg', quality);
+    }
+
+    function renderGuides(videoEl, overlayEl, labels) {
+        if (!overlayEl || !videoEl) {
+            return null;
+        }
+
+        var frameEl = document.querySelector('.proctor-id-frame');
+        var cardRect = resolveCardRect(videoEl, frameEl);
+        var mapping = getCoverMapping(videoEl);
+        var html = '';
+        var key;
+
+        overlayEl.innerHTML = '';
+
+        var cardLeft = mapping.offsetX + cardRect.x * mapping.renderW;
+        var cardTop = mapping.offsetY + cardRect.y * mapping.renderH;
+        var cardW = cardRect.w * mapping.renderW;
+        var cardH = cardRect.h * mapping.renderH;
+
+        var box = document.createElement('div');
+        box.className = 'proctor-detected-card' + (cardRect.detected ? ' proctor-detected-card-live' : '');
+        box.style.left = (cardLeft / mapping.rect.width * 100) + '%';
+        box.style.top = (cardTop / mapping.rect.height * 100) + '%';
+        box.style.width = (cardW / mapping.rect.width * 100) + '%';
+        box.style.height = (cardH / mapping.rect.height * 100) + '%';
+        overlayEl.appendChild(box);
+
+        for (key in CARD_LAYOUT) {
+            if (!CARD_LAYOUT.hasOwnProperty(key)) {
+                continue;
+            }
+            var z = CARD_LAYOUT[key];
+            var label = labels[key] || key;
+            var left = cardLeft + z.x * cardW;
+            var top = cardTop + z.y * cardH;
+            var width = z.w * cardW;
+            var height = z.h * cardH;
+            var pctLeft = left / mapping.rect.width * 100;
+            var pctTop = top / mapping.rect.height * 100;
+            var pctW = width / mapping.rect.width * 100;
+            var pctH = height / mapping.rect.height * 100;
+
+            var row = document.createElement('div');
+            row.className = 'proctor-id-guide-row' + (z.ocr ? ' proctor-id-guide-ocr' : ' proctor-id-guide-visual');
+            row.style.left = pctLeft + '%';
+            row.style.top = pctTop + '%';
+            row.style.width = pctW + '%';
+            row.style.height = pctH + '%';
+
+            var tag = document.createElement('span');
+            tag.className = 'proctor-id-guide-label';
+            tag.textContent = label;
+            row.appendChild(tag);
+
+            var line = document.createElement('div');
+            line.className = 'proctor-id-guide-line';
+            row.appendChild(line);
+
+            overlayEl.appendChild(row);
+        }
+
+        return cardRect;
+    }
+
+    return {
+        CARD_LAYOUT: CARD_LAYOUT,
+        OCR_KEYS: OCR_KEYS,
+        detectCardRect: detectCardRect,
+        resolveCardRect: resolveCardRect,
+        layoutZones: layoutZones,
+        cropVideoRegion: cropVideoRegion,
+        cropCardFrame: cropCardFrame,
+        renderGuides: renderGuides,
+        getCoverMapping: getCoverMapping
+    };
+});

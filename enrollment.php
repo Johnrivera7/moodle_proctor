@@ -39,6 +39,7 @@ $initconfig = [
     'syncrut' => !empty($config->syncrutfromid),
     'requirerut' => !empty($config->requirerutprofile),
     'tesseractbase' => (new moodle_url('/local/moodle_proctor/thirdparty/tesseract/'))->out(false),
+    'jsqrbase' => (new moodle_url('/local/moodle_proctor/thirdparty/jsqr/'))->out(false),
 ];
 
 $PAGE->requires->js_call_amd('local_moodle_proctor/identity_verification', 'init', [$initconfig]);

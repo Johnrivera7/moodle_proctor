@@ -1,5 +1,8 @@
 // @license MIT
-define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_proctor/id_ocr'], function($, Ajax, Notification, Str, IdOcr) {
+define([
+    'jquery', 'core/ajax', 'core/notification', 'core/str',
+    'local_moodle_proctor/id_ocr', 'local_moodle_proctor/id_card_detect', 'local_moodle_proctor/id_qr'
+], function($, Ajax, Notification, Str, IdOcr, IdCardDetect, IdQr) {
     'use strict';
 
     var stream = null;
@@ -10,13 +13,17 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
         comparerut: true,
         syncrut: true,
         requirerut: true,
-        tesseractbase: ''
+        tesseractbase: '',
+        jsqrbase: ''
     };
     var idImageData = '';
     var faceImageData = '';
+    var qrImageData = '';
     var verifyDetail = {};
     var livenessTimer = null;
     var liveScanTimer = null;
+    var guideTimer = null;
+    var qrScanTimer = null;
     var liveScanBusy = false;
     var LIVE_SCAN_INTERVAL = 5000;
     var FIRST_SCAN_DELAY = 2000;
@@ -42,6 +49,8 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
 
     function stopCamera() {
         stopLiveIdScan();
+        stopGuideLoop();
+        stopQrScan();
         if (stream) {
             stream.getTracks().forEach(function(track) {
                 track.stop();
@@ -154,6 +163,116 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
         });
     }
 
+    function guideLabelsFromStrings(strings) {
+        return {
+            photo: strings[27],
+            rut: strings[28],
+            apellidos: strings[29],
+            nombres: strings[30],
+            nacionalidad: strings[31],
+            sexo: strings[32],
+            fechanac: strings[33],
+            numdoc: strings[34],
+            fechaemision: strings[35],
+            fechavenc: strings[36]
+        };
+    }
+
+    function stopGuideLoop() {
+        if (guideTimer) {
+            clearInterval(guideTimer);
+            guideTimer = null;
+        }
+    }
+
+    function startGuideLoop(strings) {
+        stopGuideLoop();
+        var video = document.getElementById('proctor-id-video');
+        var overlay = document.getElementById('proctor-id-guides-dynamic');
+        var labels = guideLabelsFromStrings(strings);
+        function tick() {
+            if (!video || !video.videoWidth || !overlay) {
+                return;
+            }
+            IdCardDetect.renderGuides(video, overlay, labels);
+        }
+        tick();
+        guideTimer = window.setInterval(tick, 600);
+    }
+
+    function stopQrScan() {
+        if (qrScanTimer) {
+            clearInterval(qrScanTimer);
+            qrScanTimer = null;
+        }
+    }
+
+    function rutMatchesQrProfile(qrRun) {
+        var normalized = IdQr.normalizeRun(qrRun);
+        if (!normalized) {
+            return false;
+        }
+        if (!initConfig.comparerut || !initConfig.profilerut) {
+            return true;
+        }
+        return IdOcr.normalizeRutInput(normalized) === IdOcr.normalizeRutInput(initConfig.profilerut);
+    }
+
+    function openQrScanner(strings) {
+        showStep('idqr');
+        stopQrScan();
+        $('#proctor-qr-status').text(strings[37]).removeClass('text-success text-warning text-danger');
+        $('#proctor-qr-result').addClass('d-none').text('');
+        var video = document.getElementById('proctor-qr-video');
+
+        return startCamera(video, 'environment').then(function() {
+            IdQr.loadJsQr();
+            qrScanTimer = window.setInterval(function() {
+                if (!video.videoWidth) {
+                    return;
+                }
+                IdQr.scanVideoFrame(video).then(function(parsed) {
+                    if (!parsed || !parsed.run) {
+                        return;
+                    }
+                    var rut = IdQr.normalizeRun(parsed.run);
+                    if (!IdOcr.validateRut(rut)) {
+                        $('#proctor-qr-status').text(strings[39]).addClass('text-warning');
+                        return;
+                    }
+                    if (!rutMatchesQrProfile(rut)) {
+                        $('#proctor-qr-status').text(strings[15]).addClass('text-danger');
+                        return;
+                    }
+                    stopQrScan();
+                    qrImageData = captureVideoFrame(video);
+                    stopCamera();
+                    verifyDetail.qr = {
+                        run: rut,
+                        serial: parsed.serial || '',
+                        mrz: parsed.mrz || '',
+                        type: parsed.type || '',
+                        url: parsed.url || ''
+                    };
+                    if (!verifyDetail.rut || !verifyDetail.rutvalid) {
+                        verifyDetail.rut = rut;
+                        verifyDetail.rutvalid = true;
+                    }
+                    $('#proctor-qr-status').text(strings[38]).addClass('text-success');
+                    $('#proctor-qr-result').removeClass('d-none').html(
+                        '<strong>RUN:</strong> ' + IdOcr.formatRutDisplay(rut) +
+                        (parsed.serial ? '<br><strong>Serial:</strong> ' + parsed.serial : '')
+                    );
+                    window.setTimeout(function() {
+                        showReview(strings);
+                    }, 900);
+                });
+            }, 700);
+        }).catch(function(err) {
+            showCameraError(strings, err, 'liveness');
+        });
+    }
+
     function ensureOcrWarmup(strings) {
         if (IdOcr.isReady()) {
             return Promise.resolve(true);
@@ -182,8 +301,10 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
         ensureOcrWarmup(strings);
 
         return startCamera(video, 'environment').then(function() {
+            startGuideLoop(strings);
             startLiveIdScan(strings);
         }).catch(function(err) {
+            stopGuideLoop();
             stopLiveIdScan();
             $('#proctor-live-status').text('');
             showCameraError(strings, err, 'intro');
@@ -488,7 +609,7 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
                     $('#proctor-live-status').text(strings[20]).addClass('text-success').removeClass('text-primary text-warning');
                     window.setTimeout(function() {
                         stopCamera();
-                        IdOcr.run(idImageData, {frameCrop: true}).then(function(refined) {
+                        IdOcr.run(idImageData).then(function(refined) {
                             var finalResult = refined;
                             if (!IdOcr.isPlausibleName(refined.fullname) && IdOcr.isPlausibleName(result.fullname)) {
                                 finalResult.fullname = result.fullname;
@@ -533,7 +654,7 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
             idImageData = IdOcr.captureFrame(video) || captureVideoFrame(video);
             stopCamera();
             setCameraLoading(false);
-            IdOcr.run(idImageData, {frameCrop: true}).then(function(refined) {
+            IdOcr.run(idImageData).then(function(refined) {
                 applyOcrResult(strings, refined, false);
                 if (!refined.rut && !refined.fullname) {
                     Notification.addNotification({
@@ -582,7 +703,7 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
         var faceVideo = document.getElementById('proctor-face-video');
         openFaceCamera(strings, 'ocr').then(function() {
             runLiveness(faceVideo, strings, function() {
-                showReview(strings);
+                openQrScanner(strings);
             });
         });
     }
@@ -729,8 +850,16 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
             verifyDetail.facedetector = hasFaceDetector();
             $('#proctor-preview-id').attr('src', idImageData);
             $('#proctor-preview-face').attr('src', faceImageData);
-            $('#proctor-review-rut').text(verifyDetail.rut || '—');
+            $('#proctor-review-rut').text(verifyDetail.rut ? IdOcr.formatRutDisplay(verifyDetail.rut) : '—');
             $('#proctor-review-name').text(verifyDetail.fullname || '—');
+            if (verifyDetail.qr && verifyDetail.qr.serial) {
+                $('#proctor-review-qr').removeClass('d-none');
+                $('#proctor-review-serial-wrap').removeClass('d-none');
+                $('#proctor-review-serial').text(verifyDetail.qr.serial);
+            } else {
+                $('#proctor-review-qr').addClass('d-none');
+                $('#proctor-review-serial-wrap').addClass('d-none');
+            }
             var msg = strings[10].replace('{$a}', score);
             var resultEl = $('#proctor-match-result');
             resultEl.text(msg);
@@ -770,9 +899,21 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
             proceedToLiveness(strings);
         });
 
+        $('#proctor-qr-back').on('click', function() {
+            stopCamera();
+            showStep('liveness');
+        });
+
+        $('#proctor-qr-skip').on('click', function() {
+            stopQrScan();
+            stopCamera();
+            showReview(strings);
+        });
+
         $('#proctor-review-retry').on('click', function() {
             idImageData = '';
             faceImageData = '';
+            qrImageData = '';
             verifyDetail = {};
             openIdCamera(strings);
         });
@@ -812,6 +953,9 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
                 IdOcr.configure({tesseractBase: initConfig.tesseractbase});
                 IdOcr.warmup();
             }
+            if (initConfig.jsqrbase) {
+                IdQr.configure({jsqrBase: initConfig.jsqrbase});
+            }
             getStrings([
                 'identity_liveness_center',
                 'identity_liveness_closer',
@@ -838,7 +982,20 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
                 'identity_data_confirm_help',
                 'identity_data_reader_unavailable',
                 'identity_data_preparing',
-                'identity_data_scan_ready'
+                'identity_data_scan_ready',
+                'identity_zone_photo',
+                'identity_zone_rut',
+                'identity_zone_apellidos',
+                'identity_zone_nombres',
+                'identity_zone_nacionalidad',
+                'identity_zone_sexo',
+                'identity_zone_fechanac',
+                'identity_zone_numdoc',
+                'identity_zone_fechaemision',
+                'identity_zone_fechavenc',
+                'identity_qr_scanning',
+                'identity_qr_detected',
+                'identity_qr_invalid'
             ]).then(function(strings) {
                 bindEvents(strings);
             });
