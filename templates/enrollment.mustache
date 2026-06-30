@@ -23,58 +23,8 @@
         <div class="proctor-camera-wrap proctor-id-camera-wrap" id="proctor-id-camera-wrap">
             <video id="proctor-id-video" autoplay playsinline muted></video>
             <div class="proctor-overlay proctor-overlay-id">
-                <div class="proctor-id-frame">
-                    <div class="proctor-scan-halo" id="proctor-scan-halo" aria-hidden="true"></div>
-
-                    <div class="proctor-id-guide proctor-id-guide-photo" style="left:3%;top:5%;width:30%;height:55%;">
-                        <span class="proctor-id-guide-label">{{#str}} identity_zone_photo, local_moodle_proctor {{/str}}</span>
-                    </div>
-
-                    <div class="proctor-id-guide" style="left:3%;top:64%;width:30%;height:20%;">
-                        <span class="proctor-id-guide-label">{{#str}} identity_zone_rut, local_moodle_proctor {{/str}}</span>
-                        <div class="proctor-id-zone proctor-id-zone-value proctor-id-rut" style="left:0;top:55%;width:100%;height:45%;"></div>
-                    </div>
-
-                    <div class="proctor-id-guide" style="left:34%;top:16%;width:53%;height:13%;">
-                        <span class="proctor-id-guide-label">{{#str}} identity_zone_apellidos, local_moodle_proctor {{/str}}</span>
-                        <div class="proctor-id-zone proctor-id-zone-value proctor-id-apellidos" style="left:0;top:52%;width:100%;height:48%;"></div>
-                    </div>
-
-                    <div class="proctor-id-guide" style="left:34%;top:31%;width:53%;height:13%;">
-                        <span class="proctor-id-guide-label">{{#str}} identity_zone_nombres, local_moodle_proctor {{/str}}</span>
-                        <div class="proctor-id-zone proctor-id-zone-value proctor-id-nombres" style="left:0;top:52%;width:100%;height:48%;"></div>
-                    </div>
-
-                    <div class="proctor-id-guide" style="left:34%;top:46%;width:22%;height:11%;">
-                        <span class="proctor-id-guide-label">{{#str}} identity_zone_nacionalidad, local_moodle_proctor {{/str}}</span>
-                        <div class="proctor-id-zone proctor-id-zone-value proctor-id-guide-only" style="left:0;top:52%;width:100%;height:48%;"></div>
-                    </div>
-
-                    <div class="proctor-id-guide" style="left:58%;top:46%;width:29%;height:11%;">
-                        <span class="proctor-id-guide-label">{{#str}} identity_zone_sexo, local_moodle_proctor {{/str}}</span>
-                        <div class="proctor-id-zone proctor-id-zone-value proctor-id-guide-only" style="left:0;top:52%;width:100%;height:48%;"></div>
-                    </div>
-
-                    <div class="proctor-id-guide" style="left:34%;top:59%;width:24%;height:11%;">
-                        <span class="proctor-id-guide-label">{{#str}} identity_zone_fechanac, local_moodle_proctor {{/str}}</span>
-                        <div class="proctor-id-zone proctor-id-zone-value proctor-id-fechanac" style="left:0;top:52%;width:100%;height:48%;"></div>
-                    </div>
-
-                    <div class="proctor-id-guide" style="left:60%;top:59%;width:27%;height:11%;">
-                        <span class="proctor-id-guide-label">{{#str}} identity_zone_numdoc, local_moodle_proctor {{/str}}</span>
-                        <div class="proctor-id-zone proctor-id-zone-value proctor-id-guide-only" style="left:0;top:52%;width:100%;height:48%;"></div>
-                    </div>
-
-                    <div class="proctor-id-guide" style="left:34%;top:72%;width:24%;height:11%;">
-                        <span class="proctor-id-guide-label">{{#str}} identity_zone_fechaemision, local_moodle_proctor {{/str}}</span>
-                        <div class="proctor-id-zone proctor-id-zone-value proctor-id-guide-only" style="left:0;top:52%;width:100%;height:48%;"></div>
-                    </div>
-
-                    <div class="proctor-id-guide" style="left:60%;top:72%;width:27%;height:11%;">
-                        <span class="proctor-id-guide-label">{{#str}} identity_zone_fechavenc, local_moodle_proctor {{/str}}</span>
-                        <div class="proctor-id-zone proctor-id-zone-value proctor-id-guide-only" style="left:0;top:52%;width:100%;height:48%;"></div>
-                    </div>
-                </div>
+                <div class="proctor-id-frame"></div>
+                <div class="proctor-id-guides-dynamic" id="proctor-id-guides-dynamic" aria-hidden="true"></div>
             </div>
             <div class="proctor-camera-loading d-none" id="proctor-camera-loading">
                 <div class="spinner-border text-light" role="status"></div>
@@ -94,7 +44,7 @@
                 <p class="small text-muted mb-0 mt-2" id="proctor-live-status"></p>
             </div>
         </div>
-        <p class="proctor-hint" id="proctor-id-hint">{{#str}} identity_idcard_align_live, local_moodle_proctor {{/str}}</p>
+        <p class="proctor-hint" id="proctor-id-hint">{{#str}} identity_idcard_align_detect, local_moodle_proctor {{/str}}</p>
         <button type="button" class="btn btn-secondary me-2" id="proctor-id-back">{{#str}} identity_back, local_moodle_proctor {{/str}}</button>
         <button type="button" class="btn btn-outline-primary" id="proctor-id-capture">{{#str}} identity_capture_id_manual, local_moodle_proctor {{/str}}</button>
     </div>
@@ -152,6 +102,21 @@
         <p class="proctor-hint" id="proctor-liveness-hint"></p>
     </div>
 
+    <div class="proctor-step d-none" data-step="idqr">
+        <h4>{{#str}} identity_qr_title, local_moodle_proctor {{/str}}</h4>
+        <p>{{#str}} identity_qr_help, local_moodle_proctor {{/str}}</p>
+        <div class="proctor-camera-wrap proctor-qr-camera-wrap">
+            <video id="proctor-qr-video" autoplay playsinline muted></video>
+            <div class="proctor-overlay">
+                <div class="proctor-qr-frame"></div>
+            </div>
+        </div>
+        <p class="proctor-hint" id="proctor-qr-status">{{#str}} identity_qr_scanning, local_moodle_proctor {{/str}}</p>
+        <p class="small text-success d-none" id="proctor-qr-result"></p>
+        <button type="button" class="btn btn-secondary me-2" id="proctor-qr-back">{{#str}} identity_back, local_moodle_proctor {{/str}}</button>
+        <button type="button" class="btn btn-outline-secondary" id="proctor-qr-skip">{{#str}} identity_qr_skip, local_moodle_proctor {{/str}}</button>
+    </div>
+
     <div class="proctor-step d-none" data-step="review">
         <h4>{{#str}} identity_review_title, local_moodle_proctor {{/str}}</h4>
         <div class="row g-3 mb-3">
@@ -169,6 +134,8 @@
             <dd class="col-sm-9" id="proctor-review-rut">—</dd>
             <dt class="col-sm-3">{{#str}} identity_ocr_name_label, local_moodle_proctor {{/str}}</dt>
             <dd class="col-sm-9" id="proctor-review-name">—</dd>
+            <dt class="col-sm-3 d-none" id="proctor-review-qr">{{#str}} identity_review_serial, local_moodle_proctor {{/str}}</dt>
+            <dd class="col-sm-9 d-none" id="proctor-review-serial-wrap"><span id="proctor-review-serial">—</span></dd>
         </dl>
         <p id="proctor-match-result" class="fw-bold"></p>
         <button type="button" class="btn btn-secondary me-2" id="proctor-review-retry">{{#str}} identity_retry, local_moodle_proctor {{/str}}</button>
