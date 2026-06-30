@@ -45,24 +45,50 @@
     overflow: visible;
 }
 
-.proctor-id-frame .proctor-id-zone {
+.proctor-id-frame .proctor-id-guide {
     position: absolute;
-    box-sizing: border-box;
-    border: 2px dashed rgba(255, 255, 255, 0.95);
-    color: #fff;
-    font-size: 0.58rem;
+    pointer-events: none;
+}
+
+.proctor-id-frame .proctor-id-guide-label {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 0.5rem;
     font-weight: 600;
-    padding: 2px 4px;
-    background: rgba(0, 0, 0, 0.45);
+    padding: 1px 5px;
+    background: rgba(0, 0, 0, 0.5);
     line-height: 1.2;
     text-transform: uppercase;
     letter-spacing: 0.02em;
-    z-index: 2;
+    border-radius: 2px;
 }
 
-.proctor-id-frame .proctor-id-photo,
-.proctor-id-frame .proctor-id-rut {
-    font-size: 0.62rem;
+.proctor-id-frame .proctor-id-guide-photo {
+    border: 2px dashed rgba(255, 255, 255, 0.75);
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.proctor-id-frame .proctor-id-zone-value {
+    box-sizing: border-box;
+    border: none;
+    border-bottom: 2px dashed rgba(72, 255, 190, 0.95);
+    background: rgba(72, 255, 190, 0.07);
+    z-index: 1;
+}
+
+.proctor-id-frame .proctor-id-guide-only {
+    border-bottom-color: rgba(255, 255, 255, 0.55);
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.proctor-id-frame .proctor-id-zone {
+    position: absolute;
+    box-sizing: border-box;
+    z-index: 1;
 }
 
 .proctor-scan-halo {
@@ -201,7 +227,7 @@
 }
 
 @media (max-width: 576px) {
-    .proctor-id-frame .proctor-id-zone {
-        font-size: 0.55rem;
+    .proctor-id-frame .proctor-id-guide-label {
+        font-size: 0.46rem;
     }
 }
