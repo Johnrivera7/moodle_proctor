@@ -15,6 +15,9 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
     var faceImageData = '';
     var verifyDetail = {};
     var livenessTimer = null;
+    var liveScanTimer = null;
+    var liveScanBusy = false;
+    var LIVE_SCAN_INTERVAL = 2500;
 
     var LIVENESS_STEPS = [
         {key: 'center', minRatio: 0.18, maxRatio: 0.55},
@@ -36,6 +39,7 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
     }
 
     function stopCamera() {
+        stopLiveIdScan();
         if (stream) {
             stream.getTracks().forEach(function(track) {
                 track.stop();
@@ -151,7 +155,11 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
     function openIdCamera(strings) {
         showStep('idcard');
         var video = document.getElementById('proctor-id-video');
-        return startCamera(video, 'environment').catch(function(err) {
+        IdOcr.warmup();
+        return startCamera(video, 'environment').then(function() {
+            setIdScanUi('idle', strings);
+            startLiveIdScan(strings);
+        }).catch(function(err) {
             showCameraError(strings, err, 'intro');
             throw err;
         });
@@ -266,7 +274,7 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
     }
 
     function computeMatchScore(idData, faceData) {
-        var idRegion = {x: 0.08, y: 0.18, w: 0.32, h: 0.62};
+        var idRegion = {x: 0.10, y: 0.22, w: 0.30, h: 0.55};
         return Promise.all([
             cropFaceFromImage(idData, idRegion),
             cropFaceFromImage(faceData, null)
@@ -310,7 +318,104 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
         return valid;
     }
 
-    function runOcrStep(strings) {
+    function stopLiveIdScan() {
+        if (liveScanTimer) {
+            clearInterval(liveScanTimer);
+            liveScanTimer = null;
+        }
+        liveScanBusy = false;
+        $('#proctor-id-camera-wrap').removeClass('proctor-scanning proctor-scan-success proctor-scan-partial');
+    }
+
+    function setIdScanUi(state, strings) {
+        var hint = $('#proctor-id-hint');
+        var wrap = $('#proctor-id-camera-wrap');
+        wrap.removeClass('proctor-scanning proctor-scan-success proctor-scan-partial');
+        if (state === 'scanning') {
+            wrap.addClass('proctor-scanning');
+            hint.text(strings[19]);
+        } else if (state === 'success') {
+            wrap.addClass('proctor-scan-success');
+            hint.text(strings[20]);
+        } else if (state === 'partial') {
+            wrap.addClass('proctor-scan-partial');
+            hint.text(strings[21]);
+        } else {
+            hint.text(strings[22]);
+        }
+    }
+
+    function applyOcrResult(strings, result, autoContinue) {
+        verifyDetail.ocr = result.ocr || {};
+        verifyDetail.ocrauto = {
+            rut: result.rut,
+            fullname: result.fullname,
+            rutvalid: result.rutvalid
+        };
+        verifyDetail.rut = IdOcr.normalizeRutInput(result.rut);
+        verifyDetail.fullname = result.fullname;
+        verifyDetail.rutvalid = result.rutvalid;
+
+        showStep('ocr');
+        $('#proctor-ocr-preview').attr('src', idImageData);
+        $('#proctor-ocr-loading').addClass('d-none');
+        $('#proctor-ocr-form').removeClass('d-none');
+        $('#proctor-ocr-rut').val(result.rutdisplay || result.rut || initConfig.profilerutdisplay || '');
+        $('#proctor-ocr-name').val(result.fullname || '');
+        if (!result.rut && !result.fullname) {
+            $('#proctor-ocr-feedback').text(strings[14]).addClass('text-warning').removeClass('text-success text-danger');
+        } else {
+            $('#proctor-ocr-feedback').text(strings[23]).addClass('text-success').removeClass('text-warning text-danger');
+        }
+        updateOcrValidation(strings);
+
+        if (autoContinue && result.rutvalid && result.fullname && result.fullname.length >= 3 &&
+            rutMatchesProfile(verifyDetail.rut)) {
+            window.setTimeout(function() {
+                if (!$('#proctor-ocr-continue').prop('disabled')) {
+                    proceedToLiveness(strings);
+                }
+            }, 1200);
+        }
+    }
+
+    function startLiveIdScan(strings) {
+        stopLiveIdScan();
+        var video = document.getElementById('proctor-id-video');
+        liveScanTimer = window.setInterval(function() {
+            if (liveScanBusy || !video.videoWidth) {
+                return;
+            }
+            liveScanBusy = true;
+            setIdScanUi('scanning', strings);
+            var frame = captureVideoFrame(video);
+            IdOcr.run(frame).then(function(result) {
+                if (result.rutvalid && result.fullname && result.fullname.length >= 3) {
+                    stopLiveIdScan();
+                    idImageData = frame;
+                    setIdScanUi('success', strings);
+                    window.setTimeout(function() {
+                        stopCamera();
+                        applyOcrResult(strings, result, true);
+                    }, 700);
+                } else if (result.rut || (result.fullname && result.fullname.length >= 3)) {
+                    setIdScanUi('partial', strings);
+                } else {
+                    setIdScanUi('idle', strings);
+                }
+            }).catch(function() {
+                setIdScanUi('idle', strings);
+            }).then(function() {
+                liveScanBusy = false;
+            });
+        }, LIVE_SCAN_INTERVAL);
+    }
+
+    function captureIdAndOcr(strings) {
+        stopLiveIdScan();
+        var video = document.getElementById('proctor-id-video');
+        idImageData = captureVideoFrame(video);
+        stopCamera();
         showStep('ocr');
         $('#proctor-ocr-loading').removeClass('d-none');
         $('#proctor-ocr-form').addClass('d-none');
@@ -320,20 +425,7 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
         $('#proctor-ocr-feedback').text('');
 
         IdOcr.run(idImageData).then(function(result) {
-            verifyDetail.ocr = result.ocr || {};
-            verifyDetail.ocrauto = {
-                rut: result.rut,
-                fullname: result.fullname,
-                rutvalid: result.rutvalid
-            };
-            $('#proctor-ocr-rut').val(result.rutdisplay || result.rut || initConfig.profilerutdisplay || '');
-            $('#proctor-ocr-name').val(result.fullname || '');
-            $('#proctor-ocr-loading').addClass('d-none');
-            $('#proctor-ocr-form').removeClass('d-none');
-            if (!result.rut && !result.fullname) {
-                $('#proctor-ocr-feedback').text(strings[14]).addClass('text-warning').removeClass('text-success text-danger');
-            }
-            updateOcrValidation(strings);
+            applyOcrResult(strings, result, false);
         }).catch(function() {
             $('#proctor-ocr-loading').addClass('d-none');
             $('#proctor-ocr-form').removeClass('d-none');
@@ -528,10 +620,7 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
         });
 
         $('#proctor-id-capture').on('click', function() {
-            var video = document.getElementById('proctor-id-video');
-            idImageData = captureVideoFrame(video);
-            stopCamera();
-            runOcrStep(strings);
+            captureIdAndOcr(strings);
         });
 
         $('#proctor-ocr-back').on('click', function() {
@@ -602,7 +691,12 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
                 'identity_ocr_rut_mismatch',
                 'identity_camera_unsupported',
                 'identity_camera_denied',
-                'identity_camera_error'
+                'identity_camera_error',
+                'identity_ocr_scanning',
+                'identity_ocr_detected',
+                'identity_ocr_partial',
+                'identity_idcard_align_live',
+                'identity_ocr_confirm_help'
             ]).then(function(strings) {
                 bindEvents(strings);
             });

@@ -35,6 +35,65 @@
     border: 2px solid rgba(255, 255, 255, 0.85);
     border-radius: 8px;
     box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.proctor-scan-halo {
+    display: none;
+    position: absolute;
+    inset: 8%;
+    border-radius: 8px;
+    pointer-events: none;
+}
+
+.proctor-scan-halo::before {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: 10px;
+    border: 3px solid rgba(13, 110, 253, 0.55);
+    box-shadow: 0 0 18px rgba(13, 110, 253, 0.35);
+}
+
+.proctor-scan-halo::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: 10px;
+    border: 3px solid transparent;
+    border-top-color: #fff;
+    animation: proctor-halo-spin 0.9s linear infinite;
+}
+
+.proctor-camera-wrap.proctor-scanning .proctor-scan-halo,
+.proctor-camera-wrap.proctor-scan-partial .proctor-scan-halo {
+    display: block;
+}
+
+.proctor-camera-wrap.proctor-scan-success .proctor-scan-halo {
+    display: block;
+}
+
+.proctor-camera-wrap.proctor-scan-success .proctor-scan-halo::before {
+    border-color: rgba(25, 135, 84, 0.85);
+    box-shadow: 0 0 22px rgba(25, 135, 84, 0.45);
+}
+
+.proctor-camera-wrap.proctor-scan-success .proctor-scan-halo::after,
+.proctor-camera-wrap.proctor-scan-success .proctor-id-frame {
+    animation: none;
+    border-color: rgba(25, 135, 84, 0.95);
+}
+
+.proctor-camera-wrap.proctor-scan-partial .proctor-scan-halo::before {
+    border-color: rgba(255, 193, 7, 0.75);
+    box-shadow: 0 0 18px rgba(255, 193, 7, 0.35);
+}
+
+@keyframes proctor-halo-spin {
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 .proctor-id-zone {
@@ -47,25 +106,28 @@
     line-height: 1.2;
 }
 
+/* Foto en columna izquierda (cédula chilena actual). */
 .proctor-id-photo {
-    left: 10%;
-    top: 22%;
-    width: 28%;
-    height: 52%;
+    left: 11%;
+    top: 21%;
+    width: 29%;
+    height: 46%;
 }
 
+/* RUN debajo de la foto, abajo a la izquierda. */
 .proctor-id-rut {
-    right: 10%;
-    top: 58%;
-    width: 48%;
-    height: 12%;
+    left: 11%;
+    top: 67%;
+    width: 30%;
+    height: 17%;
 }
 
+/* Apellidos y nombres en zona central-derecha. */
 .proctor-id-name {
-    right: 10%;
-    top: 28%;
-    width: 48%;
-    height: 24%;
+    left: 40%;
+    top: 21%;
+    width: 49%;
+    height: 35%;
 }
 
 .proctor-face-oval {

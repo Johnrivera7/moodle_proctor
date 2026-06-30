@@ -20,23 +20,25 @@
     <div class="proctor-step d-none" data-step="idcard">
         <h4>{{#str}} identity_idcard_title, local_moodle_proctor {{/str}}</h4>
         <p>{{#str}} identity_idcard_help, local_moodle_proctor {{/str}}</p>
-        <div class="proctor-camera-wrap">
+        <div class="proctor-camera-wrap" id="proctor-id-camera-wrap">
             <video id="proctor-id-video" autoplay playsinline muted></video>
             <div class="proctor-overlay proctor-overlay-id">
                 <div class="proctor-id-frame"></div>
+                <div class="proctor-scan-halo" id="proctor-scan-halo" aria-hidden="true"></div>
                 <div class="proctor-id-zone proctor-id-photo">{{#str}} identity_zone_photo, local_moodle_proctor {{/str}}</div>
                 <div class="proctor-id-zone proctor-id-rut">{{#str}} identity_zone_rut, local_moodle_proctor {{/str}}</div>
                 <div class="proctor-id-zone proctor-id-name">{{#str}} identity_zone_name, local_moodle_proctor {{/str}}</div>
             </div>
         </div>
-        <p class="proctor-hint" id="proctor-id-hint">{{#str}} identity_idcard_align, local_moodle_proctor {{/str}}</p>
+        <p class="proctor-hint" id="proctor-id-hint">{{#str}} identity_idcard_align_live, local_moodle_proctor {{/str}}</p>
         <button type="button" class="btn btn-secondary me-2" id="proctor-id-back">{{#str}} identity_back, local_moodle_proctor {{/str}}</button>
-        <button type="button" class="btn btn-primary" id="proctor-id-capture">{{#str}} identity_capture_id, local_moodle_proctor {{/str}}</button>
+        <button type="button" class="btn btn-outline-primary" id="proctor-id-capture">{{#str}} identity_capture_id_manual, local_moodle_proctor {{/str}}</button>
     </div>
 
     <div class="proctor-step d-none" data-step="ocr">
         <h4>{{#str}} identity_ocr_title, local_moodle_proctor {{/str}}</h4>
         <p>{{#str}} identity_ocr_help, local_moodle_proctor {{/str}}</p>
+        <p class="text-muted small">{{#str}} identity_ocr_confirm_help, local_moodle_proctor {{/str}}</p>
         <div class="row g-3 mb-3">
             <div class="col-md-5">
                 <img id="proctor-ocr-preview" class="proctor-preview img-fluid" alt="">
