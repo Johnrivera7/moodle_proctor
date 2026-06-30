@@ -19,18 +19,18 @@ class session_manager {
 
     /**
      * @param int $id
-     * @return stdClass|null
+     * @return \stdClass|null
      */
-    public static function get_by_id(int $id): ?stdClass {
+    public static function get_by_id(int $id): ?\stdClass {
         global $DB;
         return $DB->get_record('local_moodle_proctor_session', ['id' => $id]) ?: null;
     }
 
     /**
      * @param int $attemptid
-     * @return stdClass|null
+     * @return \stdClass|null
      */
-    public static function get_by_attempt(int $attemptid): ?stdClass {
+    public static function get_by_attempt(int $attemptid): ?\stdClass {
         global $DB;
         return $DB->get_record('local_moodle_proctor_session', ['attemptid' => $attemptid]) ?: null;
     }
@@ -42,9 +42,9 @@ class session_manager {
      * @param int $courseid
      * @param int $quizid
      * @param int $attemptid
-     * @return stdClass
+     * @return \stdClass
      */
-    public function start(int $userid, int $courseid, int $quizid, int $attemptid): stdClass {
+    public function start(int $userid, int $courseid, int $quizid, int $attemptid): \stdClass {
         global $DB;
 
         $existing = self::get_by_attempt($attemptid);
@@ -86,9 +86,9 @@ class session_manager {
      * @param int $sessionid
      * @param string $filepath
      * @param int $sequence
-     * @return stdClass
+     * @return \stdClass
      */
-    public function add_snapshot(int $sessionid, string $filepath, int $sequence): stdClass {
+    public function add_snapshot(int $sessionid, string $filepath, int $sequence): \stdClass {
         global $DB;
 
         $snap = (object) [

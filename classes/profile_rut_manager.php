@@ -30,9 +30,9 @@ class profile_rut_manager {
     /**
      * Busca un campo de perfil RUT existente en el sitio.
      *
-     * @return stdClass|null
+     * @return \stdClass|null
      */
-    public static function find_field(): ?stdClass {
+    public static function find_field(): ?\stdClass {
         global $DB;
 
         $preferred = self::get_config_shortname();
@@ -81,16 +81,16 @@ class profile_rut_manager {
     /**
      * Crea el campo RUT si no existe y la opción está activa.
      *
-     * @return stdClass|null
+     * @return \stdClass|null
      */
-    public static function ensure_field(): ?stdClass {
+    public static function ensure_field(): ?\stdClass {
         return self::ensure_field_with_status()['field'];
     }
 
     /**
      * Ensure RUT profile field exists; report whether it was pre-existing or created.
      *
-     * @return array{status: string, field: stdClass|null}
+     * @return array{status: string, field: \stdClass|null}
      */
     public static function ensure_field_with_status(): array {
         global $DB;

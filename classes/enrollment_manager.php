@@ -20,9 +20,9 @@ class enrollment_manager {
     /**
      * @param int $userid
      * @param int $courseid 0 = site-wide
-     * @return stdClass|null
+     * @return \stdClass|null
      */
-    public function get(int $userid, int $courseid = 0): ?stdClass {
+    public function get(int $userid, int $courseid = 0): ?\stdClass {
         global $DB;
         $record = $DB->get_record('local_moodle_proctor_enroll', [
             'userid' => $userid,
@@ -56,9 +56,9 @@ class enrollment_manager {
      * @param int $courseid
      * @param bool $consent
      * @param string|null $photobinary JPEG binary
-     * @return stdClass
+     * @return \stdClass
      */
-    public function save(int $userid, int $courseid, bool $consent, ?string $photobinary = null): stdClass {
+    public function save(int $userid, int $courseid, bool $consent, ?string $photobinary = null): \stdClass {
         global $DB;
 
         $storage = new storage_manager();
@@ -107,7 +107,7 @@ class enrollment_manager {
      * @param string $facebinary
      * @param float $matchscore
      * @param array $detail
-     * @return stdClass
+     * @return \stdClass
      */
     public function save_identity(
         int $userid,
@@ -117,7 +117,7 @@ class enrollment_manager {
         string $facebinary,
         float $matchscore,
         array $detail
-    ): stdClass {
+    ): \stdClass {
         global $DB;
 
         $storage = new storage_manager();
