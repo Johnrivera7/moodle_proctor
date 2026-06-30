@@ -21,15 +21,15 @@ Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle con **verificaci�
 
 ---
 
-## Suite Moodle Proctor (rama MOODLE_52)
+## Suite Moodle Proctor (rama MOODLE_52 — versión **1.5.2**)
 
-| | Repositorio | Plugin | Ruta Moodle |
-|---|-------------|--------|-------------|
-| 🧠 | [**moodle_proctor**](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_52) | `local_moodle_proctor` | `local/moodle_proctor/` |
-| 📝 | [**moodle_quizaccess_proctor**](https://github.com/Johnrivera7/moodle_quizaccess_proctor/tree/MOODLE_52) | `quizaccess_moodle_proctor` | `mod/quiz/accessrule/moodle_proctor/` |
-| 🧩 | [**moodle_block_proctor**](https://github.com/Johnrivera7/moodle_block_proctor/tree/MOODLE_52) | `block_moodle_proctor` | `blocks/moodle_proctor/` |
-| 🐍 | [**moodle_proctor_python**](https://github.com/Johnrivera7/moodle_proctor_python/tree/MOODLE_52) | Worker OpenCV legacy | Solo si desactiva Python embebido |
-| 🌐 | [**moodle_proctor_extension**](https://github.com/Johnrivera7/moodle_proctor_extension/tree/MOODLE_52) | Extensión Chrome MV3 | Navegador (opcional) |
+| | Repositorio | Plugin | Versión | Ruta Moodle |
+|---|-------------|--------|---------|-------------|
+| 🧠 | [**moodle_proctor**](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_52) | `local_moodle_proctor` | **1.5.2** | `local/moodle_proctor/` |
+| 📝 | [**moodle_quizaccess_proctor**](https://github.com/Johnrivera7/moodle_quizaccess_proctor/tree/MOODLE_52) | `quizaccess_moodle_proctor` | **1.5.2** | `mod/quiz/accessrule/moodle_proctor/` |
+| 🧩 | [**moodle_block_proctor**](https://github.com/Johnrivera7/moodle_block_proctor/tree/MOODLE_52) | `block_moodle_proctor` | **1.5.2** | `blocks/moodle_proctor/` |
+| 🐍 | [**moodle_proctor_python**](https://github.com/Johnrivera7/moodle_proctor_python/tree/MOODLE_52) | Worker OpenCV legacy | opcional | Solo si desactiva Python embebido |
+| 🌐 | [**moodle_proctor_extension**](https://github.com/Johnrivera7/moodle_proctor_extension/tree/MOODLE_52) | Extensión Chrome MV3 | opcional | Navegador |
 
 > Instalar **local → quizaccess → block** (obligatorios). Python embebido viene **dentro de moodle_proctor** desde v1.5 — no hace falta clonar moodle_proctor_python salvo modo legacy. La extensión Chromium sigue siendo opcional.
 
