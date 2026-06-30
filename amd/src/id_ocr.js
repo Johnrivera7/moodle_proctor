@@ -96,19 +96,43 @@ define([], function() {
                 if (window.Tesseract) {
                     resolve();
                 } else {
-                    existing.addEventListener('load', resolve);
+                    existing.addEventListener('load', function() {
+                        resolve();
+                    });
                     existing.addEventListener('error', reject);
                 }
                 return;
             }
+
+            // Tesseract.js is UMD: with define.amd present it registers an anonymous
+            // AMD module and RequireJS throws "Mismatched anonymous define()".
+            var savedDefine = window.define;
+            try {
+                window.define = undefined;
+            } catch (ignore) {
+                // Some environments guard window.define.
+            }
+
+            function restoreDefine() {
+                if (typeof savedDefine === 'function') {
+                    window.define = savedDefine;
+                }
+            }
+
             var script = document.createElement('script');
             script.src = src;
             script.async = true;
             script.setAttribute('data-proctor-tesseract', src);
             script.onload = function() {
+                restoreDefine();
+                if (!window.Tesseract) {
+                    reject(new Error('Tesseract not available after load'));
+                    return;
+                }
                 resolve();
             };
             script.onerror = function() {
+                restoreDefine();
                 reject(new Error('Failed to load ' + src));
             };
             document.head.appendChild(script);

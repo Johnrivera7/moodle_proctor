@@ -160,8 +160,9 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
         }
         return IdOcr.warmup().then(function(ok) {
             if (!ok && strings) {
+                var detail = IdOcr.getLastError();
                 $('#proctor-id-hint').text(strings[24]);
-                $('#proctor-live-status').text(strings[24])
+                $('#proctor-live-status').text(detail ? strings[24] + ' (' + detail + ')' : strings[24])
                     .addClass('text-warning').removeClass('text-primary text-success');
             }
             return ok;
