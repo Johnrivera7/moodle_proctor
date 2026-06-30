@@ -23,9 +23,9 @@ class incident_logger {
      * @param string $type
      * @param string $severity
      * @param string $detail
-     * @return stdClass
+     * @return \stdClass
      */
-    public function log(int $sessionid, string $type, string $severity = self::SEVERITY_WARNING, string $detail = ''): stdClass {
+    public function log(int $sessionid, string $type, string $severity = self::SEVERITY_WARNING, string $detail = ''): \stdClass {
         global $DB;
 
         $record = (object) [
