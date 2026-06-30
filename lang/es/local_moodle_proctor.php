@@ -7,10 +7,11 @@ $string['pluginname'] = 'Moodle Proctor';
 $string['privacy:metadata'] = 'El plugin Moodle Proctor almacena datos de enrollment, sesiones, capturas e incidencias de supervisión.';
 
 $string['reportsmenu'] = 'Informes de supervisión';
-$string['settings_storage'] = 'Almacenamiento (disco compartido / montaje)';
-$string['settings_storage_desc'] = 'Ruta del sistema de archivos compartido para capturas y verificación de identidad. Todos los nodos web deben montar la misma ruta base.';
+$string['settings_storage'] = 'Almacenamiento';
+$string['settings_storage_desc'] = 'Por defecto: carpeta bajo el dataroot de Moodle (un servidor). Varios nodos web: ruta en disco compartido con {moodlehost}.';
 $string['settings_storagepath'] = 'Ruta de almacenamiento';
-$string['settings_storagepath_desc'] = 'Ruta absoluta con placeholders: {moodlehost} (host del sitio) o {wwwroot}. Ejemplo: /mnt/storage/{moodlehost}. Al guardar, Moodle escribe la ruta resuelta en un archivo JSON que lee el worker Python (sin configurar la ruta otra vez en Python).';
+$string['settings_storagepath_desc'] = 'Plantilla de ruta. Por defecto <code>{dataroot}/proctor</code> (un solo servidor, carpeta bajo el dataroot de Moodle). Para varios nodos web con disco compartido use por ejemplo <code>/mnt/storage/{moodlehost}</code> — <code>{moodlehost}</code> se reemplaza por el host de este sitio (<strong>{$a->host}</strong>). Placeholders: <code>{dataroot}</code>, <code>{moodlehost}</code>, <code>{wwwroot}</code>.';
+$string['storage_template_preview'] = 'Ruta efectiva en este sitio: <code>{$a->resolved}</code> (host: {$a->host})';
 $string['settings_workerconfigpath'] = 'Archivo de config del worker Python';
 $string['settings_workerconfigpath_desc'] = 'Ruta del JSON que Moodle actualiza automáticamente con la ruta de almacenamiento resuelta. El servicio Python lee este archivo al iniciar.';
 $string['settings_worker_config_status'] = 'Sincronización con Python';

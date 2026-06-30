@@ -34,7 +34,7 @@ class worker_config_sync {
         global $CFG;
 
         $resolved = local_moodle_proctor_resolve_storage_path(
-            (string) get_config('local_moodle_proctor', 'storagepath') ?: '/mnt/storage/{moodlehost}'
+            local_moodle_proctor_get_storage_template()
         );
 
         if ($resolved === '') {

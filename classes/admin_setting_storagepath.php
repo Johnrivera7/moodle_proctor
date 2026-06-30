@@ -10,7 +10,7 @@ namespace local_moodle_proctor;
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Storage path setting that syncs worker.json for the Python service.
+ * Storage path setting with resolved-path preview and worker.json sync on save.
  */
 class admin_setting_storagepath extends \admin_setting_configtext {
 
@@ -37,5 +37,34 @@ class admin_setting_storagepath extends \admin_setting_configtext {
         }
         worker_config_sync::sync();
         return '';
+    }
+
+    /**
+     * @param mixed $data
+     * @param string $query
+     * @return string
+     */
+    public function output_html($data, $query = ''): string {
+        global $CFG;
+
+        $html = parent::output_html($data, $query);
+
+        $template = ($data !== null && $data !== '') ? (string) $data : (string) $this->get_defaultsetting();
+        if ($template === '') {
+            $template = local_moodle_proctor_default_storage_template();
+        }
+
+        $resolved = local_moodle_proctor_resolve_storage_path($template);
+        $host = parse_url($CFG->wwwroot, PHP_URL_HOST) ?: 'localhost';
+
+        $html .= \html_writer::div(
+            get_string('storage_template_preview', 'local_moodle_proctor', (object) [
+                'resolved' => $resolved,
+                'host' => $host,
+            ]),
+            'form-text text-muted mt-1'
+        );
+
+        return $html;
     }
 }

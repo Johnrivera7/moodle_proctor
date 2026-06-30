@@ -82,8 +82,16 @@ class storage_manager {
             return ['ok' => false, 'message' => get_string('storage_writefailed', 'local_moodle_proctor')];
         }
         @unlink($testfile);
-        worker_config_sync::sync();
         return ['ok' => true, 'message' => get_string('storage_ok', 'local_moodle_proctor')];
+    }
+
+    /**
+     * Lightweight status check for admin settings (no worker.json sync).
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public function check_status(): array {
+        return $this->verify();
     }
 
     /**

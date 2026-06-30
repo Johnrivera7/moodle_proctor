@@ -17,16 +17,39 @@ use local_moodle_proctor\storage_manager;
  *
  * @return stdClass
  */
+/**
+ * Default storage path template for single-server installs (under Moodle dataroot).
+ *
+ * @return string
+ */
+function local_moodle_proctor_default_storage_template(): string {
+    return '{dataroot}/proctor';
+}
+
+/**
+ * Reads the configured storage template from plugin config (unresolved).
+ *
+ * @return string
+ */
+function local_moodle_proctor_get_storage_template(): string {
+    $template = get_config('local_moodle_proctor', 'storagepath');
+    if ($template === false || $template === null || $template === '') {
+        return local_moodle_proctor_default_storage_template();
+    }
+    return (string) $template;
+}
+
 function local_moodle_proctor_resolve_storage_path(?string $template = null): string {
     global $CFG;
 
     if ($template === null) {
-        $template = (string) get_config('local_moodle_proctor', 'storagepath');
+        $template = local_moodle_proctor_get_storage_template();
     }
     if ($template === '') {
-        $template = '/mnt/storage/{moodlehost}';
+        $template = local_moodle_proctor_default_storage_template();
     }
 
+    $dataroot = rtrim((string) $CFG->dataroot, '/\\');
     $host = parse_url($CFG->wwwroot, PHP_URL_HOST);
     $hostslug = preg_replace('/[^a-zA-Z0-9.-]+/', '_', strtolower((string) $host));
     $hostslug = trim($hostslug, '_');
@@ -38,15 +61,15 @@ function local_moodle_proctor_resolve_storage_path(?string $template = null): st
     $wwwrootslug = trim($wwwrootslug, '_');
 
     return str_replace(
-        ['{moodlehost}', '{wwwroot}'],
-        [$hostslug, $wwwrootslug ?: $hostslug],
+        ['{dataroot}', '{moodlehost}', '{wwwroot}'],
+        [$dataroot, $hostslug, $wwwrootslug ?: $hostslug],
         $template
     );
 }
 
 function local_moodle_proctor_get_config(): stdClass {
     $defaults = (object) [
-        'storagepath' => '/mnt/storage/{moodlehost}',
+        'storagepath' => '{dataroot}/proctor',
         'camshotinterval' => 30,
         'camshotwidth' => 640,
         'camshotheight' => 480,
