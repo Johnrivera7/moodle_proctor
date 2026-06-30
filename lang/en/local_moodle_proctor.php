@@ -69,6 +69,9 @@ $string['identity_rutmismatch'] = 'The RUT read from the ID card ({$a->scanned})
 $string['identity_rutprofilerequired'] = 'You must have a valid RUT in your user profile. Complete ID verification to register it.';
 $string['identity_ocr_profile_rut'] = 'RUT registered in your Moodle profile:';
 $string['identity_ocr_rut_mismatch'] = 'The read RUT does not match your profile. Check the ID card or update your profile.';
+$string['identity_camera_unsupported'] = 'This browser cannot access the camera. Use an up-to-date Chrome or Safari over HTTPS.';
+$string['identity_camera_denied'] = 'Camera permission was denied. Allow camera access for this site in your browser or phone settings, then try again.';
+$string['identity_camera_error'] = 'Could not start the camera. Close other apps using it, reload the page, and try again.';
 $string['settings_author_heading'] = 'Developer';
 $string['settings_author_html'] = '<div style="background:linear-gradient(135deg,#f8f9fc 0%,#eef2f8 100%);border:1px solid #d0d9e8;border-left:4px solid #1a5490;border-radius:8px;padding:1rem 1.25rem;max-width:640px;"><p style="margin:0 0 .35rem;font-size:1.05rem;font-weight:700;color:#1a2744;">{$a->name}</p><p style="margin:0;color:#495057;line-height:1.6;"><a href="mailto:{$a->email}">{$a->email}</a><br><a href="{$a->github}" target="_blank" rel="noopener noreferrer">GitHub · {$a->github}</a><br><a href="{$a->repo}" target="_blank" rel="noopener noreferrer">Plugin repository</a></p></div>';
 $string['settings_rut_heading'] = 'RUT user profile field';
