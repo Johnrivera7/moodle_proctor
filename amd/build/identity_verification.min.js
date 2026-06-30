@@ -48,27 +48,121 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
         }
     }
 
+    function ensureMediaDevices() {
+        if (!navigator.mediaDevices) {
+            navigator.mediaDevices = {};
+        }
+        if (!navigator.mediaDevices.getUserMedia) {
+            var legacy = navigator.webkitGetUserMedia || navigator.mozGetUserMedia || navigator.getUserMedia;
+            if (legacy) {
+                navigator.mediaDevices.getUserMedia = function(constraints) {
+                    return new Promise(function(resolve, reject) {
+                        legacy.call(navigator, constraints, resolve, reject);
+                    });
+                };
+            }
+        }
+    }
+
+    function isCameraSupported() {
+        ensureMediaDevices();
+        return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+    }
+
+    function prepareVideoElement(videoEl) {
+        if (!videoEl) {
+            return;
+        }
+        videoEl.setAttribute('playsinline', 'true');
+        videoEl.setAttribute('webkit-playsinline', 'true');
+        videoEl.muted = true;
+        videoEl.autoplay = true;
+    }
+
+    function buildVideoConstraints(facingMode) {
+        var video = {
+            width: {ideal: 1280, max: 1920},
+            height: {ideal: 720, max: 1080}
+        };
+        if (facingMode) {
+            video.facingMode = {ideal: facingMode};
+        }
+        return {video: video, audio: false};
+    }
+
+    function requestCameraWithFallback(facingMode) {
+        ensureMediaDevices();
+        var attempts = [
+            buildVideoConstraints(facingMode || 'environment'),
+            buildVideoConstraints('user'),
+            {video: true, audio: false}
+        ];
+        function tryNext(index) {
+            if (index >= attempts.length) {
+                return Promise.reject(new Error('no camera'));
+            }
+            return navigator.mediaDevices.getUserMedia(attempts[index]).catch(function(err) {
+                if (err.name === 'NotFoundError' || err.name === 'OverconstrainedError' ||
+                    err.name === 'ConstraintNotSatisfiedError') {
+                    return tryNext(index + 1);
+                }
+                throw err;
+            });
+        }
+        return tryNext(0);
+    }
+
+    function showCameraError(strings, err, fallbackStep) {
+        stopCamera();
+        if (fallbackStep) {
+            showStep(fallbackStep);
+        }
+        var message = strings[18];
+        if (err && err.name === 'NotAllowedError') {
+            message = strings[17];
+        } else if (!err || err.message === 'no camera') {
+            message = strings[16];
+        }
+        Notification.addNotification({
+            message: message,
+            type: 'error'
+        });
+    }
+
     function startCamera(videoEl, facingMode) {
         stopCamera();
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            Notification.addNotification({
-                message: 'Camera not supported in this browser',
-                type: 'error'
-            });
+        if (!isCameraSupported()) {
             return Promise.reject(new Error('no camera'));
         }
-        var constraints = {
-            video: {
-                facingMode: facingMode || 'environment',
-                width: {ideal: 1280},
-                height: {ideal: 720}
-            },
-            audio: false
-        };
-        return navigator.mediaDevices.getUserMedia(constraints).then(function(s) {
+        prepareVideoElement(videoEl);
+        return requestCameraWithFallback(facingMode).then(function(s) {
             stream = s;
             videoEl.srcObject = s;
-            return videoEl.play();
+            var playPromise = videoEl.play();
+            if (playPromise && typeof playPromise.catch === 'function') {
+                return playPromise.catch(function() {
+                    return undefined;
+                });
+            }
+            return playPromise;
+        });
+    }
+
+    function openIdCamera(strings) {
+        showStep('idcard');
+        var video = document.getElementById('proctor-id-video');
+        return startCamera(video, 'environment').catch(function(err) {
+            showCameraError(strings, err, 'intro');
+            throw err;
+        });
+    }
+
+    function openFaceCamera(strings, fallbackStep) {
+        showStep('liveness');
+        var video = document.getElementById('proctor-face-video');
+        return startCamera(video, 'user').catch(function(err) {
+            showCameraError(strings, err, fallbackStep || 'ocr');
+            throw err;
         });
     }
 
@@ -259,8 +353,7 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
         verifyDetail.rutvalid = IdOcr.validateRut(verifyDetail.rut);
 
         var faceVideo = document.getElementById('proctor-face-video');
-        startCamera(faceVideo, 'user').then(function() {
-            showStep('liveness');
+        openFaceCamera(strings, 'ocr').then(function() {
             runLiveness(faceVideo, strings, function() {
                 showReview(strings);
             });
@@ -426,10 +519,7 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
         });
 
         $('#proctor-start-btn').on('click', function() {
-            var video = document.getElementById('proctor-id-video');
-            startCamera(video, 'environment').then(function() {
-                showStep('idcard');
-            });
+            openIdCamera(strings);
         });
 
         $('#proctor-id-back').on('click', function() {
@@ -445,10 +535,7 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
         });
 
         $('#proctor-ocr-back').on('click', function() {
-            var video = document.getElementById('proctor-id-video');
-            startCamera(video, 'environment').then(function() {
-                showStep('idcard');
-            });
+            openIdCamera(strings);
         });
 
         $('#proctor-ocr-rut, #proctor-ocr-name').on('input', function() {
@@ -463,10 +550,7 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
             idImageData = '';
             faceImageData = '';
             verifyDetail = {};
-            var video = document.getElementById('proctor-id-video');
-            startCamera(video, 'environment').then(function() {
-                showStep('idcard');
-            });
+            openIdCamera(strings);
         });
 
         $('#proctor-review-submit').on('click', function() {
@@ -515,7 +599,10 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
                 'identity_ocr_rut_invalid',
                 'identity_ocr_rut_valid',
                 'identity_ocr_failed',
-                'identity_ocr_rut_mismatch'
+                'identity_ocr_rut_mismatch',
+                'identity_camera_unsupported',
+                'identity_camera_denied',
+                'identity_camera_error'
             ]).then(function(strings) {
                 bindEvents(strings);
             });
