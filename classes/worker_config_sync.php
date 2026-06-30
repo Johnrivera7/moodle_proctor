@@ -9,6 +9,8 @@ namespace local_moodle_proctor;
 
 defined('MOODLE_INTERNAL') || die();
 
+require_once(__DIR__ . '/../lib.php');
+
 /**
  * Escribe la ruta de almacenamiento resuelta para que el worker Python la lea sin configuración duplicada.
  */

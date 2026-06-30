@@ -9,6 +9,8 @@ namespace local_moodle_proctor;
 
 defined('MOODLE_INTERNAL') || die();
 
+require_once(__DIR__ . '/../lib.php');
+
 /**
  * Runs embedded Python face_counter.py via proc_open with strict argument validation.
  */

@@ -1,5 +1,6 @@
 <?php
 require_once(__DIR__ . '/../../config.php');
+require_once(__DIR__ . '/lib.php');
 
 use local_moodle_proctor\enrollment_manager;
 use local_moodle_proctor\profile_rut_manager;
