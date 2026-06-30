@@ -18,7 +18,8 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
     var livenessTimer = null;
     var liveScanTimer = null;
     var liveScanBusy = false;
-    var LIVE_SCAN_INTERVAL = 2500;
+    var LIVE_SCAN_INTERVAL = 5000;
+    var FIRST_SCAN_DELAY = 2000;
 
     var LIVENESS_STEPS = [
         {key: 'center', minRatio: 0.18, maxRatio: 0.55},
@@ -153,31 +154,36 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
         });
     }
 
+    function ensureOcrWarmup(strings) {
+        if (IdOcr.isReady()) {
+            return Promise.resolve(true);
+        }
+        return IdOcr.warmup().then(function(ok) {
+            if (!ok && strings) {
+                $('#proctor-id-hint').text(strings[24]);
+                $('#proctor-live-status').text(strings[24])
+                    .addClass('text-warning').removeClass('text-primary text-success');
+            }
+            return ok;
+        });
+    }
+
     function openIdCamera(strings) {
         showStep('idcard');
         resetLiveReadout();
-        $('#proctor-id-preparing').removeClass('d-none');
         if (initConfig.tesseractbase) {
             IdOcr.configure({tesseractBase: initConfig.tesseractbase});
         }
         var video = document.getElementById('proctor-id-video');
-        $('#proctor-live-status').text(strings[25]).addClass('text-primary');
+        setIdScanUi('idle', strings);
+        $('#proctor-live-status').text(strings[25]).addClass('text-primary').removeClass('text-warning text-success');
 
-        return Promise.all([
-            startCamera(video, 'environment'),
-            IdOcr.warmup()
-        ]).then(function(results) {
-            $('#proctor-id-preparing').addClass('d-none');
-            if (!results[1]) {
-                $('#proctor-id-hint').text(strings[24]);
-                $('#proctor-live-status').text(strings[24]).addClass('text-warning').removeClass('text-primary');
-                return;
-            }
-            setIdScanUi('idle', strings);
-            $('#proctor-live-status').text(strings[26]).addClass('text-primary');
+        ensureOcrWarmup(strings);
+
+        return startCamera(video, 'environment').then(function() {
             startLiveIdScan(strings);
         }).catch(function(err) {
-            $('#proctor-id-preparing').addClass('d-none');
+            stopLiveIdScan();
             $('#proctor-live-status').text('');
             showCameraError(strings, err, 'intro');
             throw err;
@@ -438,13 +444,31 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
         stopLiveIdScan();
         var video = document.getElementById('proctor-id-video');
 
+        function showWaitingForReader() {
+            if (liveScanBusy) {
+                return;
+            }
+            setIdScanUi('idle', strings);
+            $('#proctor-live-status').text(strings[25])
+                .addClass('text-primary').removeClass('text-warning text-success');
+        }
+
         function scanOnce() {
-            if (liveScanBusy || !video.videoWidth || !IdOcr.isReady()) {
+            if (!video.videoWidth) {
+                return;
+            }
+            if (!IdOcr.isReady()) {
+                showWaitingForReader();
+                ensureOcrWarmup(strings);
+                return;
+            }
+            if (liveScanBusy) {
                 return;
             }
             liveScanBusy = true;
             setIdScanUi('scanning', strings);
-            $('#proctor-live-status').text(strings[19]).addClass('text-primary');
+            $('#proctor-live-status').text(strings[19])
+                .addClass('text-primary').removeClass('text-warning text-success');
             IdOcr.runOnVideo(video).then(function(result) {
                 if (result.rut || result.fullname) {
                     updateLiveReadout(result);
@@ -453,27 +477,28 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
                     stopLiveIdScan();
                     idImageData = captureVideoFrame(video);
                     setIdScanUi('success', strings);
-                    $('#proctor-live-status').text(strings[20]).addClass('text-success');
+                    $('#proctor-live-status').text(strings[20]).addClass('text-success').removeClass('text-primary text-warning');
                     window.setTimeout(function() {
                         stopCamera();
                         applyOcrResult(strings, result, true);
                     }, 900);
                 } else if (result.rut || (result.fullname && result.fullname.length >= 3)) {
                     setIdScanUi('partial', strings);
-                    $('#proctor-live-status').text(strings[21]).addClass('text-warning');
+                    $('#proctor-live-status').text(strings[21]).addClass('text-warning').removeClass('text-primary text-success');
                 } else {
                     setIdScanUi('idle', strings);
-                    $('#proctor-live-status').text(strings[26]).addClass('text-primary');
+                    $('#proctor-live-status').text(strings[26]).addClass('text-primary').removeClass('text-warning text-success');
                 }
             }).catch(function() {
                 setIdScanUi('idle', strings);
-                $('#proctor-live-status').text(strings[26]).addClass('text-primary');
+                $('#proctor-live-status').text(strings[26]).addClass('text-primary').removeClass('text-warning text-success');
             }).then(function() {
                 liveScanBusy = false;
             });
         }
 
-        scanOnce();
+        showWaitingForReader();
+        window.setTimeout(scanOnce, FIRST_SCAN_DELAY);
         liveScanTimer = window.setInterval(scanOnce, LIVE_SCAN_INTERVAL);
     }
 
@@ -754,6 +779,7 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
             }
             if (initConfig.tesseractbase) {
                 IdOcr.configure({tesseractBase: initConfig.tesseractbase});
+                IdOcr.warmup();
             }
             getStrings([
                 'identity_liveness_center',
