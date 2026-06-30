@@ -161,18 +161,24 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
             IdOcr.configure({tesseractBase: initConfig.tesseractbase});
         }
         var video = document.getElementById('proctor-id-video');
-        return startCamera(video, 'environment').then(function() {
-            return IdOcr.warmup().then(function(ready) {
-                $('#proctor-id-preparing').addClass('d-none');
-                if (!ready) {
-                    $('#proctor-id-hint').text(strings[24]);
-                    return;
-                }
-                setIdScanUi('idle', strings);
-                startLiveIdScan(strings);
-            });
+        $('#proctor-live-status').text(strings[25]).addClass('text-primary');
+
+        return Promise.all([
+            startCamera(video, 'environment'),
+            IdOcr.warmup()
+        ]).then(function(results) {
+            $('#proctor-id-preparing').addClass('d-none');
+            if (!results[1]) {
+                $('#proctor-id-hint').text(strings[24]);
+                $('#proctor-live-status').text(strings[24]).addClass('text-warning').removeClass('text-primary');
+                return;
+            }
+            setIdScanUi('idle', strings);
+            $('#proctor-live-status').text(strings[26]).addClass('text-primary');
+            startLiveIdScan(strings);
         }).catch(function(err) {
             $('#proctor-id-preparing').addClass('d-none');
+            $('#proctor-live-status').text('');
             showCameraError(strings, err, 'intro');
             throw err;
         });
@@ -319,13 +325,13 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
         if (!rut) {
             feedback.text('');
         } else if (!IdOcr.validateRut(rut)) {
-            feedback.text(strings[12]).addClass('text-danger');
+            feedback.text(strings[11]).addClass('text-danger');
             valid = false;
         } else if (!rutMatchesProfile(rut)) {
             feedback.text(strings[15]).addClass('text-danger');
             valid = false;
         } else {
-            feedback.text(strings[13]).addClass('text-success');
+            feedback.text(strings[12]).addClass('text-success');
         }
         $('#proctor-ocr-continue').prop('disabled', !valid);
         return valid;
@@ -334,13 +340,17 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
     function resetLiveReadout() {
         $('#proctor-live-rut').text('—').removeClass('text-success');
         $('#proctor-live-name').text('—').removeClass('text-success');
+        $('#proctor-live-birth').text('—').removeClass('text-success');
+        $('#proctor-live-status').text('').removeClass('text-primary text-warning');
     }
 
     function updateLiveReadout(result) {
         var rutText = result.rutdisplay || result.rut || '—';
         var nameText = result.fullname || '—';
+        var birthText = result.birthdate || '—';
         $('#proctor-live-rut').text(rutText).toggleClass('text-success', !!result.rutvalid);
         $('#proctor-live-name').text(nameText).toggleClass('text-success', nameText.length >= 3);
+        $('#proctor-live-birth').text(birthText).toggleClass('text-success', birthText !== '—');
     }
 
     function setCameraLoading(active) {
@@ -397,13 +407,13 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
         var hasData = !!(result.rut || result.fullname);
         $('#proctor-ocr-confirm-help').toggleClass('d-none', !hasData);
         if (!hasData) {
-            $('#proctor-ocr-feedback').text(strings[14]).addClass('text-warning').removeClass('text-success text-danger');
+            $('#proctor-ocr-feedback').text(strings[13]).addClass('text-warning').removeClass('text-success text-danger');
         } else if (result.rutvalid) {
             $('#proctor-ocr-feedback').text(strings[23]).addClass('text-success').removeClass('text-warning text-danger');
         } else if (result.rut) {
-            $('#proctor-ocr-feedback').text(strings[12]).addClass('text-danger').removeClass('text-success text-warning');
+            $('#proctor-ocr-feedback').text(strings[11]).addClass('text-danger').removeClass('text-success text-warning');
         } else {
-            $('#proctor-ocr-feedback').text(strings[14]).addClass('text-warning').removeClass('text-success text-danger');
+            $('#proctor-ocr-feedback').text(strings[13]).addClass('text-warning').removeClass('text-success text-danger');
         }
         updateOcrValidation(strings);
 
@@ -427,53 +437,68 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
     function startLiveIdScan(strings) {
         stopLiveIdScan();
         var video = document.getElementById('proctor-id-video');
-        liveScanTimer = window.setInterval(function() {
-            if (liveScanBusy || !video.videoWidth) {
+
+        function scanOnce() {
+            if (liveScanBusy || !video.videoWidth || !IdOcr.isReady()) {
                 return;
             }
             liveScanBusy = true;
             setIdScanUi('scanning', strings);
-            var frame = captureVideoFrame(video);
-            IdOcr.run(frame).then(function(result) {
+            $('#proctor-live-status').text(strings[19]).addClass('text-primary');
+            IdOcr.runOnVideo(video).then(function(result) {
                 if (result.rut || result.fullname) {
                     updateLiveReadout(result);
                 }
                 if (result.rutvalid && result.fullname && result.fullname.length >= 3) {
                     stopLiveIdScan();
-                    idImageData = frame;
+                    idImageData = captureVideoFrame(video);
                     setIdScanUi('success', strings);
+                    $('#proctor-live-status').text(strings[20]).addClass('text-success');
                     window.setTimeout(function() {
                         stopCamera();
                         applyOcrResult(strings, result, true);
                     }, 900);
                 } else if (result.rut || (result.fullname && result.fullname.length >= 3)) {
                     setIdScanUi('partial', strings);
+                    $('#proctor-live-status').text(strings[21]).addClass('text-warning');
                 } else {
                     setIdScanUi('idle', strings);
+                    $('#proctor-live-status').text(strings[26]).addClass('text-primary');
                 }
             }).catch(function() {
                 setIdScanUi('idle', strings);
+                $('#proctor-live-status').text(strings[26]).addClass('text-primary');
             }).then(function() {
                 liveScanBusy = false;
             });
-        }, LIVE_SCAN_INTERVAL);
+        }
+
+        scanOnce();
+        liveScanTimer = window.setInterval(scanOnce, LIVE_SCAN_INTERVAL);
     }
 
     function captureIdAndOcr(strings) {
         stopLiveIdScan();
         var video = document.getElementById('proctor-id-video');
-        idImageData = captureVideoFrame(video);
         setCameraLoading(true);
         setIdScanUi('scanning', strings);
-        readIdImage(strings, idImageData, false).then(function(result) {
+
+        function finishCapture(result) {
+            idImageData = captureVideoFrame(video);
             stopCamera();
             setCameraLoading(false);
+            applyOcrResult(strings, result, false);
             if (!result.rut && !result.fullname) {
                 Notification.addNotification({
-                    message: strings[14],
+                    message: strings[13],
                     type: 'warning'
                 });
             }
+        }
+
+        IdOcr.runOnVideo(video).then(finishCapture).catch(function() {
+            idImageData = captureVideoFrame(video);
+            return IdOcr.run(idImageData).then(finishCapture);
         }).catch(function() {
             stopCamera();
             setCameraLoading(false);
@@ -483,7 +508,7 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
             $('#proctor-ocr-loading').addClass('d-none');
             $('#proctor-ocr-form').removeClass('d-none');
             $('#proctor-ocr-confirm-help').addClass('d-none');
-            $('#proctor-ocr-feedback').text(strings[14]).addClass('text-warning');
+            $('#proctor-ocr-feedback').text(strings[13]).addClass('text-warning');
             updateOcrValidation(strings);
         });
     }
@@ -754,7 +779,9 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/str', 'local_moodle_pr
                 'identity_data_partial',
                 'identity_idcard_align_live',
                 'identity_data_confirm_help',
-                'identity_data_reader_unavailable'
+                'identity_data_reader_unavailable',
+                'identity_data_preparing',
+                'identity_data_scan_ready'
             ]).then(function(strings) {
                 bindEvents(strings);
             });
