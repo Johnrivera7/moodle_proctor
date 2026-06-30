@@ -15,24 +15,21 @@ define([], function() {
         langPath: CDN_BASE
     };
 
-    /** Fallback si no hay DOM (captura estática). Marco cédula horizontal centrado. */
+    /** Fallback si no hay DOM (captura estática). */
     var CARD_FRAME = {x: 0.03, y: 0.10, w: 0.94, h: 0.78};
 
-    /**
-     * Zonas % dentro del marco blanco — cédula chilena (2013+).
-     * Valores alineados con enrollment.mustache (inline styles).
-     */
-    var ID_ZONES_FRAME = {
+    var DEFAULT_ZONES = {
         rut: {x: 0.02, y: 0.60, w: 0.32, h: 0.22},
-        apellidos: {x: 0.35, y: 0.17, w: 0.51, h: 0.11},
-        nombres: {x: 0.35, y: 0.30, w: 0.51, h: 0.11},
-        fechanac: {x: 0.35, y: 0.56, w: 0.24, h: 0.10}
+        apellidos: {x: 0.35, y: 0.19, w: 0.51, h: 0.11},
+        nombres: {x: 0.35, y: 0.32, w: 0.51, h: 0.11},
+        fechanac: {x: 0.35, y: 0.60, w: 0.24, h: 0.10}
     };
 
     var tesseractLoadPromise = null;
     var workerPromise = null;
     var workerReady = false;
     var workerError = '';
+    var progressCallback = null;
 
     function configure(cfg) {
         if (!cfg) {
@@ -43,10 +40,44 @@ define([], function() {
             moduleConfig.corePath = moduleConfig.tesseractBase + 'tesseract-core.wasm.js';
             moduleConfig.langPath = moduleConfig.tesseractBase + 'lang/';
         }
+        if (typeof cfg.onProgress === 'function') {
+            progressCallback = cfg.onProgress;
+        }
+    }
+
+    function notifyProgress(message) {
+        if (progressCallback) {
+            progressCallback(message);
+        }
     }
 
     function scriptUrl(filename) {
         return moduleConfig.tesseractBase + filename;
+    }
+
+    function parseZonePct(el) {
+        return {
+            x: parseFloat(el.style.left) / 100,
+            y: parseFloat(el.style.top) / 100,
+            w: parseFloat(el.style.width) / 100,
+            h: parseFloat(el.style.height) / 100
+        };
+    }
+
+    function getZonesFromDom(frameEl) {
+        var zones = {};
+        var keys = ['rut', 'apellidos', 'nombres', 'fechanac'];
+        var i;
+        for (i = 0; i < keys.length; i++) {
+            var el = frameEl.querySelector('.proctor-id-' + keys[i]);
+            if (el && el.style.left) {
+                zones[keys[i]] = parseZonePct(el);
+            }
+        }
+        if (!zones.rut) {
+            return DEFAULT_ZONES;
+        }
+        return zones;
     }
 
     function mapZoneToImage(zone) {
@@ -89,6 +120,7 @@ define([], function() {
             return Promise.resolve(window.Tesseract);
         }
         if (!tesseractLoadPromise) {
+            notifyProgress('loading-script');
             tesseractLoadPromise = loadScript(scriptUrl('tesseract.min.js')).then(function() {
                 if (!window.Tesseract) {
                     throw new Error('Tesseract not available');
@@ -102,18 +134,25 @@ define([], function() {
     function getWorker() {
         if (!workerPromise) {
             workerPromise = loadTesseract().then(function(Tesseract) {
+                notifyProgress('loading-worker');
                 return Tesseract.createWorker('spa', 1, {
                     workerPath: scriptUrl('worker.min.js'),
                     corePath: moduleConfig.corePath,
                     langPath: moduleConfig.langPath,
                     gzip: true,
-                    logger: function() {
-                        // Silencioso en producción.
+                    logger: function(info) {
+                        if (!info || !info.status) {
+                            return;
+                        }
+                        if (info.status.indexOf('loading') !== -1 || info.status.indexOf('initializing') !== -1) {
+                            notifyProgress(info.status);
+                        }
                     }
                 });
             }).then(function(worker) {
                 workerReady = true;
                 workerError = '';
+                notifyProgress('ready');
                 return worker;
             }).catch(function(err) {
                 workerReady = false;
@@ -126,10 +165,12 @@ define([], function() {
     }
 
     function warmup() {
+        notifyProgress('starting');
         return getWorker().then(function() {
             return true;
-        }).catch(function() {
+        }).catch(function(err) {
             workerReady = false;
+            workerError = err && err.message ? err.message : 'warmup failed';
             return false;
         });
     }
@@ -153,12 +194,6 @@ define([], function() {
         });
     }
 
-    /**
-     * Mapeo object-fit:cover del video respecto al elemento mostrado.
-     *
-     * @param {HTMLVideoElement} videoEl
-     * @return {{renderW: number, renderH: number, offsetX: number, offsetY: number}}
-     */
     function getCoverMapping(videoEl) {
         var rect = videoEl.getBoundingClientRect();
         var vw = videoEl.videoWidth || 1;
@@ -185,15 +220,6 @@ define([], function() {
         return {renderW: renderW, renderH: renderH, offsetX: offsetX, offsetY: offsetY, rect: rect};
     }
 
-    /**
-     * Recorta una zona relativa al marco blanco desde el frame actual del video.
-     *
-     * @param {HTMLVideoElement} videoEl
-     * @param {HTMLElement} frameEl
-     * @param {{x:number,y:number,w:number,h:number}} zonePct Fracciones 0–1 dentro del marco
-     * @param {number} scale
-     * @return {HTMLCanvasElement|null}
-     */
     function cropVideoZone(videoEl, frameEl, zonePct, scale) {
         scale = scale || 3;
         if (!videoEl || !frameEl || !videoEl.videoWidth) {
@@ -469,8 +495,7 @@ define([], function() {
         });
     }
 
-    function buildCanvasesFromVideo(videoEl, frameEl) {
-        var zones = ID_ZONES_FRAME;
+    function buildCanvasesFromVideo(videoEl, frameEl, zones) {
         return {
             rut: enhanceForOcr(cropVideoZone(videoEl, frameEl, zones.rut)),
             apellidos: enhanceForOcr(cropVideoZone(videoEl, frameEl, zones.apellidos)),
@@ -479,28 +504,14 @@ define([], function() {
         };
     }
 
-    function buildCanvasesFromImage(img) {
-        return {
-            rut: enhanceForOcr(cropZone(img, mapZoneToImage(ID_ZONES_FRAME.rut))),
-            apellidos: enhanceForOcr(cropZone(img, mapZoneToImage(ID_ZONES_FRAME.apellidos))),
-            nombres: enhanceForOcr(cropZone(img, mapZoneToImage(ID_ZONES_FRAME.nombres))),
-            fechanac: enhanceForOcr(cropZone(img, mapZoneToImage(ID_ZONES_FRAME.fechanac)))
-        };
-    }
-
-    /**
-     * Lee RUT y nombre desde el video en vivo (alineado al marco visual).
-     *
-     * @param {HTMLVideoElement} videoEl
-     * @return {Promise<object>}
-     */
     function runOnVideo(videoEl) {
         var frameEl = document.querySelector('.proctor-id-frame');
         if (!frameEl || !videoEl || !videoEl.videoWidth) {
             return Promise.reject(new Error('no video frame'));
         }
 
-        var canvases = buildCanvasesFromVideo(videoEl, frameEl);
+        var zones = getZonesFromDom(frameEl);
+        var canvases = buildCanvasesFromVideo(videoEl, frameEl, zones);
         if (!canvases.rut) {
             return Promise.reject(new Error('crop failed'));
         }
@@ -524,15 +535,15 @@ define([], function() {
         });
     }
 
-    /**
-     * Lee RUT y nombre desde imagen JPEG base64.
-     *
-     * @param {string} dataUrl Imagen JPEG base64
-     * @return {Promise<object>}
-     */
     function run(dataUrl) {
         return loadImage(dataUrl).then(function(img) {
-            var canvases = buildCanvasesFromImage(img);
+            var zones = DEFAULT_ZONES;
+            var canvases = {
+                rut: enhanceForOcr(cropZone(img, mapZoneToImage(zones.rut))),
+                apellidos: enhanceForOcr(cropZone(img, mapZoneToImage(zones.apellidos))),
+                nombres: enhanceForOcr(cropZone(img, mapZoneToImage(zones.nombres))),
+                fechanac: enhanceForOcr(cropZone(img, mapZoneToImage(zones.fechanac)))
+            };
             return recognizeZonesFromCanvases(canvases).then(function(partial) {
                 if (partial.rut && partial.fullname.length >= 3) {
                     return buildResult(partial.rut, partial.fullname, partial.ocr);
