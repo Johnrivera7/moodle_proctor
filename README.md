@@ -17,7 +17,7 @@ Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle con **verificaci�
 | **Repositorio** | https://github.com/Johnrivera7/moodle_proctor |
 
 > **Rama actual:** `MOODLE_52` — Moodle **5.2+** / PHP **8.5+**  
-> Para Moodle 4.5 use la rama [`MOODLE_45`](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_45).
+> Para Moodle **5.0 / 5.1** use [`MOODLE_50`](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_50). Para Moodle 4.5 use [`MOODLE_45`](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_45).
 
 ---
 
@@ -449,6 +449,7 @@ sudo systemctl start moodle-proctor-worker
 | Rama | Moodle | PHP | Estado |
 |------|--------|-----|--------|
 | **`MOODLE_52`** | 5.2+ | 8.5+ | Activa |
+| **`MOODLE_50`** | 5.0 – 5.1 | 8.2+ | Activa |
 | `MOODLE_45` | 4.5+ | 8.1+ | Mantenimiento |
 
 Ver [BRANCHES.md](BRANCHES.md) · Guía de pruebas: [TESTING.md](TESTING.md)
