@@ -81,7 +81,7 @@ define([], function() {
             for (x = 0; x < sampleW; x++) {
                 i = (y * sampleW + x) * 4;
                 lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-                if (lum > 108) {
+                if (lum > 100) {
                     hits++;
                     if (x < minX) {
                         minX = x;
@@ -99,14 +99,14 @@ define([], function() {
             }
         }
 
-        if (hits < sampleW * sampleH * 0.06) {
+        if (hits < sampleW * sampleH * 0.045) {
             return null;
         }
 
         var w = maxX - minX + 1;
         var h = maxY - minY + 1;
         var aspect = w / h;
-        if (aspect < 1.25 || aspect > 1.95) {
+        if (aspect < 1.15 || aspect > 2.15) {
             return null;
         }
 
@@ -157,10 +157,10 @@ define([], function() {
         }
         var detectedArea = detected.w * detected.h;
         var frameArea = frame.w * frame.h;
-        if (detectedArea < frameArea * 0.72) {
+        if (detectedArea < frameArea * 0.5) {
             return frame;
         }
-        if (Math.abs((detected.w / detected.h) - CARD_ASPECT) > 0.22) {
+        if (Math.abs((detected.w / detected.h) - CARD_ASPECT) > 0.45) {
             return frame;
         }
         return detected;

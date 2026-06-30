@@ -2,16 +2,17 @@
 """
 Moodle Proctor — server-side Chilean ID card OCR.
 
-Reads a single still capture of the front of a Chilean Cédula de Identidad
-(cropped to the card), crops each field zone, preprocesses with OpenCV and
-runs Tesseract (via pytesseract) per field. Prints a JSON object to stdout.
+Reads a still capture of the front of a Chilean Cédula de Identidad (cropped to
+the card), runs Tesseract over the whole card with layout analysis and then
+extracts each field by locating its printed label (APELLIDOS, NOMBRES, …) and
+reading the value that follows. This label-based approach is far more robust to
+small misalignments than cropping fixed coordinate zones.
 
 Usage:
     id_card_ocr.py /absolute/path/to/id_card.jpg [lang]
 
-The default OCR language is "spa". Tesseract must be installed on the host
-(apt install tesseract-ocr tesseract-ocr-spa) and the pytesseract package in
-the plugin venv.
+Tesseract must be installed on the host (apt install tesseract-ocr
+tesseract-ocr-spa) and pytesseract in the plugin venv.
 """
 from __future__ import annotations
 
@@ -20,82 +21,111 @@ import re
 import sys
 from pathlib import Path
 
-# Field zones relative to the cropped card (must mirror amd/src/id_card_detect.js
-# CARD_LAYOUT). x, y, w, h are fractions of the card image.
-CARD_LAYOUT = {
-    "rut": {"x": 0.04, "y": 0.86, "w": 0.50, "h": 0.12},
-    "apellidos": {"x": 0.35, "y": 0.28, "w": 0.60, "h": 0.09},
-    "nombres": {"x": 0.35, "y": 0.37, "w": 0.60, "h": 0.09},
-    "nacionalidad": {"x": 0.35, "y": 0.46, "w": 0.26, "h": 0.08},
-    "sexo": {"x": 0.61, "y": 0.46, "w": 0.20, "h": 0.08},
-    "fechanac": {"x": 0.35, "y": 0.55, "w": 0.26, "h": 0.08},
-    "numdoc": {"x": 0.61, "y": 0.55, "w": 0.34, "h": 0.08},
-    "fechaemision": {"x": 0.35, "y": 0.64, "w": 0.26, "h": 0.08},
-    "fechavenc": {"x": 0.61, "y": 0.64, "w": 0.34, "h": 0.08},
-}
+MONTHS = "ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|OCT|NOV|DIC"
 
-NAME_WHITELIST = "ABCDEFGHIJKLMNOPQRSTUVWXYZÁÉÍÓÚÑ "
-RUT_WHITELIST = "0123456789.-kK"
-DATE_WHITELIST = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ./- "
-
-LABEL_NOISE = re.compile(
-    r"\b(NACIONALIDAD|SEXO|CHILENA|CHILE|REPUBLICA|REP[ÚU]BLICA|CEDULA|C[ÉE]DULA|"
-    r"IDENTIDAD|DOCUMENTO|EMISION|EMISI[ÓO]N|VENCIMIENTO|FECHA|NUMERO|N[ÚU]MERO|"
-    r"NOMBRES|NOMBRE|APELLIDOS|APELLIDO|RUN|RUT|SERVICIO|REGISTRO|CIVIL)\b",
-    re.IGNORECASE,
-)
+LABEL_WORDS = [
+    "APELLIDOS", "APELLIDO", "NOMBRES", "NOMBRE", "NACIONALIDAD", "SEXO",
+    "FECHA", "NACIMIENTO", "DOCUMENTO", "EMISION", "EMISIÓN", "VENCIMIENTO",
+    "RUN", "RUT", "REPUBLICA", "REPÚBLICA", "CHILE", "CEDULA", "CÉDULA",
+    "IDENTIDAD", "SERVICIO", "REGISTRO", "CIVIL", "NUMERO", "NÚMERO",
+]
+LABEL_RE = re.compile(r"\b(" + "|".join(LABEL_WORDS) + r")\b", re.IGNORECASE)
 
 
-def _largest_text_image(crop):
-    """Preprocess a field crop for OCR: grayscale, upscale, Otsu threshold."""
+def _preprocess(img):
+    """Grayscale + upscale the whole card for Tesseract."""
     import cv2
 
-    if crop is None or crop.size == 0:
-        return None
-    gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
-    scale = 3
-    gray = cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
-    gray = cv2.bilateralFilter(gray, 5, 40, 40)
-    _, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    # Ensure dark text on light background.
-    if binary.mean() < 127:
-        binary = cv2.bitwise_not(binary)
-    return binary
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    h, w = gray.shape[:2]
+    if w < 1500:
+        scale = 1500.0 / float(max(w, 1))
+        gray = cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+    gray = clahe.apply(gray)
+    return gray
 
 
-def _crop_zone(img, zone):
-    """Crop a field zone (with small vertical padding) from the card image."""
-    h, w = img.shape[:2]
-    pad_y = zone["h"] * 0.25
-    y0 = max(0, int((zone["y"] - pad_y) * h))
-    y1 = min(h, int((zone["y"] + zone["h"] + pad_y) * h))
-    x0 = max(0, int(zone["x"] * w))
-    x1 = min(w, int((zone["x"] + zone["w"]) * w))
-    if x1 <= x0 or y1 <= y0:
-        return None
-    return img[y0:y1, x0:x1]
-
-
-def _ocr(image, lang, whitelist, psm=7):
+def _image_to_lines(image, lang):
+    """Return reconstructed text lines with their vertical position."""
     import pytesseract
+    from pytesseract import Output
 
-    if image is None:
-        return ""
-    config = f"--psm {psm} --oem 1"
-    if whitelist:
-        config += f" -c tessedit_char_whitelist={whitelist}"
+    config = "--psm 3 --oem 1"
     try:
-        text = pytesseract.image_to_string(image, lang=lang, config=config)
+        data = pytesseract.image_to_data(image, lang=lang, config=config, output_type=Output.DICT)
     except Exception:
-        text = pytesseract.image_to_string(image, config=config)
-    return text.strip()
+        data = pytesseract.image_to_data(image, config=config, output_type=Output.DICT)
+
+    groups = {}
+    n = len(data["text"])
+    for i in range(n):
+        word = (data["text"][i] or "").strip()
+        if not word:
+            continue
+        try:
+            conf = float(data["conf"][i])
+        except (TypeError, ValueError):
+            conf = -1
+        if conf < 10:
+            continue
+        key = (data["block_num"][i], data["par_num"][i], data["line_num"][i])
+        groups.setdefault(key, {"words": [], "top": data["top"][i], "left": data["left"][i]})
+        groups[key]["words"].append(word)
+        groups[key]["top"] = min(groups[key]["top"], data["top"][i])
+
+    lines = []
+    for info in groups.values():
+        text = " ".join(info["words"]).strip()
+        if text:
+            lines.append({"text": text, "top": info["top"], "left": info["left"]})
+    lines.sort(key=lambda ln: (ln["top"], ln["left"]))
+    return lines
 
 
-def _clean_name(text):
-    text = LABEL_NOISE.sub(" ", text or "")
-    text = re.sub(r"[^A-Za-zÁÉÍÓÚÑáéíóúñ ]", " ", text)
+def _clean_letters(text):
+    text = re.sub(r"[^A-Za-zÁÉÍÓÚÑáéíóúñ ]", " ", text or "")
     text = re.sub(r"\s+", " ", text).strip().upper()
     words = [w for w in text.split(" ") if len(w) >= 2]
+    return " ".join(words)
+
+
+def _is_label_line(text):
+    stripped = LABEL_RE.sub(" ", text or "")
+    letters = re.sub(r"[^A-Za-zÁÉÍÓÚÑáéíóúñ]", "", stripped)
+    return len(letters) < 2
+
+
+def _value_after(lines, labels, max_lines=1):
+    """Find the value following a label: inline first, else the next non-label line(s)."""
+    labels_up = [lbl.upper() for lbl in labels]
+    for i, ln in enumerate(lines):
+        up = ln["text"].upper()
+        if not any(lbl in up for lbl in labels_up):
+            continue
+        # Inline value (text on the same line after the label word).
+        inline = LABEL_RE.sub(" ", ln["text"])
+        inline = re.sub(r"\s+", " ", inline).strip()
+        if len(re.sub(r"[^A-Za-z0-9]", "", inline)) >= 2:
+            return inline
+        # Otherwise look at following lines.
+        collected = []
+        j = i + 1
+        while j < len(lines) and len(collected) < max_lines:
+            if not _is_label_line(lines[j]["text"]):
+                collected.append(lines[j]["text"])
+            elif collected:
+                break
+            j += 1
+        if collected:
+            return " ".join(collected).strip()
+    return ""
+
+
+def _extract_name(lines, labels):
+    raw = _value_after(lines, labels, max_lines=1)
+    name = _clean_letters(raw)
+    words = name.split(" ")
     return " ".join(words[:2])
 
 
@@ -103,9 +133,7 @@ def _extract_rut(text):
     if not text:
         return ""
     clean = re.sub(r"[^0-9kK]", "", text.replace("O", "0").replace("o", "0"))
-    m = re.search(r"(\d{7,8})([\dkK])$", clean)
-    if not m:
-        m = re.search(r"(\d{7,8})([\dkK])", clean)
+    m = re.search(r"(\d{7,8})([\dkK])$", clean) or re.search(r"(\d{7,8})([\dkK])", clean)
     if not m:
         return ""
     return f"{m.group(1)}-{m.group(2).lower()}"
@@ -117,8 +145,7 @@ def _validate_rut(rut):
     num, dv = rut.split("-", 1)
     if not num.isdigit():
         return False
-    total = 0
-    mult = 2
+    total, mult = 0, 2
     for digit in reversed(num):
         total += int(digit) * mult
         mult = 2 if mult == 7 else mult + 1
@@ -141,42 +168,12 @@ def _format_rut(rut):
     return f"{grouped}-{dv}"
 
 
-def _extract_date(text):
-    if not text:
-        return ""
-    up = text.upper()
-    m = re.search(
-        r"(\d{1,2})\s*(ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|OCT|NOV|DIC)[A-Z]*\s*(\d{4})",
-        up,
-    )
-    if m:
-        return f"{m.group(1)} {m.group(2)} {m.group(3)}"
-    m = re.search(r"(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2,4})", up)
-    if m:
-        return m.group(0)
-    return ""
-
-
-def _extract_sexo(text):
-    m = re.search(r"\b([MF])\b", (text or "").upper())
-    return m.group(1) if m else ""
-
-
-def _extract_docnumber(text):
-    clean = re.sub(r"[^0-9]", "", (text or "").replace("O", "0"))
-    m = re.search(r"\d{8,12}", clean)
-    return m.group(0) if m else ""
-
-
-def _is_plausible_name(name):
-    if not name:
-        return False
-    words = name.split(" ")
-    if len(words) < 2 or len(words) > 6:
-        return False
-    if not re.search(r"[AEIOUÁÉÍÓÚ]", name):
-        return False
-    return True
+def _find_dates(text):
+    up = (text or "").upper()
+    dates = re.findall(rf"\d{{1,2}}\s*(?:{MONTHS})[A-Z]*\s*\d{{4}}", up)
+    if not dates:
+        dates = re.findall(r"\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}", up)
+    return [re.sub(r"\s+", " ", d).strip() for d in dates]
 
 
 def parse_card(image_path: Path, lang: str = "spa") -> dict:
@@ -186,28 +183,45 @@ def parse_card(image_path: Path, lang: str = "spa") -> dict:
     if img is None:
         return {"error": "cannot_read_image"}
 
-    texts = {}
-    for key, zone in CARD_LAYOUT.items():
-        crop = _crop_zone(img, zone)
-        prepared = _largest_text_image(crop)
-        if key == "rut":
-            whitelist = RUT_WHITELIST
-        elif key in ("apellidos", "nombres", "nacionalidad"):
-            whitelist = NAME_WHITELIST
-        elif key == "sexo":
-            whitelist = "MF "
-        else:
-            whitelist = DATE_WHITELIST
-        texts[key] = _ocr(prepared, lang, whitelist)
+    prepared = _preprocess(img)
+    lines = _image_to_lines(prepared, lang)
+    full_text = "\n".join(ln["text"] for ln in lines)
 
-    apellidos = _clean_name(texts.get("apellidos", ""))
-    nombres = _clean_name(texts.get("nombres", ""))
+    apellidos = _extract_name(lines, ["APELLIDOS", "APELLIDO"])
+    nombres = _extract_name(lines, ["NOMBRES", "NOMBRE"])
     fullname_parts = [p for p in (apellidos, nombres) if p]
     fullname = " ".join(fullname_parts).strip()
-    if not _is_plausible_name(fullname):
-        fullname = ""
 
-    rut = _extract_rut(texts.get("rut", ""))
+    # Nationality + sex usually share one value line ("CHILENA   M").
+    natline = _value_after(lines, ["NACIONALIDAD"], max_lines=1)
+    nacionalidad = _clean_letters(natline)
+    sexo_match = re.search(r"\b([MF])\b", natline.upper())
+    sexo = sexo_match.group(1) if sexo_match else ""
+    if nacionalidad.endswith(" M") or nacionalidad.endswith(" F"):
+        nacionalidad = nacionalidad[:-2].strip()
+
+    # Birth date + document number share one value line.
+    birthline = _value_after(lines, ["NACIMIENTO"], max_lines=1)
+    birthdates = _find_dates(birthline)
+    birthdate = birthdates[0] if birthdates else ""
+    docmatch = re.search(r"\d{8,12}", re.sub(r"[^0-9]", "", birthline.replace("O", "0")))
+    numdoc = docmatch.group(0) if docmatch else ""
+    if not numdoc:
+        docline = _value_after(lines, ["DOCUMENTO"], max_lines=1)
+        docmatch = re.search(r"\d{8,12}", re.sub(r"[^0-9]", "", docline.replace("O", "0")))
+        numdoc = docmatch.group(0) if docmatch else ""
+
+    # Issue + expiry dates share one value line.
+    emitline = _value_after(lines, ["EMISION", "EMISIÓN", "EMISI"], max_lines=1)
+    emitdates = _find_dates(emitline)
+    fechaemision = emitdates[0] if emitdates else ""
+    fechavenc = emitdates[1] if len(emitdates) > 1 else ""
+    if not fechavenc:
+        vencline = _value_after(lines, ["VENCIMIENTO"], max_lines=1)
+        vdates = _find_dates(vencline)
+        fechavenc = vdates[0] if vdates else ""
+
+    rut = _extract_rut(full_text)
 
     return {
         "rut": rut,
@@ -216,12 +230,12 @@ def parse_card(image_path: Path, lang: str = "spa") -> dict:
         "apellidos": apellidos,
         "nombres": nombres,
         "fullname": fullname,
-        "birthdate": _extract_date(texts.get("fechanac", "")),
-        "nacionalidad": _clean_name(texts.get("nacionalidad", "")),
-        "sexo": _extract_sexo(texts.get("sexo", "")),
-        "numdoc": _extract_docnumber(texts.get("numdoc", "")),
-        "fechaemision": _extract_date(texts.get("fechaemision", "")),
-        "fechavenc": _extract_date(texts.get("fechavenc", "")),
+        "birthdate": birthdate,
+        "nacionalidad": nacionalidad,
+        "sexo": sexo,
+        "numdoc": numdoc,
+        "fechaemision": fechaemision,
+        "fechavenc": fechavenc,
         "engine": "tesseract-server",
     }
 
