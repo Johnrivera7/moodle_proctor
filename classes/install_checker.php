@@ -164,15 +164,22 @@ class install_checker {
      * @return array{ok: bool, required: bool, label: string, detail: string}
      */
     protected static function check_python_venv(): array {
-        $ok = python_runner::venv_is_ready();
         $dir = python_runner::venv_dir();
+        if (python_runner::venv_has_opencv()) {
+            $ok = true;
+            $detail = get_string('python_venv_ready', 'local_moodle_proctor') . ' — ' . $dir;
+        } else if (python_runner::venv_python_exists()) {
+            $ok = false;
+            $detail = get_string('install_check_venv_packages', 'local_moodle_proctor', (object) ['path' => $dir]);
+        } else {
+            $ok = false;
+            $detail = get_string('install_check_venv_pending', 'local_moodle_proctor', (object) ['path' => $dir]);
+        }
         return [
             'ok' => $ok,
             'required' => false,
             'label' => get_string('install_check_venv', 'local_moodle_proctor'),
-            'detail' => $ok
-                ? get_string('python_venv_ready', 'local_moodle_proctor') . ' — ' . $dir
-                : get_string('install_check_venv_pending', 'local_moodle_proctor', (object) ['path' => $dir]),
+            'detail' => $detail,
         ];
     }
 }
