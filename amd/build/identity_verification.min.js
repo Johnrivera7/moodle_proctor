@@ -189,12 +189,11 @@ define([
         stopGuideLoop();
         var video = document.getElementById('proctor-id-video');
         var overlay = document.getElementById('proctor-id-guides-dynamic');
-        var labels = guideLabelsFromStrings(strings);
         function tick() {
             if (!video || !video.videoWidth || !overlay) {
                 return;
             }
-            IdCardDetect.renderGuides(video, overlay, labels);
+            IdCardDetect.renderGuides(video, overlay);
         }
         tick();
         guideTimer = window.setInterval(tick, 600);
