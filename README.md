@@ -4,7 +4,7 @@
 [![PHP](https://img.shields.io/badge/PHP-8.5%2B-777BB4?style=flat-square&logo=php&logoColor=white)](https://www.php.net)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square)](LICENSE)
 [![Branch](https://img.shields.io/badge/Branch-MOODLE__52-green?style=flat-square)](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_52)
-[![Version](https://img.shields.io/badge/Version-1.5.0-informational?style=flat-square)](version.php)
+[![Version](https://img.shields.io/badge/Version-1.5.2-informational?style=flat-square)](version.php)
 
 Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle con **verificación de identidad en el navegador** (cédula chilena + rostro), almacenamiento en disco compartido, worker Python opcional y extensión Chromium opcional.
 
@@ -28,10 +28,132 @@ Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle con **verificaci�
 | 🧠 | [**moodle_proctor**](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_52) | `local_moodle_proctor` | `local/moodle_proctor/` |
 | 📝 | [**moodle_quizaccess_proctor**](https://github.com/Johnrivera7/moodle_quizaccess_proctor/tree/MOODLE_52) | `quizaccess_moodle_proctor` | `mod/quiz/accessrule/moodle_proctor/` |
 | 🧩 | [**moodle_block_proctor**](https://github.com/Johnrivera7/moodle_block_proctor/tree/MOODLE_52) | `block_moodle_proctor` | `blocks/moodle_proctor/` |
-| 🐍 | [**moodle_proctor_python**](https://github.com/Johnrivera7/moodle_proctor_python/tree/MOODLE_52) | Worker OpenCV | Mismo servidor o nodo con disco compartido |
+| 🐍 | [**moodle_proctor_python**](https://github.com/Johnrivera7/moodle_proctor_python/tree/MOODLE_52) | Worker OpenCV legacy | Solo si desactiva Python embebido |
 | 🌐 | [**moodle_proctor_extension**](https://github.com/Johnrivera7/moodle_proctor_extension/tree/MOODLE_52) | Extensión Chrome MV3 | Navegador (opcional) |
 
-> Instalar **en ese orden**. Python y extensión son **opcionales** — la verificación de identidad funciona solo con el navegador.
+> Instalar **local → quizaccess → block** (obligatorios). Python embebido viene **dentro de moodle_proctor** desde v1.5 — no hace falta clonar moodle_proctor_python salvo modo legacy. La extensión Chromium sigue siendo opcional.
+
+---
+
+## Cómo funciona ahora (v1.5.2)
+
+El proctoring es **automático en tiempo real**; el docente revisa evidencia solo cuando hay incidencias o apelaciones.
+
+```mermaid
+flowchart TD
+    subgraph antes [Antes del examen]
+        E1[Estudiante: enrollment identidad]
+        E2[Cédula en pantalla + OCR RUT]
+        E3[Liveness rostro → foto referencia]
+        E4[Campo RUT perfil Moodle]
+    end
+
+    subgraph durante [Durante el quiz]
+        Q1[Webcam captura cada N seg]
+        Q2[Análisis Python inmediato]
+        Q3[Alerta live al estudiante]
+        Q4[Incidencia en BD + imagen]
+        Q5[Cron respaldo si falla análisis]
+    end
+
+    subgraph admin [Administración]
+        A1[Checklist requisitos en ajustes]
+        A2[Sandbox: probar alertas sin quiz]
+        A3[Email si cola estancada]
+    end
+
+    E1 --> E2 --> E3 --> E4
+    E4 --> Q1 --> Q2 --> Q3
+    Q2 --> Q4
+    Q2 -.->|timeout| Q5
+    A2 -.-> Q3
+```
+
+| Evento | ¿Automático? | ¿Qué ve el estudiante? | ¿Qué ve el docente? |
+|--------|:------------:|------------------------|---------------------|
+| Registro cédula + rostro | Sí (navegador) | Guías en pantalla, recomendado **celular** para cédula | Enrollment + fotos en disco |
+| 2+ rostros en webcam | Sí (OpenCV) | Banner + miniatura con **cajas rojas** | Incidencia `multiple_faces` |
+| Rostro ≠ foto enrollment | Sí (heurística) | Alerta identidad | Incidencia + puntaje |
+| Cambio de pestaña / copiar | Sí (JS) | Alerta inmediata | Incidencia registrada |
+| Decisión académica final | No | — | Informes → revisar evidencia |
+
+---
+
+## Qué debe instalar
+
+### Obligatorio (3 plugins Moodle)
+
+| # | Repositorio | Ruta en Moodle |
+|---|-------------|----------------|
+| 1 | [moodle_proctor](https://github.com/Johnrivera7/moodle_proctor) | `local/moodle_proctor/` |
+| 2 | [moodle_quizaccess_proctor](https://github.com/Johnrivera7/moodle_quizaccess_proctor) | `mod/quiz/accessrule/moodle_proctor/` |
+| 3 | [moodle_block_proctor](https://github.com/Johnrivera7/moodle_block_proctor) | `blocks/moodle_proctor/` |
+
+### En el servidor (comprobado al abrir ajustes)
+
+| Requisito | Obligatorio | Notas |
+|-----------|:-----------:|-------|
+| Moodle 5.2+ | ✅ | |
+| PHP 8.5+ + `json`, `fileinfo`, `mbstring`, `curl` | ✅ | |
+| HTTPS | ⚠️ | Webcam y OCR en móvil |
+| Ruta de almacenamiento escribible | ✅ | ej. `/mnt/storage/{moodlehost}` |
+| Cron Moodle | ⚠️ | Respaldo análisis + limpieza + email cola |
+| `python3` + `proc_open` | ⚠️ | Solo para análisis facial OpenCV embebido |
+| moodle_proctor_python | ⚪ | Solo si **desactiva** Python embebido |
+| Extensión Chromium | ⚪ | Solo si activa browser lock |
+
+### Qué crea el plugin al instalar / actualizar
+
+Al ejecutar **Notificaciones** (upgrade) o al abrir **Ajustes → Moodle Proctor**:
+
+1. **Campo RUT en perfil** — si ya existe un campo `rut` (u otro con "rut" en el nombre), **no se duplica** y los ajustes muestran *"El campo ya existe"*. Si no hay ninguno y *Crear campo RUT* está activo, se crea en la categoría *Moodle Proctor*.
+2. **Carpetas de storage** — `enrollments/`, `sessions/`, `analysis_queue/`, etc.
+3. **worker.json** — en `/var/lib/moodle_proctor/worker.json` (modo legacy Python).
+4. **venv Python** — en el **primer análisis facial** (`local/moodle_proctor/python/venv/`), no en el install PHP.
+
+---
+
+## Cómo probar (administrador / gestor)
+
+### 1 · Checklist tras instalar
+
+1. **Administración → Notificaciones** (upgrade sin errores).
+2. **Plugins locales → Moodle Proctor** — revisar checklist verde (PHP, storage, script).
+3. Confirmar **Estado campo RUT**: creado o *ya existía*.
+4. **Storage path** escribible (dev: `/tmp/moodle_proctor`).
+
+### 2 · Sandbox de alertas (sin crear quiz)
+
+**Informes → Sandbox proctoring (test)**  
+o directo: `/local/moodle_proctor/sandbox.php`
+
+- Permite cámara → **Capturar y analizar** (mismo pipeline que un quiz).
+- Ponga **dos personas** frente a la cámara → debe aparecer alerta *múltiples rostros* con cajas.
+- Botones **Simular pestaña oculta** / **Simular copiar** → banner como el estudiante.
+
+### 3 · Probar verificación de identidad (cédula)
+
+En sandbox, enlace **Probar verificación de identidad**  
+o `/local/moodle_proctor/enrollment.php?courseid=ID_CURSO`
+
+**Recomendado en celular con HTTPS:**
+
+1. Consentimiento → Iniciar.
+2. **Paso 1 — Cédula:** sostenga la cédula en el marco (cámara **trasera**, buena luz).
+3. **OCR** lee RUT y nombre; si el perfil ya tiene RUT, lo muestra y compara.
+4. **Liveness** — acercarse, alejarse, girar cabeza.
+5. Revisión y envío → fotos en `enrollments/` + RUT en perfil si estaba vacío.
+
+Los docentes/gestores tienen capacidad `local/moodle_proctor:enroll` y pueden probar este flujo igual que un estudiante.
+
+### 4 · Prueba completa con quiz
+
+1. Añadir bloque **Moodle Proctor** al curso.
+2. Estudiante (o usted) completa enrollment del paso 3.
+3. Crear cuestionario → regla **Moodle Proctor** activada.
+4. Intentar quiz con webcam → alertas live + informes en `/local/moodle_proctor/reports.php`.
+
+Ver checklist detallado: [TESTING.md](TESTING.md).
 
 ---
 
@@ -184,18 +306,18 @@ El job JSON incluye la **ruta absoluta** a la imagen (`image`) y dónde escribir
 
 ---
 
-## Características (v1.4.1)
+## Características (v1.5.2)
 
-- ✅ **Verificación de identidad en navegador** — cédula chilena (cámara trasera) + liveness facial (acercarse/alejarse/girar)
-- ✅ **OCR automático** — lectura de RUT y nombre con Tesseract.js
-- ✅ **Campo RUT en perfil Moodle** — detecta campo existente, lo crea si falta, compara y sincroniza
-- ✅ **Almacenamiento flexible** — `/mnt/storage/{moodlehost}`, auto-creación y verificación de permisos
-- ✅ **Sync automático con Python** — escribe `worker.json`; el worker no necesita `--storage` en systemd
-- ✅ **Captura webcam** durante cuestionarios (intervalo configurable)
-- ✅ **Incidencias** — pestaña oculta, foco, cámara, copiar/pegar
-- ✅ **Informes** por curso, usuario y sesión
-- ✅ **Cola Python** — detección multi-cara (opcional)
-- ✅ **Privacy API** + tareas de limpieza
+- ✅ **Verificación de identidad en navegador** — cédula chilena (recomendado **celular**, cámara trasera) + liveness facial
+- ✅ **OCR automático** — RUT y nombre con Tesseract.js
+- ✅ **Campo RUT en perfil** — detecta existente (no duplica), crea si falta, compara y sincroniza desde cédula
+- ✅ **Alertas en vivo** — banner al estudiante con miniatura y cajas faciales (2 rostros, identidad, pestaña, copiar)
+- ✅ **Análisis facial inmediato** — Python embebido al subir captura; cron como respaldo
+- ✅ **Email admin** — si la cola de análisis se estanca (cron caído)
+- ✅ **Sandbox admin** — probar alertas y cámara sin quiz real
+- ✅ **Checklist de instalación** — requisitos PHP, storage, Python en ajustes
+- ✅ **Almacenamiento flexible** — disco local, NFS, NAS, etc.
+- ✅ **Captura webcam** + incidencias + informes + Privacy API
 
 ---
 
@@ -289,7 +411,8 @@ flowchart LR
 
 | Pantalla | Ruta |
 |----------|------|
-| Ajustes | `/admin/settings.php?section=local_moodle_proctor_settings` |
+| Ajustes + checklist | `/admin/settings.php?section=local_moodle_proctor_settings` |
+| **Sandbox (probar alertas)** | `/local/moodle_proctor/sandbox.php` |
 | Informes | `/local/moodle_proctor/reports.php` |
 | Verificación identidad | `/local/moodle_proctor/enrollment.php?courseid=ID` |
 | Detalle sesión | `/local/moodle_proctor/session.php?id=ID` |

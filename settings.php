@@ -16,6 +16,13 @@ $ADMIN->add('reports', new admin_externalpage(
     'local/moodle_proctor:manage'
 ));
 
+$ADMIN->add('reports', new admin_externalpage(
+    'local_moodle_proctor_sandbox',
+    get_string('sandbox_menu', 'local_moodle_proctor'),
+    new moodle_url('/local/moodle_proctor/sandbox.php'),
+    'local/moodle_proctor:manage'
+));
+
 $settings = new admin_settingpage('local_moodle_proctor_settings', get_string('pluginname', 'local_moodle_proctor'));
 if ($ADMIN->fulltree) {
     $ADMIN->add('localplugins', $settings);
@@ -25,6 +32,29 @@ if ($ADMIN->fulltree) {
         'local_moodle_proctor',
         'https://github.com/Johnrivera7/moodle_proctor'
     );
+
+    $settings->add(new admin_setting_heading(
+        'local_moodle_proctor/install_heading',
+        get_string('settings_install', 'local_moodle_proctor'),
+        get_string('settings_install_desc', 'local_moodle_proctor')
+    ));
+
+    $settings->add(new admin_setting_description(
+        'local_moodle_proctor/install_status',
+        get_string('settings_install_status', 'local_moodle_proctor'),
+        \local_moodle_proctor\install_checker::status_html()
+    ));
+
+    $sandboxurl = new moodle_url('/local/moodle_proctor/sandbox.php');
+    $enrollurl = new moodle_url('/local/moodle_proctor/enrollment.php');
+    $settings->add(new admin_setting_description(
+        'local_moodle_proctor/install_links',
+        get_string('settings_install_links', 'local_moodle_proctor'),
+        get_string('settings_install_links_desc', 'local_moodle_proctor', (object) [
+            'sandboxurl' => $sandboxurl->out(false),
+            'enrollurl' => $enrollurl->out(false),
+        ])
+    ));
 
     $settings->add(new admin_setting_heading(
         'local_moodle_proctor/storage_heading',

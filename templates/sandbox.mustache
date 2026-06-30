@@ -1,0 +1,36 @@
+{{!
+    @template local_moodle_proctor/sandbox
+}}
+<div class="proctor-sandbox">
+    <p>{{#str}} sandbox_intro, local_moodle_proctor {{/str}}</p>
+
+    <div class="mb-3">
+        <a class="btn btn-outline-primary me-2" href="{{enrollmenturl}}">
+            {{#str}} sandbox_test_identity, local_moodle_proctor {{/str}}
+        </a>
+        <a class="btn btn-outline-secondary" href="{{settingsurl}}">
+            {{#str}} sandbox_open_settings, local_moodle_proctor {{/str}}
+        </a>
+    </div>
+
+    <h4>{{#str}} sandbox_webcam_heading, local_moodle_proctor {{/str}}</h4>
+    <p class="text-muted">{{#str}} sandbox_webcam_help, local_moodle_proctor {{/str}}</p>
+
+    <div class="proctor-camera-wrap mb-3" style="max-width:480px;">
+        <video id="proctor-sandbox-video" autoplay playsinline muted style="width:100%;border-radius:6px;"></video>
+    </div>
+
+    <div class="mb-4">
+        <button type="button" class="btn btn-primary me-2" id="proctor-sandbox-capture">
+            {{#str}} sandbox_capture_analyze, local_moodle_proctor {{/str}}
+        </button>
+        <button type="button" class="btn btn-warning me-2" id="proctor-sandbox-tab">
+            {{#str}} sandbox_simulate_tab, local_moodle_proctor {{/str}}
+        </button>
+        <button type="button" class="btn btn-danger me-2" id="proctor-sandbox-copy">
+            {{#str}} sandbox_simulate_copy, local_moodle_proctor {{/str}}
+        </button>
+    </div>
+
+    <div id="proctor-sandbox-log" class="small text-muted"></div>
+</div>

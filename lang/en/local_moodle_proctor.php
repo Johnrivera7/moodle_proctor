@@ -27,10 +27,10 @@ $string['storage_resolved_ok'] = 'Resolved path: <code>{$a}</code> — writable.
 $string['storage_resolved_fail'] = 'Resolved path: <code>{$a->path}</code> — error: {$a->error}';
 $string['identity_livenessfailed'] = 'Liveness verification was not completed. Please try again.';
 $string['identity_matchfailed'] = 'Face match between ID card and live face did not meet the minimum threshold ({$a}%).';
-$string['identity_intro'] = 'Use your phone or computer camera. We will scan your Chilean ID card, then verify your face (move closer, farther, and turn). Works in Chrome, Edge, Firefox and Safari over HTTPS.';
+$string['identity_intro'] = 'Use your phone or computer camera. We recommend a mobile phone for the ID step (rear camera, better focus). We scan your Chilean ID card, then verify your face (move closer, farther, and turn). Works in Chrome, Edge, Firefox and Safari over HTTPS.';
 $string['identity_start'] = 'Start identity verification';
 $string['identity_idcard_title'] = 'Step 1 — ID card';
-$string['identity_idcard_help'] = 'Place your ID card inside the frame. White guides mark the photo, RUT and name fields.';
+$string['identity_idcard_help'] = 'Hold your ID card up to the camera inside the frame. White guides mark the photo, RUT and name. On a phone, use the rear camera and good lighting so your face on the ID is readable.';
 $string['identity_idcard_align'] = 'Align the ID card with the frame and capture when it looks sharp.';
 $string['identity_zone_photo'] = 'Face photo';
 $string['identity_zone_rut'] = 'RUT';
@@ -83,7 +83,8 @@ $string['settings_comparerutprofile_desc'] = 'If the profile already has a RUT, 
 $string['settings_syncrutfromid'] = 'Save profile RUT from ID card';
 $string['settings_syncrutfromid_desc'] = 'If the profile RUT field is empty, it is filled automatically when verifying the ID card.';
 $string['settings_rutfield_status'] = 'RUT field status';
-$string['settings_rutfield_found'] = 'Field detected: <strong>{$a->name}</strong> (<code>{$a->shortname}</code>). Manage fields at <a href="{$a->url}">User profile</a>.';
+$string['settings_rutfield_found'] = 'Field already exists (not duplicated): <strong>{$a->name}</strong> (<code>{$a->shortname}</code>). Manage at <a href="{$a->url}">User profile fields</a>. Students can fill it in their profile or during identity verification.';
+$string['settings_rutfield_created'] = 'RUT field created: <strong>{$a->name}</strong> (<code>{$a->shortname}</code>). Manage at <a href="{$a->url}">User profile fields</a>.';
 $string['settings_rutfield_willcreate'] = 'No RUT field detected. It will be created when saving settings or upgrading the plugin.';
 $string['settings_rutfield_missing'] = 'No RUT field and automatic creation is disabled.';
 $string['profile_category'] = 'Moodle Proctor';
@@ -236,6 +237,39 @@ Oldest pending job: {$a->oldest}
 Site: {$a->wwwroot}
 
 Check Moodle cron, PHP proc_open, and embedded Python status under Site administration → Plugins → Local plugins → Moodle Proctor.';
+
+$string['settings_install'] = 'Installation requirements';
+$string['settings_install_desc'] = 'Checked when you open this page. Python and proc_open are required only for automatic face analysis (embedded worker).';
+$string['settings_install_status'] = 'Server checklist';
+$string['settings_install_links'] = 'Test before going live';
+$string['settings_install_links_desc'] = '<a href="{$a->enrollurl}">Test identity verification</a> (ID card + face enrollment) · <a href="{$a->sandboxurl}">Proctoring sandbox</a> (webcam alerts without a quiz)';
+
+$string['install_check_php'] = 'PHP version';
+$string['install_check_php_detail'] = 'Current: {$a->version} (Moodle 5.2 requires 8.5+)';
+$string['install_check_extension'] = 'PHP extension: {$a->ext}';
+$string['install_check_extension_missing'] = 'Extension not loaded — enable it in php.ini';
+$string['install_check_proc_open'] = 'PHP proc_open (embedded Python)';
+$string['install_check_python3'] = 'Python 3 on server';
+$string['install_check_python_missing'] = 'python3 not found in PATH (needed to create venv on first analysis run)';
+$string['install_check_storage'] = 'Storage path writable';
+$string['install_check_script'] = 'Bundled face_counter.py';
+$string['install_check_ok'] = 'OK';
+
+$string['sandbox_menu'] = 'Proctoring sandbox (test)';
+$string['sandbox_title'] = 'Proctoring sandbox';
+$string['sandbox_heading'] = 'Test live alerts (administrator)';
+$string['sandbox_notice'] = 'This page simulates what a student sees during a proctored quiz. No quiz attempt is created. Use two people in frame to test multiple-face alerts.';
+$string['sandbox_intro'] = 'Capture from your webcam and run the same face analysis as during a quiz. You can also simulate tab-switch and copy alerts. Complete identity enrollment first if you want identity-mismatch detection against your reference photo.';
+$string['sandbox_test_identity'] = 'Test identity verification (ID + face)';
+$string['sandbox_open_settings'] = 'Plugin settings';
+$string['sandbox_webcam_heading'] = 'Webcam test';
+$string['sandbox_webcam_help'] = 'Allow camera access. Click capture to analyze faces immediately (same pipeline as a live quiz).';
+$string['sandbox_capture_analyze'] = 'Capture and analyze';
+$string['sandbox_simulate_tab'] = 'Simulate tab hidden';
+$string['sandbox_simulate_copy'] = 'Simulate copy attempt';
+$string['sandbox_analysis_disabled'] = 'Face analysis is disabled or embedded Python is off. Enable both in plugin settings to test OpenCV alerts here.';
+$string['sandbox_analysis_failed'] = 'Analysis failed — check Python venv, proc_open and storage in settings.';
+$string['sandbox_no_alert'] = 'Analysis OK: {$a->count} face(s) detected, no alert condition.';
 
 $string['privacy:metadata:enroll'] = 'Proctoring enrollment records';
 $string['privacy:metadata:enroll:userid'] = 'The user who enrolled';

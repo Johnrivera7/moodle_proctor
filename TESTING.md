@@ -1,20 +1,20 @@
 # Guía de pruebas — Moodle Proctor (Moodle 5.2+)
 
-Checklist para validar la suite en **Moodle 5.2+** con **PHP 8.5+** — versión **1.4.1**.
+Checklist para validar la suite en **Moodle 5.2+** con **PHP 8.5+** — versión **1.5.2**.
 
 ---
 
 ## Antes de empezar
 
-- [ ] Moodle **5.2+** (`2026042000`) con **HTTPS**
-- [ ] PHP **8.5+** con extensiones `json`, `fileinfo`, `mbstring`
-- [ ] Rama Git **`MOODLE_52`** en los 3 plugins Moodle
-- [ ] Ruta de storage escribible (ej. `/tmp/moodle_proctor` o `/mnt/storage/{moodlehost}`)
-- [ ] Carpeta `/var/lib/moodle_proctor` escribible por `www-data` (si usará Python)
-- [ ] Cron Moodle activo
-- [ ] Navegador móvil o PC con cámara (Chrome, Safari, Firefox)
+- [ ] Moodle **5.2+** con **HTTPS** (obligatorio para webcam en móvil)
+- [ ] PHP **8.5+** con `json`, `fileinfo`, `mbstring`, `curl`
+- [ ] Rama **`MOODLE_52`** en los 3 plugins Moodle
+- [ ] Storage escribible (dev: `/tmp/moodle_proctor`)
+- [ ] Cron Moodle activo (respaldo análisis + email cola)
+- [ ] `python3` y `proc_open` habilitados (análisis facial embebido)
+- [ ] PC o celular con cámara (Chrome / Safari / Firefox)
 
-### Clonar rama correcta
+### Clonar
 
 ```bash
 git clone -b MOODLE_52 https://github.com/Johnrivera7/moodle_proctor.git
@@ -22,75 +22,88 @@ git clone -b MOODLE_52 https://github.com/Johnrivera7/moodle_quizaccess_proctor.
 git clone -b MOODLE_52 https://github.com/Johnrivera7/moodle_block_proctor.git
 ```
 
-### Storage de prueba (desarrollo)
-
-```bash
-mkdir -p /tmp/moodle_proctor /var/lib/moodle_proctor
-chmod 777 /tmp/moodle_proctor
-# En producción: chown www-data:www-data /var/lib/moodle_proctor
-```
-
-Configurar en admin: **Storage path** = `/tmp/moodle_proctor` (dev) o `/mnt/storage/{moodlehost}` (prod)
-
 ---
 
 ## Paso 1 — Instalar plugins
 
-Orden: `local` → `quizaccess` → `block`
+Orden: `local/moodle_proctor` → `mod/quiz/accessrule/moodle_proctor` → `blocks/moodle_proctor`
 
-- [ ] Notificaciones sin errores
-- [ ] Versión reportada: **1.4.1-moodle52**
+- [ ] **Administración → Notificaciones** sin errores
+- [ ] Versión **1.5.2-moodle52**
 
 ---
 
-## Paso 2 — Configuración admin
+## Paso 2 — Ajustes admin
 
-- [ ] Storage path OK (estado verde en ajustes)
-- [ ] **Sincronización con Python** OK (`worker.json` generado)
-- [ ] Campo RUT detectado o creado
-- [ ] Comparar RUT / sincronizar desde cédula = Sí
+**Administración → Plugins locales → Moodle Proctor**
+
+- [ ] **Checklist del servidor** — PHP, extensiones y storage en verde
+- [ ] **Campo RUT** — mensaje *creado* o *ya existía (no duplicado)*
+- [ ] Storage path OK
+- [ ] Enable face analysis + Python queue + **Embedded Python** = Sí
+- [ ] Immediate analysis + Live alerts = Sí
 - [ ] Require enrollment = Sí
-- [ ] Python / extensión = No (primera prueba)
+
+Enlaces en la misma página:
+
+- [ ] [Probar verificación identidad](/local/moodle_proctor/enrollment.php)
+- [ ] [Sandbox proctoring](/local/moodle_proctor/sandbox.php)
 
 ---
 
-## Paso 3 — Verificación de identidad
+## Paso 3 — Sandbox (admin, sin quiz)
 
-- [ ] Bloque del curso → **Verificar identidad**
-- [ ] Captura cédula (cámara trasera en móvil)
-- [ ] OCR lee RUT y nombre (o ingreso manual)
-- [ ] Liveness facial (acercarse / alejarse)
-- [ ] RUT guardado en perfil si estaba vacío
+`/local/moodle_proctor/sandbox.php` — requiere capacidad `local/moodle_proctor:manage`
 
----
-
-## Paso 4 — Quiz supervisado
-
-- [ ] Activar proctoring en un cuestionario
-- [ ] Intento con webcam y capturas
-- [ ] Informes muestran sesión e incidencias
+- [ ] Webcam activa
+- [ ] **Capturar y analizar** — respuesta (rostros detectados)
+- [ ] Dos personas en cuadro → alerta **múltiples rostros** + cajas rojas
+- [ ] **Simular pestaña oculta** → banner crítico
+- [ ] **Simular copiar** → banner crítico
 
 ---
 
-## Python (opcional, mismo servidor)
+## Paso 4 — Verificación identidad (cédula + rostro)
+
+Recomendado: **celular** con HTTPS, cámara trasera.
+
+`/local/moodle_proctor/enrollment.php?courseid=ID`
+
+- [ ] Consentimiento + inicio
+- [ ] Cédula en marco (foto, RUT, nombres visibles)
+- [ ] OCR RUT/nombre (o corrección manual)
+- [ ] Si perfil tiene RUT → aviso y comparación
+- [ ] Liveness (acercar / alejar / girar)
+- [ ] Envío OK → enrollment completo
+
+---
+
+## Paso 5 — Quiz supervisado (flujo real)
+
+- [ ] Bloque Moodle Proctor en curso
+- [ ] Estudiante con enrollment completo
+- [ ] Cuestionario con regla **Moodle Proctor**
+- [ ] Intento: webcam + capturas periódicas
+- [ ] Alertas live si hay incidencia
+- [ ] Informes: sesión, snapshots, incidencias
+
+---
+
+## Paso 6 — Respaldo cron / cola
+
+- [ ] Desactivar temporalmente análisis inmediato → jobs quedan en cola
+- [ ] Ejecutar cron → jobs procesados
+- [ ] (Opcional) Simular cola estancada → email admin
+
+---
+
+## Python legacy (solo si embedded = No)
 
 Ver [moodle_proctor_python README](https://github.com/Johnrivera7/moodle_proctor_python/blob/MOODLE_52/README.md).
 
-```bash
-git clone -b MOODLE_52 https://github.com/Johnrivera7/moodle_proctor_python.git
-pip install -r requirements.txt
-
-# Producción: lee worker.json (guardar ajustes Moodle antes)
-python worker.py --once
-
-# Desarrollo sin worker.json:
-python worker.py --storage /tmp/moodle_proctor --once
-```
-
 ---
 
-## Pendiente Marketplace
+## Referencia
 
-- [ ] Tests PHPUnit en Moodle 5.2
-- [ ] Plugin validator oficial
-- [ ] Capturas moodle.org
+- [README.md](README.md) — instalación y arquitectura
+- [ARCHITECTURE.md](ARCHITECTURE.md) — detalle técnico

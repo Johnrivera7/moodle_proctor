@@ -84,15 +84,24 @@ class profile_rut_manager {
      * @return stdClass|null
      */
     public static function ensure_field(): ?stdClass {
+        return self::ensure_field_with_status()['field'];
+    }
+
+    /**
+     * Ensure RUT profile field exists; report whether it was pre-existing or created.
+     *
+     * @return array{status: string, field: stdClass|null}
+     */
+    public static function ensure_field_with_status(): array {
         global $DB;
 
         $existing = self::find_field();
         if ($existing) {
-            return $existing;
+            return ['status' => 'existing', 'field' => $existing];
         }
 
         if (!get_config('local_moodle_proctor', 'createrutfield')) {
-            return null;
+            return ['status' => 'missing', 'field' => null];
         }
 
         $shortname = self::get_config_shortname();
@@ -121,7 +130,7 @@ class profile_rut_manager {
             'param5' => '',
         ];
         $field->id = $DB->insert_record('user_info_field', $field);
-        return $field;
+        return ['status' => 'created', 'field' => $field];
     }
 
     /**
@@ -206,13 +215,23 @@ class profile_rut_manager {
      * @return string
      */
     public static function field_status_html(): string {
+        $report = ['status' => 'missing', 'field' => null];
         if (get_config('local_moodle_proctor', 'createrutfield')) {
-            self::ensure_field();
+            $report = self::ensure_field_with_status();
+        } else {
+            $field = self::find_field();
+            if ($field) {
+                $report = ['status' => 'existing', 'field' => $field];
+            }
         }
-        $field = self::find_field();
+
+        $field = $report['field'];
         if ($field) {
             $profileurl = new \moodle_url('/user/profile/index.php');
-            return get_string('settings_rutfield_found', 'local_moodle_proctor', (object) [
+            $stringkey = $report['status'] === 'created'
+                ? 'settings_rutfield_created'
+                : 'settings_rutfield_found';
+            return get_string($stringkey, 'local_moodle_proctor', (object) [
                 'name' => format_string($field->name),
                 'shortname' => $field->shortname,
                 'url' => $profileurl->out(false),

@@ -59,4 +59,14 @@ $functions = [
         'loginrequired' => true,
         'capabilities' => 'local/moodle_proctor:enroll',
     ],
+    'local_moodle_proctor_sandbox_capture' => [
+        'classname' => 'local_moodle_proctor\external\sandbox_capture',
+        'methodname' => 'execute',
+        'classpath' => '',
+        'description' => 'Admin sandbox: analyze webcam capture without quiz.',
+        'type' => 'write',
+        'ajax' => true,
+        'loginrequired' => true,
+        'capabilities' => 'local/moodle_proctor:manage',
+    ],
 ];

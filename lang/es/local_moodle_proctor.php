@@ -27,10 +27,10 @@ $string['storage_resolved_ok'] = 'Ruta resuelta: <code>{$a}</code> — escribibl
 $string['storage_resolved_fail'] = 'Ruta resuelta: <code>{$a->path}</code> — error: {$a->error}';
 $string['identity_livenessfailed'] = 'La verificación de vida (liveness) no se completó. Intente de nuevo.';
 $string['identity_matchfailed'] = 'La coincidencia entre la cédula y su rostro no alcanzó el umbral mínimo ({$a}%).';
-$string['identity_intro'] = 'Use la cámara de su teléfono o computador. Primero escanearemos su cédula de identidad chilena y luego verificaremos su rostro (acercarse, alejarse y girar). Funciona en Chrome, Edge, Firefox y Safari con HTTPS.';
+$string['identity_intro'] = 'Use la cámara de su teléfono o computador. Recomendamos el celular para el paso de cédula (cámara trasera, mejor enfoque). Escaneamos su cédula chilena y luego verificamos su rostro (acercarse, alejarse y girar). Funciona en Chrome, Edge, Firefox y Safari con HTTPS.';
 $string['identity_start'] = 'Iniciar verificación de identidad';
 $string['identity_idcard_title'] = 'Paso 1 — Cédula de identidad';
-$string['identity_idcard_help'] = 'Coloque su cédula dentro del marco. Las líneas blancas indican la zona de la foto, el RUT y los nombres.';
+$string['identity_idcard_help'] = 'Sostenga la cédula frente a la cámara dentro del marco. Las guías blancas marcan foto, RUT y nombres. En el celular use la cámara trasera y buena luz para que se vea su rostro en la cédula.';
 $string['identity_idcard_align'] = 'Alinee la cédula con el marco y pulse capturar cuando se vea nítida.';
 $string['identity_zone_photo'] = 'Foto rostro';
 $string['identity_zone_rut'] = 'RUT';
@@ -83,7 +83,8 @@ $string['settings_comparerutprofile_desc'] = 'Si el perfil ya tiene RUT, debe co
 $string['settings_syncrutfromid'] = 'Guardar RUT en perfil desde cédula';
 $string['settings_syncrutfromid_desc'] = 'Si el campo RUT del perfil está vacío, se completa automáticamente al verificar la cédula.';
 $string['settings_rutfield_status'] = 'Estado del campo RUT';
-$string['settings_rutfield_found'] = 'Campo detectado: <strong>{$a->name}</strong> (<code>{$a->shortname}</code>). Gestione campos en <a href="{$a->url}">Perfil de usuario</a>.';
+$string['settings_rutfield_found'] = 'El campo ya existe (no se duplica): <strong>{$a->name}</strong> (<code>{$a->shortname}</code>). Gestione en <a href="{$a->url}">Campos de perfil</a>. El estudiante puede completarlo en su perfil o en la verificación de identidad.';
+$string['settings_rutfield_created'] = 'Campo RUT creado: <strong>{$a->name}</strong> (<code>{$a->shortname}</code>). Gestione en <a href="{$a->url}">Campos de perfil</a>.';
 $string['settings_rutfield_willcreate'] = 'No se detectó campo RUT. Se creará al guardar la configuración o al actualizar el plugin.';
 $string['settings_rutfield_missing'] = 'No hay campo RUT y la creación automática está desactivada.';
 $string['profile_category'] = 'Moodle Proctor';
@@ -236,6 +237,39 @@ Job pendiente más antiguo: {$a->oldest}
 Sitio: {$a->wwwroot}
 
 Revise el cron de Moodle, proc_open en PHP y el estado de Python embebido en Administración del sitio → Plugins → Plugins locales → Moodle Proctor.';
+
+$string['settings_install'] = 'Requisitos de instalación';
+$string['settings_install_desc'] = 'Se comprueban al abrir esta página. Python y proc_open solo son necesarios para análisis facial automático (worker embebido).';
+$string['settings_install_status'] = 'Checklist del servidor';
+$string['settings_install_links'] = 'Probar antes de producción';
+$string['settings_install_links_desc'] = '<a href="{$a->enrollurl}">Probar verificación de identidad</a> (cédula + rostro) · <a href="{$a->sandboxurl}">Sandbox de proctoring</a> (alertas sin cuestionario)';
+
+$string['install_check_php'] = 'Versión PHP';
+$string['install_check_php_detail'] = 'Actual: {$a->version} (Moodle 5.2 requiere 8.5+)';
+$string['install_check_extension'] = 'Extensión PHP: {$a->ext}';
+$string['install_check_extension_missing'] = 'Extensión no cargada — habilítela en php.ini';
+$string['install_check_proc_open'] = 'PHP proc_open (Python embebido)';
+$string['install_check_python3'] = 'Python 3 en el servidor';
+$string['install_check_python_missing'] = 'python3 no encontrado en PATH (necesario para crear el venv en el primer análisis)';
+$string['install_check_storage'] = 'Ruta de almacenamiento escribible';
+$string['install_check_script'] = 'Script face_counter.py incluido';
+$string['install_check_ok'] = 'OK';
+
+$string['sandbox_menu'] = 'Sandbox proctoring (prueba)';
+$string['sandbox_title'] = 'Sandbox de proctoring';
+$string['sandbox_heading'] = 'Probar alertas en vivo (administrador)';
+$string['sandbox_notice'] = 'Esta página simula lo que ve un estudiante durante un cuestionario supervisado. No se crea intento de quiz. Use dos personas en cuadro para probar alertas de múltiples rostros.';
+$string['sandbox_intro'] = 'Capture desde su webcam y ejecute el mismo análisis facial que en un quiz. También puede simular cambio de pestaña e intento de copiar. Complete el enrollment de identidad antes si desea probar coincidencia con su foto de referencia.';
+$string['sandbox_test_identity'] = 'Probar verificación de identidad (cédula + rostro)';
+$string['sandbox_open_settings'] = 'Ajustes del plugin';
+$string['sandbox_webcam_heading'] = 'Prueba de webcam';
+$string['sandbox_webcam_help'] = 'Permita acceso a la cámara. Pulse capturar para analizar rostros al instante (mismo pipeline que en un quiz en vivo).';
+$string['sandbox_capture_analyze'] = 'Capturar y analizar';
+$string['sandbox_simulate_tab'] = 'Simular pestaña oculta';
+$string['sandbox_simulate_copy'] = 'Simular intento de copiar';
+$string['sandbox_analysis_disabled'] = 'Análisis facial desactivado o Python embebido apagado. Active ambos en ajustes para probar alertas OpenCV aquí.';
+$string['sandbox_analysis_failed'] = 'Análisis fallido — revise venv Python, proc_open y almacenamiento en ajustes.';
+$string['sandbox_no_alert'] = 'Análisis OK: {$a->count} rostro(s), sin condición de alerta.';
 
 $string['privacy:metadata:enroll'] = 'Registros de enrollment de proctoring';
 $string['privacy:metadata:enroll:userid'] = 'Usuario que completó el enrollment';

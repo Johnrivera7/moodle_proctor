@@ -1,0 +1,155 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// @package    local_moodle_proctor
+// @copyright  2026 John Rivera
+// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+namespace local_moodle_proctor;
+
+defined('MOODLE_INTERNAL') || die();
+
+/**
+ * Verifies server requirements for Moodle Proctor.
+ */
+class install_checker {
+
+    /**
+     * @return array<int, array{ok: bool, label: string, detail: string}>
+     */
+    public static function check_all(): array {
+        $checks = [];
+
+        $checks[] = self::check_php_version();
+        foreach (['json', 'fileinfo', 'mbstring', 'curl'] as $ext) {
+            $checks[] = self::check_extension($ext);
+        }
+        $checks[] = self::check_proc_open();
+        $checks[] = self::check_python3();
+        $checks[] = self::check_storage();
+        $checks[] = self::check_python_script();
+
+        return $checks;
+    }
+
+    /**
+     * @return bool
+     */
+    public static function all_required_ok(): bool {
+        foreach (self::check_all() as $check) {
+            if (!$check['ok'] && !empty($check['required'])) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * @return string
+     */
+    public static function status_html(): string {
+        $lines = [];
+        foreach (self::check_all() as $check) {
+            $icon = $check['ok'] ? '✅' : ($check['required'] ?? true ? '❌' : '⚠️');
+            $lines[] = $icon . ' <strong>' . s($check['label']) . '</strong> — ' . s($check['detail']);
+        }
+        return implode('<br />', $lines);
+    }
+
+    /**
+     * @return array{ok: bool, required: bool, label: string, detail: string}
+     */
+    protected static function check_php_version(): array {
+        $ok = version_compare(PHP_VERSION, '8.5.0', '>=');
+        return [
+            'ok' => $ok,
+            'required' => true,
+            'label' => get_string('install_check_php', 'local_moodle_proctor'),
+            'detail' => get_string('install_check_php_detail', 'local_moodle_proctor', (object) [
+                'version' => PHP_VERSION,
+            ]),
+        ];
+    }
+
+    /**
+     * @param string $ext
+     * @return array{ok: bool, required: bool, label: string, detail: string}
+     */
+    protected static function check_extension(string $ext): array {
+        $ok = extension_loaded($ext);
+        return [
+            'ok' => $ok,
+            'required' => true,
+            'label' => get_string('install_check_extension', 'local_moodle_proctor', (object) ['ext' => $ext]),
+            'detail' => $ok
+                ? get_string('install_check_ok', 'local_moodle_proctor')
+                : get_string('install_check_extension_missing', 'local_moodle_proctor'),
+        ];
+    }
+
+    /**
+     * @return array{ok: bool, required: bool, label: string, detail: string}
+     */
+    protected static function check_proc_open(): array {
+        $disabled = array_map('trim', explode(',', (string) ini_get('disable_functions')));
+        $ok = function_exists('proc_open') && !in_array('proc_open', $disabled, true);
+        return [
+            'ok' => $ok,
+            'required' => false,
+            'label' => get_string('install_check_proc_open', 'local_moodle_proctor'),
+            'detail' => $ok
+                ? get_string('install_check_ok', 'local_moodle_proctor')
+                : get_string('python_proc_open_disabled', 'local_moodle_proctor'),
+        ];
+    }
+
+    /**
+     * @return array{ok: bool, required: bool, label: string, detail: string}
+     */
+    protected static function check_python3(): array {
+        $ok = false;
+        $detail = get_string('install_check_python_missing', 'local_moodle_proctor');
+        if (function_exists('proc_open')) {
+            $result = python_runner::run_process(['python3', '--version'], sys_get_temp_dir(), 10);
+            if ($result['success'] || str_contains($result['stdout'] . $result['stderr'], 'Python')) {
+                $ok = true;
+                $detail = trim($result['stdout'] . ' ' . $result['stderr']);
+            }
+        }
+        return [
+            'ok' => $ok,
+            'required' => false,
+            'label' => get_string('install_check_python3', 'local_moodle_proctor'),
+            'detail' => $detail,
+        ];
+    }
+
+    /**
+     * @return array{ok: bool, required: bool, label: string, detail: string}
+     */
+    protected static function check_storage(): array {
+        $storage = new storage_manager();
+        $verify = $storage->verify();
+        return [
+            'ok' => $verify['ok'],
+            'required' => true,
+            'label' => get_string('install_check_storage', 'local_moodle_proctor'),
+            'detail' => $verify['ok'] ? ($storage->get_basepath() . ' — ' . $verify['message']) : $verify['message'],
+        ];
+    }
+
+    /**
+     * @return array{ok: bool, required: bool, label: string, detail: string}
+     */
+    protected static function check_python_script(): array {
+        $ok = is_file(python_runner::script_path());
+        return [
+            'ok' => $ok,
+            'required' => false,
+            'label' => get_string('install_check_script', 'local_moodle_proctor'),
+            'detail' => $ok
+                ? get_string('python_script_ok', 'local_moodle_proctor')
+                : get_string('python_script_missing', 'local_moodle_proctor'),
+        ];
+    }
+}

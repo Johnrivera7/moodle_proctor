@@ -94,5 +94,15 @@ function xmldb_local_moodle_proctor_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026062540, 'local', 'moodle_proctor');
     }
 
+    if ($oldversion < 2026062550) {
+        $rutreport = \local_moodle_proctor\profile_rut_manager::ensure_field_with_status();
+        if ($rutreport['status'] === 'created') {
+            set_config('rutfield_bootstrap', 'created', 'local_moodle_proctor');
+        } else if ($rutreport['status'] === 'existing') {
+            set_config('rutfield_bootstrap', 'existing', 'local_moodle_proctor');
+        }
+        upgrade_plugin_savepoint(true, 2026062550, 'local', 'moodle_proctor');
+    }
+
     return true;
 }
