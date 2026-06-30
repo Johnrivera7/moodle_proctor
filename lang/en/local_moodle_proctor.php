@@ -7,10 +7,11 @@ $string['pluginname'] = 'Moodle Proctor';
 $string['privacy:metadata'] = 'The Moodle Proctor plugin stores proctoring enrollment, session, snapshot and incident data.';
 
 $string['reportsmenu'] = 'Proctoring reports';
-$string['settings_storage'] = 'Storage (shared disk / mount path)';
-$string['settings_storage_desc'] = 'Shared filesystem path for snapshots and identity verification. All web nodes must mount the same base path.';
+$string['settings_storage'] = 'Storage';
+$string['settings_storage_desc'] = 'Default: folder under Moodle dataroot (single server). For multiple web nodes, use a shared mount path with {moodlehost}.';
 $string['settings_storagepath'] = 'Storage path';
-$string['settings_storagepath_desc'] = 'Absolute path with placeholders: {moodlehost} (site host) or {wwwroot}. Example: /mnt/storage/{moodlehost}. On save, Moodle writes the resolved path to a JSON file read by the Python worker (no duplicate path in Python config).';
+$string['settings_storagepath_desc'] = 'Path template. Default <code>{dataroot}/proctor</code> (single server). For multi-node shared disk use e.g. <code>/mnt/storage/{moodlehost}</code> — <code>{moodlehost}</code> is replaced by this site host (<strong>{$a->host}</strong>). Placeholders: <code>{dataroot}</code>, <code>{moodlehost}</code>, <code>{wwwroot}</code>.';
+$string['storage_template_preview'] = 'Effective path on this site: <code>{$a->resolved}</code> (host: {$a->host})';
 $string['settings_workerconfigpath'] = 'Python worker config file';
 $string['settings_workerconfigpath_desc'] = 'Path to the JSON file Moodle updates automatically with the resolved storage path. The Python service reads this file on startup.';
 $string['settings_worker_config_status'] = 'Python sync';

@@ -112,5 +112,13 @@ function xmldb_local_moodle_proctor_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026062561, 'local', 'moodle_proctor');
     }
 
+    if ($oldversion < 2026062562) {
+        $path = get_config('local_moodle_proctor', 'storagepath');
+        if ($path === false || $path === '' || $path === '/mnt/storage/{moodlehost}') {
+            set_config('storagepath', '{dataroot}/proctor', 'local_moodle_proctor');
+        }
+        upgrade_plugin_savepoint(true, 2026062562, 'local', 'moodle_proctor');
+    }
+
     return true;
 }
