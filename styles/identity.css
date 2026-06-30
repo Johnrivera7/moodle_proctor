@@ -31,7 +31,13 @@
 
 .proctor-id-frame {
     position: absolute;
-    inset: 8%;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 94%;
+    aspect-ratio: 1.586 / 1;
+    max-height: 82%;
+    height: auto;
     border: 2px solid rgba(255, 255, 255, 0.85);
     border-radius: 8px;
     box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
@@ -44,7 +50,7 @@
     box-sizing: border-box;
     border: 2px dashed rgba(255, 255, 255, 0.95);
     color: #fff;
-    font-size: 0.62rem;
+    font-size: 0.58rem;
     font-weight: 600;
     padding: 2px 4px;
     background: rgba(0, 0, 0, 0.45);
@@ -52,6 +58,11 @@
     text-transform: uppercase;
     letter-spacing: 0.02em;
     z-index: 2;
+}
+
+.proctor-id-frame .proctor-id-photo,
+.proctor-id-frame .proctor-id-rut {
+    font-size: 0.62rem;
 }
 
 .proctor-scan-halo {
