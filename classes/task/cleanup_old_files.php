@@ -9,6 +9,8 @@ namespace local_moodle_proctor\task;
 
 defined('MOODLE_INTERNAL') || die();
 
+require_once(__DIR__ . '/../../lib.php');
+
 use local_moodle_proctor\storage_manager;
 
 /**

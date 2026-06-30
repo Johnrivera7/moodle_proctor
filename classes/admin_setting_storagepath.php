@@ -9,6 +9,8 @@ namespace local_moodle_proctor;
 
 defined('MOODLE_INTERNAL') || die();
 
+require_once(__DIR__ . '/../lib.php');
+
 /**
  * Storage path setting with resolved-path preview and worker.json sync on save.
  */

@@ -9,6 +9,8 @@ namespace local_moodle_proctor;
 
 defined('MOODLE_INTERNAL') || die();
 
+require_once(__DIR__ . '/../lib.php');
+
 /**
  * Manages file storage on a shared or local writable disk path.
  */

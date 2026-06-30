@@ -9,6 +9,8 @@ namespace local_moodle_proctor;
 
 defined('MOODLE_INTERNAL') || die();
 
+require_once(__DIR__ . '/../lib.php');
+
 /**
  * Proctoring session lifecycle.
  */

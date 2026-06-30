@@ -9,6 +9,8 @@ namespace local_moodle_proctor\external;
 
 defined('MOODLE_INTERNAL') || die();
 
+global $CFG;
+require_once($CFG->dirroot . '/local/moodle_proctor/lib.php');
 require_once($CFG->libdir . '/externallib.php');
 
 use context_course;
