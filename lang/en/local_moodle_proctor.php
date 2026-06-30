@@ -151,6 +151,7 @@ $string['python_script_ok'] = 'Bundled script face_counter.py is present.';
 $string['python_script_missing'] = 'Bundled script face_counter.py is missing from the plugin.';
 $string['python_venv_ready'] = 'Local Python venv is ready.';
 $string['python_venv_pending'] = 'Venv will be created on first run at {$a->path} (requires proc_open and python3).';
+$string['python_test_button'] = 'Test Python / OpenCV now';
 $string['python_test_link'] = 'Test Python / OpenCV now';
 $string['python_test_heading'] = 'Embedded Python diagnostic';
 $string['python_test_help'] = 'If this fails, ensure the web server user can write to storage and that python3 -m venv and pip install opencv-python-headless work.';
@@ -299,7 +300,7 @@ $string['settings_install'] = 'Installation requirements';
 $string['settings_install_desc'] = 'Checked when you open this page. Python and proc_open are required only for automatic face analysis (embedded worker).';
 $string['settings_install_status'] = 'Server checklist';
 $string['settings_install_links'] = 'Test before going live';
-$string['settings_install_links_desc'] = '<a href="{$a->enrollurl}">Test identity verification</a> (ID card + face enrollment) · <a href="{$a->sandboxurl}">Proctoring sandbox</a> (webcam alerts without a quiz)';
+$string['settings_install_links_desc'] = '<a href="{$a->enrollurl}">Test identity verification</a> (ID card + face enrollment) · <a href="{$a->sandboxurl}">Proctoring sandbox</a> (webcam alerts without a quiz) · <a href="{$a->pythontesturl}">Test Python / OpenCV</a>';
 
 $string['install_check_php'] = 'PHP version';
 $string['install_check_php_detail'] = 'Current: {$a->version} (requires {$a->required}+)';

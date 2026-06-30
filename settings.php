@@ -59,6 +59,23 @@ if ($hassiteconfig) {
             \local_moodle_proctor\install_checker::status_html()
         ));
 
+        $pytesturl = new moodle_url('/local/moodle_proctor/python_test.php');
+        $pythontesthtml = html_writer::link(
+            $pytesturl,
+            get_string('python_test_button', 'local_moodle_proctor'),
+            ['class' => 'btn btn-primary me-2 mb-2']
+        );
+        $pythontesthtml .= html_writer::tag(
+            'p',
+            get_string('python_test_help', 'local_moodle_proctor'),
+            ['class' => 'text-muted small mb-0']
+        );
+        $settings->add(new admin_setting_description(
+            'local_moodle_proctor/install_python_test',
+            get_string('python_test_heading', 'local_moodle_proctor'),
+            $pythontesthtml
+        ));
+
         $sandboxurl = new moodle_url('/local/moodle_proctor/sandbox.php');
         $enrollurl = new moodle_url('/local/moodle_proctor/enrollment.php');
         $settings->add(new admin_setting_description(
@@ -67,6 +84,7 @@ if ($hassiteconfig) {
             get_string('settings_install_links_desc', 'local_moodle_proctor', (object) [
                 'sandboxurl' => $sandboxurl->out(false),
                 'enrollurl' => $enrollurl->out(false),
+                'pythontesturl' => $pytesturl->out(false),
             ])
         ));
 
