@@ -151,6 +151,7 @@ $string['python_script_ok'] = 'Script face_counter.py presente.';
 $string['python_script_missing'] = 'Falta face_counter.py.';
 $string['python_venv_ready'] = 'Entorno virtual Python listo.';
 $string['python_venv_pending'] = 'El venv se creará en la primera ejecución en {$a->path} (requiere proc_open y python3).';
+$string['python_test_button'] = 'Probar Python / OpenCV ahora';
 $string['python_test_link'] = 'Probar Python / OpenCV ahora';
 $string['python_test_heading'] = 'Diagnóstico Python embebido';
 $string['python_test_help'] = 'Si falla, verifique que el usuario del servidor web pueda escribir en la ruta de almacenamiento y que python3 -m venv y pip install opencv-python-headless funcionen.';
@@ -299,7 +300,7 @@ $string['settings_install'] = 'Requisitos de instalación';
 $string['settings_install_desc'] = 'Se comprueban al abrir esta página. Python y proc_open solo son necesarios para análisis facial automático (worker embebido).';
 $string['settings_install_status'] = 'Checklist del servidor';
 $string['settings_install_links'] = 'Probar antes de producción';
-$string['settings_install_links_desc'] = '<a href="{$a->enrollurl}">Probar verificación de identidad</a> (cédula + rostro) · <a href="{$a->sandboxurl}">Sandbox de proctoring</a> (alertas sin cuestionario)';
+$string['settings_install_links_desc'] = '<a href="{$a->enrollurl}">Probar verificación de identidad</a> (cédula + rostro) · <a href="{$a->sandboxurl}">Sandbox de proctoring</a> (alertas sin cuestionario) · <a href="{$a->pythontesturl}">Probar Python / OpenCV</a>';
 
 $string['install_check_php'] = 'Versión PHP';
 $string['install_check_php_detail'] = 'Actual: {$a->version} (requiere {$a->required}+)';
