@@ -18,10 +18,11 @@ define([], function() {
     /** Marco interior donde el usuario alinea la cédula (coincide con CSS). */
     var CARD_FRAME = {x: 0.08, y: 0.08, w: 0.84, h: 0.84};
 
-    /** Cédula chilena actual: foto arriba-izquierda, RUN justo debajo del rostro. */
+    /** Cédula chilena actual (coordenadas % dentro del marco blanco). */
     var ID_ZONES_FRAME = {
-        rut: {x: 0.03, y: 0.60, w: 0.38, h: 0.18},
-        name: {x: 0.36, y: 0.12, w: 0.62, h: 0.42}
+        rut: {x: 0.03, y: 0.66, w: 0.34, h: 0.18},
+        apellidos: {x: 0.38, y: 0.10, w: 0.58, h: 0.22},
+        nombres: {x: 0.38, y: 0.34, w: 0.58, h: 0.20}
     };
 
     var tesseractLoadPromise = null;
@@ -318,6 +319,15 @@ define([], function() {
         return clean.slice(0, -1) + '-' + clean.slice(-1).toLowerCase();
     }
 
+    function extractNameFromParts(apellidosText, nombresText) {
+        var ap = extractName(apellidosText);
+        var nom = extractName(nombresText);
+        if (nom && ap) {
+            return (nom + ' ' + ap).replace(/\s+/g, ' ').trim();
+        }
+        return nom || ap || '';
+    }
+
     /**
      * Lee RUT y nombre desde la imagen de cédula.
      *
@@ -335,21 +345,26 @@ define([], function() {
                 }
 
                 var rutCanvas = enhanceForOcr(cropZone(img, mapZoneToImage(ID_ZONES_FRAME.rut)));
-                var nameCanvas = enhanceForOcr(cropZone(img, mapZoneToImage(ID_ZONES_FRAME.name)));
+                var apellidosCanvas = enhanceForOcr(cropZone(img, mapZoneToImage(ID_ZONES_FRAME.apellidos)));
+                var nombresCanvas = enhanceForOcr(cropZone(img, mapZoneToImage(ID_ZONES_FRAME.nombres)));
 
                 return Promise.all([
                     recognizeCanvas(rutCanvas, '7'),
-                    recognizeCanvas(nameCanvas, '6')
+                    recognizeCanvas(apellidosCanvas, '6'),
+                    recognizeCanvas(nombresCanvas, '6')
                 ]).then(function(texts) {
                     if (!rut) {
                         rut = extractRut(texts[0]) || extractRut(fullText);
                     }
                     if (!fullname || fullname.length < 3) {
-                        fullname = extractNameFromChileanId(texts[1]) || extractName(texts[1]) || fullname;
+                        fullname = extractNameFromParts(texts[1], texts[2])
+                            || extractNameFromChileanId(fullText)
+                            || fullname;
                     }
                     return buildResult(rut, fullname, {
                         rutraw: texts[0],
-                        nameraw: texts[1],
+                        apellidosraw: texts[1],
+                        nombresraw: texts[2],
                         fullraw: fullText
                     });
                 });

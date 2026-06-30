@@ -23,11 +23,13 @@
         <div class="proctor-camera-wrap" id="proctor-id-camera-wrap">
             <video id="proctor-id-video" autoplay playsinline muted></video>
             <div class="proctor-overlay proctor-overlay-id">
-                <div class="proctor-id-frame"></div>
-                <div class="proctor-scan-halo" id="proctor-scan-halo" aria-hidden="true"></div>
-                <div class="proctor-id-zone proctor-id-photo">{{#str}} identity_zone_photo, local_moodle_proctor {{/str}}</div>
-                <div class="proctor-id-zone proctor-id-rut">{{#str}} identity_zone_rut, local_moodle_proctor {{/str}}</div>
-                <div class="proctor-id-zone proctor-id-name">{{#str}} identity_zone_name, local_moodle_proctor {{/str}}</div>
+                <div class="proctor-id-frame">
+                    <div class="proctor-scan-halo" id="proctor-scan-halo" aria-hidden="true"></div>
+                    <div class="proctor-id-zone proctor-id-photo">{{#str}} identity_zone_photo, local_moodle_proctor {{/str}}</div>
+                    <div class="proctor-id-zone proctor-id-rut">{{#str}} identity_zone_rut, local_moodle_proctor {{/str}}</div>
+                    <div class="proctor-id-zone proctor-id-apellidos">{{#str}} identity_zone_apellidos, local_moodle_proctor {{/str}}</div>
+                    <div class="proctor-id-zone proctor-id-nombres">{{#str}} identity_zone_nombres, local_moodle_proctor {{/str}}</div>
+                </div>
             </div>
             <div class="proctor-camera-loading d-none" id="proctor-camera-loading">
                 <div class="spinner-border text-light" role="status"></div>
