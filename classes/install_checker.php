@@ -28,6 +28,7 @@ class install_checker {
         $checks[] = self::check_python3();
         $checks[] = self::check_storage();
         $checks[] = self::check_python_script();
+        $checks[] = self::check_python_venv();
 
         return $checks;
     }
@@ -60,13 +61,19 @@ class install_checker {
      * @return array{ok: bool, required: bool, label: string, detail: string}
      */
     protected static function check_php_version(): array {
-        $ok = version_compare(PHP_VERSION, '8.5.0', '>=');
+        global $CFG;
+        $required = '8.2.0';
+        if (!empty($CFG->version) && (int) $CFG->version >= 2025041400) {
+            $required = '8.2.0';
+        }
+        $ok = version_compare(PHP_VERSION, $required, '>=');
         return [
             'ok' => $ok,
             'required' => true,
             'label' => get_string('install_check_php', 'local_moodle_proctor'),
             'detail' => get_string('install_check_php_detail', 'local_moodle_proctor', (object) [
                 'version' => PHP_VERSION,
+                'required' => $required,
             ]),
         ];
     }
@@ -150,6 +157,22 @@ class install_checker {
             'detail' => $ok
                 ? get_string('python_script_ok', 'local_moodle_proctor')
                 : get_string('python_script_missing', 'local_moodle_proctor'),
+        ];
+    }
+
+    /**
+     * @return array{ok: bool, required: bool, label: string, detail: string}
+     */
+    protected static function check_python_venv(): array {
+        $ok = python_runner::venv_is_ready();
+        $dir = python_runner::venv_dir();
+        return [
+            'ok' => $ok,
+            'required' => false,
+            'label' => get_string('install_check_venv', 'local_moodle_proctor'),
+            'detail' => $ok
+                ? get_string('python_venv_ready', 'local_moodle_proctor') . ' — ' . $dir
+                : get_string('install_check_venv_pending', 'local_moodle_proctor', (object) ['path' => $dir]),
         ];
     }
 }

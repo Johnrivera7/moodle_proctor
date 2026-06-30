@@ -132,8 +132,12 @@ define(['core/ajax', 'core/notification'], function(Ajax, Notification) {
                 log(response.livealert ? 'Alert: ' + response.alerttype : 'OK — ' + (response.alertmessage || ''));
                 showLiveAlert(response, image);
             } else {
-                Notification.addNotification({message: response.message || 'Analysis failed', type: 'error'});
-                log('Analysis failed');
+                var errMsg = response.message || 'Analysis failed';
+                if (response.errordetail) {
+                    errMsg += ' — ' + response.errordetail;
+                }
+                Notification.addNotification({message: errMsg, type: 'error'});
+                log(errMsg);
             }
         }).catch(function() {
             Notification.addNotification({message: 'Sandbox request failed', type: 'error'});
