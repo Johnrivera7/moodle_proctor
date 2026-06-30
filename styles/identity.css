@@ -38,10 +38,23 @@
     transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
+.proctor-id-frame .proctor-id-zone {
+    position: absolute;
+    border: 2px dashed rgba(255, 255, 255, 0.95);
+    color: #fff;
+    font-size: 0.62rem;
+    font-weight: 600;
+    padding: 2px 4px;
+    background: rgba(0, 0, 0, 0.4);
+    line-height: 1.2;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+}
+
 .proctor-scan-halo {
     display: none;
     position: absolute;
-    inset: 8%;
+    inset: 0;
     border-radius: 8px;
     pointer-events: none;
 }
@@ -106,28 +119,33 @@
     line-height: 1.2;
 }
 
-/* Foto en columna izquierda (cédula chilena actual). */
-.proctor-id-photo {
-    left: 10%;
-    top: 18%;
-    width: 30%;
-    height: 48%;
+/* Guías dentro del marco blanco = cédula chilena horizontal. */
+.proctor-id-frame .proctor-id-photo {
+    left: 3%;
+    top: 8%;
+    width: 34%;
+    height: 56%;
 }
 
-/* RUN justo debajo del rostro, abajo a la izquierda. */
-.proctor-id-rut {
-    left: 10%;
-    top: 64%;
-    width: 32%;
-    height: 14%;
+.proctor-id-frame .proctor-id-rut {
+    left: 3%;
+    top: 66%;
+    width: 34%;
+    height: 18%;
 }
 
-/* Apellidos y nombres en zona central-derecha. */
-.proctor-id-name {
-    left: 39%;
-    top: 18%;
-    width: 50%;
-    height: 34%;
+.proctor-id-frame .proctor-id-apellidos {
+    left: 38%;
+    top: 10%;
+    width: 58%;
+    height: 22%;
+}
+
+.proctor-id-frame .proctor-id-nombres {
+    left: 38%;
+    top: 34%;
+    width: 58%;
+    height: 20%;
 }
 
 .proctor-camera-loading {
