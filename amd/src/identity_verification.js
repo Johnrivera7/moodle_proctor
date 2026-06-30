@@ -194,7 +194,7 @@ define([
 
     function maybeAutoCapture(strings, cardRect) {
         // Card considered well framed when detected and filling most of the frame.
-        var filled = cardRect.detected && cardRect.w >= 0.5 && cardRect.h >= 0.3;
+        var filled = cardRect.detected && cardRect.w >= 0.45 && cardRect.h >= 0.26;
         if (filled) {
             autoCaptureCount += 1;
             $('#proctor-id-hint').text(strings[19]);
