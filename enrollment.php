@@ -20,7 +20,7 @@ $PAGE->set_url(new moodle_url('/local/moodle_proctor/enrollment.php', ['courseid
 $PAGE->set_context($context);
 $PAGE->set_title(get_string('enrollment_title', 'local_moodle_proctor'));
 $PAGE->set_heading(get_string('enrollment_heading', 'local_moodle_proctor'));
-$PAGE->requires->css('/local/moodle_proctor/styles/identity.css');
+$PAGE->requires->css('/local/moodle_proctor/styles/identity.css?v=' . (int) get_config('local_moodle_proctor', 'version'));
 
 $config = local_moodle_proctor_get_config();
 $manager = new enrollment_manager();
