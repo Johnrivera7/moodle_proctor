@@ -173,7 +173,12 @@ class python_runner {
     }
 
     /**
-     * Whether server-side ID OCR is ready (venv + pytesseract + tesseract spa).
+     * Whether server-side ID OCR can be used.
+     *
+     * Requires only the script plus the Tesseract binary and the spa language
+     * pack. The Python venv (OpenCV + pytesseract) is built/healed lazily on the
+     * first capture via {@see ensure_id_ocr_deps()}, so the browser uses the
+     * server path as soon as Tesseract is installed on the host.
      *
      * @return bool
      */
@@ -181,11 +186,47 @@ class python_runner {
         if (!is_file(self::id_card_script_path())) {
             return false;
         }
-        if (!self::venv_is_ready() || !self::venv_has_pytesseract()) {
+        if (!function_exists('proc_open')) {
             return false;
         }
         $tess = self::tesseract_status();
         return $tess['ok'] && $tess['hasspa'];
+    }
+
+    /**
+     * Ensure the venv has OpenCV + pytesseract for ID OCR (installs if missing).
+     *
+     * Kept separate from {@see ensure_venv()} so a pytesseract failure never
+     * breaks the face-analysis pipeline (which only needs OpenCV).
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public static function ensure_id_ocr_deps(): array {
+        $venv = self::ensure_venv();
+        if (!$venv['ok']) {
+            return $venv;
+        }
+        if (self::venv_has_pytesseract()) {
+            return ['ok' => true, 'message' => 'ok'];
+        }
+        if (!function_exists('proc_open')) {
+            return ['ok' => false, 'message' => get_string('python_proc_open_disabled', 'local_moodle_proctor')];
+        }
+
+        $reqfile = self::python_dir() . '/requirements.txt';
+        $install = self::run_process(
+            [self::venv_python_binary(), '-m', 'pip', 'install', '--no-cache-dir', '-r', $reqfile],
+            self::python_dir(),
+            600
+        );
+
+        if (self::venv_has_pytesseract()) {
+            return ['ok' => true, 'message' => 'ok'];
+        }
+        return [
+            'ok' => false,
+            'message' => self::sanitize_log($install['stderr'] ?: $install['stdout'] ?: 'pytesseract install failed'),
+        ];
     }
 
     /**
@@ -210,12 +251,10 @@ class python_runner {
             return $fail;
         }
 
-        if (!self::venv_is_ready()) {
-            $bootstrap = self::ensure_venv();
-            if (!$bootstrap['ok']) {
-                $fail['error'] = $bootstrap['message'];
-                return $fail;
-            }
+        $deps = self::ensure_id_ocr_deps();
+        if (!$deps['ok']) {
+            $fail['error'] = $deps['message'];
+            return $fail;
         }
 
         $script = self::id_card_script_path();

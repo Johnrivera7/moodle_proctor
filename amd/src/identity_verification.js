@@ -28,6 +28,9 @@ define([
     var liveScanBusy = false;
     var LIVE_SCAN_INTERVAL = 5000;
     var FIRST_SCAN_DELAY = 2000;
+    var autoCaptureCount = 0;
+    var autoCaptureDone = false;
+    var AUTO_CAPTURE_STABLE_TICKS = 3;
 
     var LIVENESS_STEPS = [
         {key: 'center', minRatio: 0.18, maxRatio: 0.55},
@@ -172,16 +175,39 @@ define([
 
     function startGuideLoop(strings) {
         stopGuideLoop();
+        autoCaptureCount = 0;
+        autoCaptureDone = false;
         var video = document.getElementById('proctor-id-video');
         var overlay = document.getElementById('proctor-id-guides-dynamic');
         function tick() {
             if (!video || !video.videoWidth || !overlay) {
                 return;
             }
-            IdCardDetect.renderGuides(video, overlay);
+            var cardRect = IdCardDetect.renderGuides(video, overlay);
+            if (initConfig.serverocr && cardRect && !autoCaptureDone) {
+                maybeAutoCapture(strings, cardRect);
+            }
         }
         tick();
         guideTimer = window.setInterval(tick, 600);
+    }
+
+    function maybeAutoCapture(strings, cardRect) {
+        // Card considered well framed when detected and filling most of the frame.
+        var filled = cardRect.detected && cardRect.w >= 0.5 && cardRect.h >= 0.3;
+        if (filled) {
+            autoCaptureCount += 1;
+            $('#proctor-id-hint').text(strings[19]);
+        } else {
+            autoCaptureCount = 0;
+            $('#proctor-id-hint').text(strings[39]);
+        }
+        if (autoCaptureCount >= AUTO_CAPTURE_STABLE_TICKS) {
+            autoCaptureDone = true;
+            autoCaptureCount = 0;
+            stopGuideLoop();
+            captureIdAndServerOcr(strings);
+        }
     }
 
     function stopQrScan() {
