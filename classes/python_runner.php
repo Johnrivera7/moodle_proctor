@@ -42,6 +42,15 @@ class python_runner {
     }
 
     /**
+     * Path to id_card_ocr.py script.
+     *
+     * @return string
+     */
+    public static function id_card_script_path(): string {
+        return self::python_dir() . '/id_card_ocr.py';
+    }
+
+    /**
      * Path to venv bootstrap shell script.
      *
      * @return string
@@ -116,6 +125,125 @@ class python_runner {
      */
     public static function venv_is_ready(): bool {
         return self::venv_has_opencv();
+    }
+
+    /**
+     * Whether pytesseract imports successfully in the venv.
+     *
+     * @return bool
+     */
+    public static function venv_has_pytesseract(): bool {
+        if (!self::venv_python_exists()) {
+            return false;
+        }
+        $result = self::run_process(
+            [self::venv_python_binary(), '-c', 'import pytesseract'],
+            self::python_dir(),
+            30
+        );
+        return $result['success'];
+    }
+
+    /**
+     * Inspect the system Tesseract binary and the Spanish language pack.
+     *
+     * @return array{ok: bool, version: string, hasspa: bool, detail: string}
+     */
+    public static function tesseract_status(): array {
+        $out = ['ok' => false, 'version' => '', 'hasspa' => false, 'detail' => ''];
+        if (!function_exists('proc_open')) {
+            $out['detail'] = get_string('python_proc_open_disabled', 'local_moodle_proctor');
+            return $out;
+        }
+
+        $version = self::run_process(['tesseract', '--version'], self::python_dir(), 20);
+        if (!$version['success'] && stripos($version['stdout'] . $version['stderr'], 'tesseract') === false) {
+            $out['detail'] = self::sanitize_log($version['stderr'] ?: 'tesseract not found');
+            return $out;
+        }
+
+        $out['ok'] = true;
+        $firstline = strtok(trim($version['stdout'] . "\n" . $version['stderr']), "\n");
+        $out['version'] = (string) $firstline;
+
+        $langs = self::run_process(['tesseract', '--list-langs'], self::python_dir(), 20);
+        $out['hasspa'] = (bool) preg_match('/^\s*spa\s*$/mi', $langs['stdout'] . $langs['stderr']);
+        $out['detail'] = $out['version'];
+        return $out;
+    }
+
+    /**
+     * Whether server-side ID OCR is ready (venv + pytesseract + tesseract spa).
+     *
+     * @return bool
+     */
+    public static function id_ocr_ready(): bool {
+        if (!is_file(self::id_card_script_path())) {
+            return false;
+        }
+        if (!self::venv_is_ready() || !self::venv_has_pytesseract()) {
+            return false;
+        }
+        $tess = self::tesseract_status();
+        return $tess['ok'] && $tess['hasspa'];
+    }
+
+    /**
+     * Run id_card_ocr.py against a still capture and return decoded fields.
+     *
+     * @param string $imagepath Absolute path to the ID image (must live under storage).
+     * @param string $storagebase Storage root for path validation.
+     * @param string $lang Tesseract language (default spa).
+     * @return array{success: bool, data: array, error: string}
+     */
+    public static function run_id_card_ocr(string $imagepath, string $storagebase, string $lang = 'spa'): array {
+        $fail = ['success' => false, 'data' => [], 'error' => ''];
+
+        $normimage = self::normalize_path($imagepath);
+        $normbase = self::normalize_path($storagebase);
+        if ($normimage === '' || $normbase === '' || !str_starts_with($normimage, $normbase . '/')) {
+            $fail['error'] = 'invalid image path';
+            return $fail;
+        }
+        if (!is_file($normimage)) {
+            $fail['error'] = 'image not found';
+            return $fail;
+        }
+
+        if (!self::venv_is_ready()) {
+            $bootstrap = self::ensure_venv();
+            if (!$bootstrap['ok']) {
+                $fail['error'] = $bootstrap['message'];
+                return $fail;
+            }
+        }
+
+        $script = self::id_card_script_path();
+        if (!is_file($script)) {
+            $fail['error'] = 'id_card_ocr.py missing';
+            return $fail;
+        }
+
+        $lang = preg_match('/^[a-z]{3}(\+[a-z]{3})*$/', $lang) ? $lang : 'spa';
+
+        $result = self::run_process(
+            [self::venv_python_binary(), $script, $normimage, $lang],
+            self::python_dir(),
+            self::get_timeout()
+        );
+
+        if (!$result['success']) {
+            $fail['error'] = self::sanitize_log($result['stderr'] ?: $result['stdout']);
+            return $fail;
+        }
+
+        $data = json_decode(trim($result['stdout']), true);
+        if (!is_array($data) || isset($data['error'])) {
+            $fail['error'] = is_array($data) ? (string) ($data['error'] ?? 'ocr failed') : 'invalid ocr output';
+            return $fail;
+        }
+
+        return ['success' => true, 'data' => $data, 'error' => ''];
     }
 
     /**
@@ -393,6 +521,15 @@ class python_runner {
             $lines[] = get_string('python_venv_pending', 'local_moodle_proctor', (object) [
                 'path' => self::venv_dir(),
             ]);
+        }
+
+        $tess = self::tesseract_status();
+        if ($tess['ok'] && $tess['hasspa']) {
+            $lines[] = get_string('tesseract_ready', 'local_moodle_proctor', (object) ['version' => s($tess['version'])]);
+        } else if ($tess['ok']) {
+            $lines[] = get_string('tesseract_nospa', 'local_moodle_proctor');
+        } else {
+            $lines[] = get_string('tesseract_missing', 'local_moodle_proctor');
         }
 
         $testurl = new \moodle_url('/local/moodle_proctor/python_test.php');

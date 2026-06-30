@@ -29,6 +29,7 @@ class install_checker {
         $checks[] = self::check_storage();
         $checks[] = self::check_python_script();
         $checks[] = self::check_python_venv();
+        $checks[] = self::check_tesseract();
 
         return $checks;
     }
@@ -179,6 +180,31 @@ class install_checker {
             'ok' => $ok,
             'required' => false,
             'label' => get_string('install_check_venv', 'local_moodle_proctor'),
+            'detail' => $detail,
+        ];
+    }
+
+    /**
+     * Tesseract OCR binary + Spanish language pack (server-side ID OCR).
+     *
+     * @return array{ok: bool, required: bool, label: string, detail: string}
+     */
+    protected static function check_tesseract(): array {
+        $status = python_runner::tesseract_status();
+        if ($status['ok'] && $status['hasspa']) {
+            $ok = true;
+            $detail = get_string('tesseract_ready', 'local_moodle_proctor', (object) ['version' => $status['version']]);
+        } else if ($status['ok']) {
+            $ok = false;
+            $detail = get_string('tesseract_nospa', 'local_moodle_proctor');
+        } else {
+            $ok = false;
+            $detail = get_string('tesseract_missing', 'local_moodle_proctor');
+        }
+        return [
+            'ok' => $ok,
+            'required' => false,
+            'label' => get_string('install_check_tesseract', 'local_moodle_proctor'),
             'detail' => $detail,
         ];
     }

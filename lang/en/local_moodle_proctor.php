@@ -34,6 +34,7 @@ $string['identity_idcard_title'] = 'Step 1 — ID card';
 $string['identity_idcard_help'] = 'Place the ID card horizontally inside the white frame. Guides: photo and RUN on the left; surnames, names, nationality, sex, dates and document number on the right. Rear camera, good light, no glare.';
 $string['identity_idcard_align'] = 'Align the ID card with the frame and capture when it looks sharp.';
 $string['identity_idcard_align_detect'] = 'Align the ID so it fills the frame. Green lines snap to the detected card.';
+$string['identity_idcard_align_capture'] = 'Center the ID inside the oval and lines, then tap Capture. Reading happens on the server.';
 $string['identity_qr_title'] = 'Step 3 — Back QR code';
 $string['identity_qr_help'] = 'Flip the ID and focus the QR on the back inside the frame. We read RUN and serial from the QR — no need to open the Civil Registry site.';
 $string['identity_qr_scanning'] = 'Looking for QR code…';
@@ -318,7 +319,12 @@ $string['install_check_python3'] = 'Python 3 on server';
 $string['install_check_python_missing'] = 'python3 not found in PATH (needed to create venv on first analysis run)';
 $string['install_check_storage'] = 'Storage path writable';
 $string['install_check_script'] = 'Bundled face_counter.py';
+$string['install_check_tesseract'] = 'Tesseract OCR (server-side ID reading)';
 $string['install_check_ok'] = 'OK';
+
+$string['tesseract_ready'] = 'Tesseract OCR ready ({$a->version}) with Spanish (spa) language.';
+$string['tesseract_nospa'] = 'Tesseract installed but the Spanish language pack is missing. Install: apt install tesseract-ocr-spa';
+$string['tesseract_missing'] = 'Tesseract not found. ID reading will fall back to the browser. For server OCR: apt install tesseract-ocr tesseract-ocr-spa';
 
 $string['sandbox_menu'] = 'Proctoring sandbox (test)';
 $string['sandbox_title'] = 'Proctoring sandbox';

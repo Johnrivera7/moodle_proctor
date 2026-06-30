@@ -34,6 +34,7 @@ $string['identity_idcard_title'] = 'Paso 1 — Cédula de identidad';
 $string['identity_idcard_help'] = 'Coloque la cédula en horizontal dentro del marco blanco. Guías: foto y RUN a la izquierda; apellidos, nombres, nacionalidad, sexo, fechas y Nº documento a la derecha. Cámara trasera, buena luz, sin reflejos.';
 $string['identity_idcard_align'] = 'Alinee la cédula con el marco y pulse capturar cuando se vea nítida.';
 $string['identity_idcard_align_detect'] = 'Alinee la cédula para que llene el marco. Las líneas verdes se ajustan a la tarjeta detectada.';
+$string['identity_idcard_align_capture'] = 'Centre la cédula en el óvalo y las líneas, y pulse «Capturar». La lectura se hace en el servidor.';
 $string['identity_qr_title'] = 'Paso 3 — QR del dorso';
 $string['identity_qr_help'] = 'Voltee la cédula y enfoque el código QR del reverso dentro del marco. No es necesario abrir el sitio del Registro Civil: leemos RUN y serial desde el QR.';
 $string['identity_qr_scanning'] = 'Buscando código QR…';
@@ -318,7 +319,12 @@ $string['install_check_python3'] = 'Python 3 en el servidor';
 $string['install_check_python_missing'] = 'python3 no encontrado en PATH (necesario para crear el venv en el primer análisis)';
 $string['install_check_storage'] = 'Ruta de almacenamiento escribible';
 $string['install_check_script'] = 'Script face_counter.py incluido';
+$string['install_check_tesseract'] = 'Tesseract OCR (lectura de cédula en servidor)';
 $string['install_check_ok'] = 'OK';
+
+$string['tesseract_ready'] = 'Tesseract OCR listo ({$a->version}) con idioma español (spa).';
+$string['tesseract_nospa'] = 'Tesseract instalado pero falta el idioma español. Instale: apt install tesseract-ocr-spa';
+$string['tesseract_missing'] = 'Tesseract no encontrado. La lectura de cédula usará el navegador. Para OCR en servidor: apt install tesseract-ocr tesseract-ocr-spa';
 
 $string['sandbox_menu'] = 'Sandbox proctoring (prueba)';
 $string['sandbox_title'] = 'Sandbox de proctoring';

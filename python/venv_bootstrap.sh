@@ -87,5 +87,11 @@ fi
 
 "${PYTHON}" -m pip install --upgrade pip
 "${PYTHON}" -m pip install --no-cache-dir -r "${REQ_FILE}"
-"${PYTHON}" -c "import cv2; import numpy"
+"${PYTHON}" -c "import cv2; import numpy; import pytesseract"
 echo "venv ready: ${VENV_DIR}"
+
+if command -v tesseract >/dev/null 2>&1; then
+    echo "tesseract: $(tesseract --version 2>&1 | head -n 1)"
+else
+    echo "WARNING: tesseract binary not found in PATH. Install with: apt install tesseract-ocr tesseract-ocr-spa" >&2
+fi
