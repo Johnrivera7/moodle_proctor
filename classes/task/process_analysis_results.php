@@ -9,7 +9,9 @@ namespace local_moodle_proctor\task;
 
 defined('MOODLE_INTERNAL') || die();
 
-use local_moodle_proctor\incident_logger;
+use local_moodle_proctor\analysis_processor;
+use local_moodle_proctor\python_runner;
+use local_moodle_proctor\queue_monitor;
 use local_moodle_proctor\storage_manager;
 
 /**
@@ -29,6 +31,8 @@ class process_analysis_results extends \core\task\scheduled_task {
             return;
         }
 
+        queue_monitor::check_and_notify($storage);
+
         $pending = $DB->get_records('local_moodle_proctor_analysis', ['status' => 'pending'], 'timecreated ASC', '*', 0, 100);
         foreach ($pending as $job) {
             $resultpath = $storage->absolute_path($job->resultpath);
@@ -41,30 +45,7 @@ class process_analysis_results extends \core\task\scheduled_task {
                 continue;
             }
 
-            $facecount = (int) ($data['face_count'] ?? -1);
-            $alert = !empty($data['alert']) ? 1 : 0;
-
-            $snap = $DB->get_record('local_moodle_proctor_snapshot', ['id' => $job->snapshotid]);
-            if ($snap) {
-                $snap->facecount = $facecount;
-                $snap->alert = $alert;
-                $snap->analyzed = 1;
-                $DB->update_record('local_moodle_proctor_snapshot', $snap);
-
-                if ($alert && $facecount > 1) {
-                    $logger = new incident_logger();
-                    $logger->log(
-                        (int) $snap->sessionid,
-                        'multiple_faces',
-                        incident_logger::SEVERITY_CRITICAL,
-                        json_encode($data)
-                    );
-                }
-            }
-
-            $job->status = 'done';
-            $job->timeprocessed = time();
-            $DB->update_record('local_moodle_proctor_analysis', $job);
+            analysis_processor::import_result((int) $job->snapshotid, $data, $job);
         }
     }
 }

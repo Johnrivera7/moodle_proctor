@@ -103,11 +103,27 @@ $string['settings_requireenrollment_desc'] = 'When enabled, students must enroll
 $string['settings_consenttext'] = 'Consent text';
 $string['settings_consenttext_desc'] = 'Displayed during proctoring enrollment.';
 $string['settings_consenttext_default'] = '<p>I consent to webcam monitoring during online exams for academic integrity purposes. Images are stored securely and processed according to institutional policy.</p>';
-$string['settings_analysis'] = 'Face analysis (Python worker)';
-$string['settings_analysis_desc'] = 'Requires moodle_proctor_python worker running on the server. See repository documentation.';
+$string['settings_analysis'] = 'Face analysis (embedded Python)';
+$string['settings_analysis_desc'] = 'OpenCV runs inside the plugin via Moodle scheduled tasks (proc_open). No SSH or systemd required. On first run the plugin creates a local venv under local/moodle_proctor/python/venv/.';
 $string['settings_enablefaceanalysis'] = 'Enable face analysis';
 $string['settings_pythonenabled'] = 'Enable Python analysis queue';
-$string['settings_pythonenabled_desc'] = 'When enabled, snapshot jobs are written to analysis_queue/ for the Python worker.';
+$string['settings_pythonenabled_desc'] = 'When enabled, snapshot jobs are written to analysis_queue/ on the storage path.';
+$string['settings_embeddedpython'] = 'Use embedded Python worker (recommended)';
+$string['settings_embeddedpython_desc'] = 'Process jobs with the bundled face_counter.py via Moodle cron. Disable only if you run the external moodle_proctor_python systemd worker on the same storage path.';
+$string['settings_python_status'] = 'Embedded Python status';
+$string['settings_pythontimeout'] = 'Python job timeout (seconds)';
+$string['settings_pythontimeout_desc'] = 'Maximum seconds per face analysis subprocess before termination (30–600).';
+$string['settings_external_worker'] = 'External worker (optional)';
+$string['settings_external_worker_desc'] = 'Legacy mode: separate moodle_proctor_python service reading worker.json. Not required when embedded Python is enabled.';
+$string['python_script_ok'] = 'Bundled script face_counter.py is present.';
+$string['python_script_missing'] = 'Bundled script face_counter.py is missing from the plugin.';
+$string['python_venv_ready'] = 'Local Python venv is ready.';
+$string['python_venv_pending'] = 'Local venv will be created automatically on the first queue run (requires proc_open and python3 on the server).';
+$string['python_venv_created'] = 'Local Python venv was created successfully.';
+$string['python_venv_missing_after_bootstrap'] = 'Bootstrap finished but venv Python was not found.';
+$string['python_bootstrap_missing'] = 'venv_bootstrap.sh is missing from the plugin python/ folder.';
+$string['python_bootstrap_failed'] = 'Could not create Python venv (exit {$a->code}): {$a->error}';
+$string['python_proc_open_disabled'] = 'PHP proc_open is disabled — embedded Python cannot run. Contact hosting support.';
 $string['settings_extension'] = 'Browser extension';
 $string['settings_extension_desc'] = 'Requires moodle_proctor_extension installed in Chromium browsers.';
 $string['settings_enableextension'] = 'Require browser extension during attempts';
@@ -181,13 +197,56 @@ $string['extension_install_enterprise_edge'] = 'Intune → Add Chrome extension 
 $string['extension_install_detected'] = 'Extension detected — you are ready for proctored exams.';
 $string['extension_install_back'] = 'Back to course';
 
+$string['task_process_queue'] = 'Process Python face analysis queue (embedded)';
 $string['task_process_analysis'] = 'Process Python face analysis results';
 $string['task_cleanup'] = 'Clean up old proctoring files';
+
+$string['settings_livealert'] = 'Live alerts and queue monitoring';
+$string['settings_livealert_desc'] = 'Immediate face analysis on upload (with cron fallback), in-browser alerts for students, and email when the analysis queue stalls.';
+$string['settings_immediateanalysis'] = 'Run face analysis immediately on upload';
+$string['settings_immediateanalysis_desc'] = 'Try embedded Python right after each snapshot upload. If it fails or times out, cron will process the queued job later.';
+$string['settings_enablelivealerts'] = 'Show live alerts to students during attempts';
+$string['settings_enablelivealerts_desc'] = 'Display on-screen warnings with captured evidence (face boxes, tab/copy/paste incidents). Incidents are still logged for teacher review.';
+$string['settings_alertadminqueue'] = 'Email admin when analysis queue is stalled';
+$string['settings_alertadminqueue_desc'] = 'Sends a notification if jobs remain pending longer than the threshold below (cron may be down or Python unavailable).';
+$string['settings_alertemail'] = 'Alert recipient email (optional)';
+$string['settings_alertemail_desc'] = 'Leave empty to use the site support email or primary administrator.';
+$string['settings_queuestaleminutes'] = 'Queue stale threshold (minutes)';
+$string['settings_queuestaleminutes_desc'] = 'Pending jobs older than this trigger an admin alert.';
+$string['settings_queuealertcooldown'] = 'Minimum time between queue alert emails';
+$string['settings_queuealertcooldown_desc'] = 'Prevents repeated emails while cron is being fixed.';
+
+$string['livealert_title'] = 'Proctoring alert';
+$string['livealert_multiple_faces'] = 'Multiple faces detected in the webcam view. Only you should be visible during the exam.';
+$string['livealert_no_face'] = 'No face detected in the webcam view. Please stay in frame.';
+$string['livealert_identity_mismatch'] = 'The face in view may not match your enrolled reference photo.';
+$string['livealert_identity_mismatch_score'] = 'Face match score is low ({$a->score}%). The person on camera may not match your enrollment photo.';
+$string['livealert_tab_hidden'] = 'You switched away from the exam tab. This incident was recorded.';
+$string['livealert_focus_lost'] = 'The exam window lost focus. Stay on the quiz page.';
+$string['livealert_copy_attempt'] = 'Copy was blocked. Copying during the exam is not allowed.';
+$string['livealert_paste_attempt'] = 'Paste was blocked. Pasting during the exam is not allowed.';
+$string['livealert_camera_off'] = 'Webcam is not available. Camera monitoring is required.';
+$string['livealert_extension_lost'] = 'The proctoring browser extension is not responding.';
+$string['livealert_generic'] = 'A proctoring incident was detected and recorded.';
+
+$string['queue_alert_subject'] = 'Moodle Proctor: {$a->count} stalled analysis job(s)';
+$string['queue_alert_body'] = 'The Moodle Proctor analysis queue has {$a->count} job(s) pending for more than {$a->minutes} minutes.
+
+Oldest pending job: {$a->oldest}
+Site: {$a->wwwroot}
+
+Check Moodle cron, PHP proc_open, and embedded Python status under Site administration → Plugins → Local plugins → Moodle Proctor.';
 
 $string['privacy:metadata:enroll'] = 'Proctoring enrollment records';
 $string['privacy:metadata:enroll:userid'] = 'The user who enrolled';
 $string['privacy:metadata:enroll:consentip'] = 'IP address when consent was given';
 $string['privacy:metadata:enroll:photopath'] = 'Path to reference photo';
+$string['privacy:metadata:enroll:idphotopath'] = 'Path to ID card image captured during identity verification';
+$string['privacy:metadata:enroll:idrut'] = 'RUT read from ID card (Chilean national ID)';
+$string['privacy:metadata:enroll:faceverified'] = 'Whether facial liveness verification succeeded';
+$string['privacy:metadata:enroll:facematchscore'] = 'Estimated face match score between ID photo and live face';
+$string['privacy:metadata:analysis'] = 'Face analysis job metadata';
+$string['privacy:metadata:analysis:snapshotid'] = 'Snapshot linked to the analysis job';
 $string['privacy:metadata:session'] = 'Proctoring session records';
 $string['privacy:metadata:session:userid'] = 'The user in the session';
 $string['privacy:metadata:session:timestarted'] = 'Session start time';

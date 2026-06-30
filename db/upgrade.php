@@ -62,5 +62,37 @@ function xmldb_local_moodle_proctor_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026062520, 'local', 'moodle_proctor');
     }
 
+    if ($oldversion < 2026062530) {
+        if (get_config('local_moodle_proctor', 'embeddedpython') === false) {
+            set_config('embeddedpython', 1, 'local_moodle_proctor');
+        }
+        if (get_config('local_moodle_proctor', 'pythontimeout') === false) {
+            set_config('pythontimeout', 120, 'local_moodle_proctor');
+        }
+        upgrade_plugin_savepoint(true, 2026062530, 'local', 'moodle_proctor');
+    }
+
+    if ($oldversion < 2026062540) {
+        if (get_config('local_moodle_proctor', 'immediateanalysis') === false) {
+            set_config('immediateanalysis', 1, 'local_moodle_proctor');
+        }
+        if (get_config('local_moodle_proctor', 'enablelivealerts') === false) {
+            set_config('enablelivealerts', 1, 'local_moodle_proctor');
+        }
+        if (get_config('local_moodle_proctor', 'alertadminqueue') === false) {
+            set_config('alertadminqueue', 1, 'local_moodle_proctor');
+        }
+        if (get_config('local_moodle_proctor', 'queuestaleminutes') === false) {
+            set_config('queuestaleminutes', 15, 'local_moodle_proctor');
+        }
+        if (get_config('local_moodle_proctor', 'queuealertcooldown') === false) {
+            set_config('queuealertcooldown', 3600, 'local_moodle_proctor');
+        }
+        if (get_config('local_moodle_proctor', 'pythonenabled') === false) {
+            set_config('pythonenabled', 1, 'local_moodle_proctor');
+        }
+        upgrade_plugin_savepoint(true, 2026062540, 'local', 'moodle_proctor');
+    }
+
     return true;
 }

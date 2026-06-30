@@ -1,0 +1,2 @@
+# Deny direct web access to embedded Python runtime and venv.
+Require all denied

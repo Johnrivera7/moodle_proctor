@@ -105,7 +105,8 @@ class session_manager {
         $config = local_moodle_proctor_get_config();
         if (!empty($config->pythonenabled) && !empty($config->enablefaceanalysis)) {
             $storage = new storage_manager();
-            $jobpath = $storage->queue_analysis_job((int) $snap->id, $filepath);
+            $referencepath = self::resolve_reference_photo_path($sessionid);
+            $jobpath = $storage->queue_analysis_job((int) $snap->id, $filepath, $referencepath);
             if ($jobpath) {
                 $DB->insert_record('local_moodle_proctor_analysis', (object) [
                     'snapshotid' => $snap->id,
@@ -119,6 +120,29 @@ class session_manager {
         }
 
         return $snap;
+    }
+
+    /**
+     * Enrollment reference face path for identity comparison during quiz.
+     *
+     * @param int $sessionid Session id.
+     * @return string|null Relative storage path.
+     */
+    protected static function resolve_reference_photo_path(int $sessionid): ?string {
+        global $DB;
+        $session = $DB->get_record('local_moodle_proctor_session', ['id' => $sessionid], 'userid,courseid');
+        if (!$session) {
+            return null;
+        }
+        $enrollment = new enrollment_manager();
+        $enroll = $enrollment->get((int) $session->userid, (int) $session->courseid);
+        if (!$enroll && (int) $session->courseid > 0) {
+            $enroll = $enrollment->get((int) $session->userid, 0);
+        }
+        if (!$enroll || empty($enroll->photopath)) {
+            return null;
+        }
+        return (string) $enroll->photopath;
     }
 
     /**

@@ -4,7 +4,7 @@
 [![PHP](https://img.shields.io/badge/PHP-8.5%2B-777BB4?style=flat-square&logo=php&logoColor=white)](https://www.php.net)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square)](LICENSE)
 [![Branch](https://img.shields.io/badge/Branch-MOODLE__52-green?style=flat-square)](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_52)
-[![Version](https://img.shields.io/badge/Version-1.4.1-informational?style=flat-square)](version.php)
+[![Version](https://img.shields.io/badge/Version-1.5.0-informational?style=flat-square)](version.php)
 
 Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle con **verificación de identidad en el navegador** (cédula chilena + rostro), almacenamiento en disco compartido, worker Python opcional y extensión Chromium opcional.
 
@@ -298,16 +298,26 @@ flowchart LR
 
 ## Worker Python (opcional)
 
-Puede instalarse **en el mismo servidor** que Moodle. **No hace falta configurar la ruta en Python**: al guardar ajustes, el plugin escribe `/var/lib/moodle_proctor/worker.json` y el servicio lo lee al iniciar.
+### Modo recomendado: Python embebido (v1.5+)
+
+Desde la versión **1.5.0**, OpenCV viene dentro del plugin en `python/`. Moodle cron ejecuta el análisis **sin SSH ni systemd**:
+
+1. Activar en admin: **Enable face analysis** + **Enable Python analysis queue** + **Use embedded Python worker**
+2. El cron crea el venv en el primer arranque (`python/venv/`)
+3. Requiere `proc_open` y `python3` en el servidor
+
+Ver [python/README.md](python/README.md) y [ARCHITECTURE.md](ARCHITECTURE.md).
+
+### Modo legacy: worker externo
+
+Si desactiva **embedded Python**, puede usar [moodle_proctor_python](https://github.com/Johnrivera7/moodle_proctor_python/tree/MOODLE_52) con systemd. **No use ambos modos a la vez** sobre la misma cola.
 
 ```bash
 sudo mkdir -p /var/lib/moodle_proctor
 sudo chown www-data:www-data /var/lib/moodle_proctor
-# Guardar ajustes en Moodle → el JSON se genera solo
-sudo systemctl start moodle-proctor-worker   # sin --storage
+# Guardar ajustes en Moodle → worker.json
+sudo systemctl start moodle-proctor-worker
 ```
-
-Ver [moodle_proctor_python](https://github.com/Johnrivera7/moodle_proctor_python/tree/MOODLE_52).
 
 ---
 

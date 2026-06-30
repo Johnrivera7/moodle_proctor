@@ -194,7 +194,85 @@ if ($ADMIN->fulltree) {
         'local_moodle_proctor/pythonenabled',
         get_string('settings_pythonenabled', 'local_moodle_proctor'),
         get_string('settings_pythonenabled_desc', 'local_moodle_proctor'),
-        0
+        1
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'local_moodle_proctor/embeddedpython',
+        get_string('settings_embeddedpython', 'local_moodle_proctor'),
+        get_string('settings_embeddedpython_desc', 'local_moodle_proctor'),
+        1
+    ));
+
+    $settings->add(new admin_setting_description(
+        'local_moodle_proctor/python_status',
+        get_string('settings_python_status', 'local_moodle_proctor'),
+        \local_moodle_proctor\python_runner::status_html()
+    ));
+
+    $settings->add(new admin_setting_configtext(
+        'local_moodle_proctor/pythontimeout',
+        get_string('settings_pythontimeout', 'local_moodle_proctor'),
+        get_string('settings_pythontimeout_desc', 'local_moodle_proctor'),
+        120,
+        PARAM_INT
+    ));
+
+    $settings->add(new admin_setting_heading(
+        'local_moodle_proctor/livealert_heading',
+        get_string('settings_livealert', 'local_moodle_proctor'),
+        get_string('settings_livealert_desc', 'local_moodle_proctor')
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'local_moodle_proctor/immediateanalysis',
+        get_string('settings_immediateanalysis', 'local_moodle_proctor'),
+        get_string('settings_immediateanalysis_desc', 'local_moodle_proctor'),
+        1
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'local_moodle_proctor/enablelivealerts',
+        get_string('settings_enablelivealerts', 'local_moodle_proctor'),
+        get_string('settings_enablelivealerts_desc', 'local_moodle_proctor'),
+        1
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'local_moodle_proctor/alertadminqueue',
+        get_string('settings_alertadminqueue', 'local_moodle_proctor'),
+        get_string('settings_alertadminqueue_desc', 'local_moodle_proctor'),
+        1
+    ));
+
+    $settings->add(new admin_setting_configtext(
+        'local_moodle_proctor/alertemail',
+        get_string('settings_alertemail', 'local_moodle_proctor'),
+        get_string('settings_alertemail_desc', 'local_moodle_proctor'),
+        '',
+        PARAM_EMAIL
+    ));
+
+    $settings->add(new admin_setting_configtext(
+        'local_moodle_proctor/queuestaleminutes',
+        get_string('settings_queuestaleminutes', 'local_moodle_proctor'),
+        get_string('settings_queuestaleminutes_desc', 'local_moodle_proctor'),
+        15,
+        PARAM_INT
+    ));
+
+    $settings->add(new admin_setting_configduration(
+        'local_moodle_proctor/queuealertcooldown',
+        get_string('settings_queuealertcooldown', 'local_moodle_proctor'),
+        get_string('settings_queuealertcooldown_desc', 'local_moodle_proctor'),
+        3600,
+        PARAM_INT
+    ));
+
+    $settings->add(new admin_setting_heading(
+        'local_moodle_proctor/external_worker_heading',
+        get_string('settings_external_worker', 'local_moodle_proctor'),
+        get_string('settings_external_worker_desc', 'local_moodle_proctor')
     ));
 
     $settings->add(new admin_setting_heading(

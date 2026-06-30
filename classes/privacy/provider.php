@@ -30,6 +30,10 @@ class provider implements
             'userid' => 'privacy:metadata:enroll:userid',
             'consentip' => 'privacy:metadata:enroll:consentip',
             'photopath' => 'privacy:metadata:enroll:photopath',
+            'idphotopath' => 'privacy:metadata:enroll:idphotopath',
+            'idrut' => 'privacy:metadata:enroll:idrut',
+            'faceverified' => 'privacy:metadata:enroll:faceverified',
+            'facematchscore' => 'privacy:metadata:enroll:facematchscore',
         ], 'privacy:metadata:enroll');
         $collection->add_database_table('local_moodle_proctor_session', [
             'userid' => 'privacy:metadata:session:userid',
@@ -42,6 +46,9 @@ class provider implements
             'type' => 'privacy:metadata:incident:type',
             'detail' => 'privacy:metadata:incident:detail',
         ], 'privacy:metadata:incident');
+        $collection->add_database_table('local_moodle_proctor_analysis', [
+            'snapshotid' => 'privacy:metadata:analysis:snapshotid',
+        ], 'privacy:metadata:analysis');
         return $collection;
     }
 

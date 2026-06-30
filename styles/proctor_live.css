@@ -1,0 +1,71 @@
+.proctor-live-alert {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10050;
+    max-width: 520px;
+    width: calc(100% - 40px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.proctor-live-alert.critical {
+    border: 2px solid #c62828;
+}
+
+.proctor-live-alert.warning {
+    border: 2px solid #ef6c00;
+}
+
+.proctor-live-alert .proctor-alert-body {
+    display: flex;
+    gap: 12px;
+    padding: 12px;
+    background: #fff;
+}
+
+.proctor-live-alert .proctor-alert-thumb-wrap {
+    position: relative;
+    flex: 0 0 160px;
+    max-width: 160px;
+}
+
+.proctor-live-alert .proctor-alert-thumb {
+    width: 100%;
+    border-radius: 4px;
+    display: block;
+}
+
+.proctor-live-alert .proctor-face-box {
+    position: absolute;
+    border: 2px solid #ff1744;
+    box-sizing: border-box;
+    pointer-events: none;
+}
+
+.proctor-live-alert .proctor-alert-text {
+    flex: 1;
+    font-size: 0.95rem;
+}
+
+.proctor-live-alert .proctor-alert-title {
+    font-weight: 700;
+    margin-bottom: 6px;
+}
+
+.proctor-live-alert .proctor-alert-dismiss {
+    width: 100%;
+    border: 0;
+    background: #37474f;
+    color: #fff;
+    padding: 8px;
+    cursor: pointer;
+}
+
+.proctor-monitor-float {
+    border: 2px solid #455a64;
+    border-radius: 6px;
+    overflow: hidden;
+}

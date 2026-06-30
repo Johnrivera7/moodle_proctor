@@ -1,0 +1,360 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// @package    local_moodle_proctor
+// @copyright  2026 John Rivera
+// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+namespace local_moodle_proctor;
+
+defined('MOODLE_INTERNAL') || die();
+
+/**
+ * Runs embedded Python face_counter.py via proc_open with strict argument validation.
+ */
+class python_runner {
+
+    /** @var int Default subprocess timeout in seconds. */
+    public const DEFAULT_TIMEOUT = 120;
+
+    /** @var int Maximum jobs processed per cron run. */
+    public const MAX_JOBS_PER_RUN = 50;
+
+    /**
+     * Absolute path to plugin python/ directory.
+     *
+     * @return string
+     */
+    public static function python_dir(): string {
+        global $CFG;
+        return $CFG->dirroot . '/local/moodle_proctor/python';
+    }
+
+    /**
+     * Path to face_counter.py script.
+     *
+     * @return string
+     */
+    public static function script_path(): string {
+        return self::python_dir() . '/face_counter.py';
+    }
+
+    /**
+     * Path to venv bootstrap shell script.
+     *
+     * @return string
+     */
+    public static function bootstrap_script_path(): string {
+        return self::python_dir() . '/venv_bootstrap.sh';
+    }
+
+    /**
+     * Path to venv Python interpreter.
+     *
+     * @return string
+     */
+    public static function venv_python_binary(): string {
+        $unix = self::python_dir() . '/venv/bin/python';
+        if (is_executable($unix)) {
+            return $unix;
+        }
+        $win = self::python_dir() . '/venv/Scripts/python.exe';
+        if (is_executable($win)) {
+            return $win;
+        }
+        return $unix;
+    }
+
+    /**
+     * Whether the local venv Python binary exists and is executable.
+     *
+     * @return bool
+     */
+    public static function venv_is_ready(): bool {
+        $binary = self::venv_python_binary();
+        return is_file($binary) && is_executable($binary);
+    }
+
+    /**
+     * Create venv and install pinned requirements if missing.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public static function ensure_venv(): array {
+        if (self::venv_is_ready()) {
+            return ['ok' => true, 'message' => get_string('python_venv_ready', 'local_moodle_proctor')];
+        }
+
+        $bootstrap = self::bootstrap_script_path();
+        if (!is_file($bootstrap)) {
+            return [
+                'ok' => false,
+                'message' => get_string('python_bootstrap_missing', 'local_moodle_proctor'),
+            ];
+        }
+
+        if (!function_exists('proc_open')) {
+            return [
+                'ok' => false,
+                'message' => get_string('python_proc_open_disabled', 'local_moodle_proctor'),
+            ];
+        }
+
+        $result = self::run_process(
+            ['bash', $bootstrap],
+            self::python_dir(),
+            600
+        );
+
+        if (!$result['success']) {
+            debugging('Moodle Proctor venv bootstrap failed: ' . $result['stderr'], DEBUG_DEVELOPER);
+            return [
+                'ok' => false,
+                'message' => get_string('python_bootstrap_failed', 'local_moodle_proctor', (object) [
+                    'code' => $result['exitcode'],
+                    'error' => self::sanitize_log($result['stderr']),
+                ]),
+            ];
+        }
+
+        if (!self::venv_is_ready()) {
+            return [
+                'ok' => false,
+                'message' => get_string('python_venv_missing_after_bootstrap', 'local_moodle_proctor'),
+            ];
+        }
+
+        return ['ok' => true, 'message' => get_string('python_venv_created', 'local_moodle_proctor')];
+    }
+
+    /**
+     * Validate job file path belongs to storage and matches job_{snapshotid}.json.
+     *
+     * @param string $jobpath Absolute job path.
+     * @param string $storagebase Resolved storage root.
+     * @return bool
+     */
+    public static function validate_job_path(string $jobpath, string $storagebase): bool {
+        $jobpath = self::normalize_path($jobpath);
+        $storagebase = self::normalize_path($storagebase);
+
+        if ($jobpath === '' || $storagebase === '') {
+            return false;
+        }
+
+        if (!is_file($jobpath)) {
+            return false;
+        }
+
+        if (!str_starts_with($jobpath, $storagebase . '/')) {
+            return false;
+        }
+
+        $basename = basename($jobpath);
+        if (!preg_match('/^job_(\d+)\.json$/', $basename, $matches)) {
+            return false;
+        }
+
+        return (int) $matches[1] > 0;
+    }
+
+    /**
+     * Validate result JSON written by Python before DB import.
+     *
+     * @param array $data Decoded JSON.
+     * @param int $expectedsnapshotid Expected snapshot id.
+     * @return bool
+     */
+    public static function validate_result_payload(array $data, int $expectedsnapshotid): bool {
+        if (!isset($data['snapshotid'], $data['face_count'], $data['processed'])) {
+            return false;
+        }
+        if ((int) $data['snapshotid'] !== $expectedsnapshotid) {
+            return false;
+        }
+        if (!is_int($data['face_count']) && !is_numeric($data['face_count'])) {
+            return false;
+        }
+        if (!is_int($data['processed']) && !is_numeric($data['processed'])) {
+            return false;
+        }
+        if (isset($data['faces']) && !is_array($data['faces'])) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Run face_counter.py for one job file.
+     *
+     * @param string $jobpath Absolute path to job JSON.
+     * @param string $storagebase Storage root for path validation.
+     * @return array{success: bool, exitcode: int, stdout: string, stderr: string, snapshotid: int}
+     */
+    public static function run_job(string $jobpath, string $storagebase): array {
+        $fail = [
+            'success' => false,
+            'exitcode' => -1,
+            'stdout' => '',
+            'stderr' => '',
+            'snapshotid' => 0,
+        ];
+
+        if (!self::validate_job_path($jobpath, $storagebase)) {
+            $fail['stderr'] = 'invalid job path';
+            return $fail;
+        }
+
+        if (!self::venv_is_ready()) {
+            $bootstrap = self::ensure_venv();
+            if (!$bootstrap['ok']) {
+                $fail['stderr'] = $bootstrap['message'];
+                return $fail;
+            }
+        }
+
+        $python = self::venv_python_binary();
+        $script = self::script_path();
+        if (!is_file($script)) {
+            $fail['stderr'] = 'face_counter.py missing';
+            return $fail;
+        }
+
+        preg_match('/^job_(\d+)\.json$/', basename($jobpath), $matches);
+        $snapshotid = (int) ($matches[1] ?? 0);
+
+        $result = self::run_process(
+            [$python, $script, $jobpath],
+            self::python_dir(),
+            self::get_timeout()
+        );
+
+        $result['snapshotid'] = $snapshotid;
+        return $result;
+    }
+
+    /**
+     * Execute a subprocess with proc_open (argument array only — no shell interpolation).
+     *
+     * @param array $command Command and arguments.
+     * @param string $cwd Working directory.
+     * @param int $timeout Seconds before kill.
+     * @return array{success: bool, exitcode: int, stdout: string, stderr: string}
+     */
+    public static function run_process(array $command, string $cwd, int $timeout = self::DEFAULT_TIMEOUT): array {
+        $descriptors = [
+            0 => ['pipe', 'r'],
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'w'],
+        ];
+
+        $process = @proc_open($command, $descriptors, $pipes, $cwd, null, ['bypass_shell' => true]);
+        if (!is_resource($process)) {
+            return [
+                'success' => false,
+                'exitcode' => -1,
+                'stdout' => '',
+                'stderr' => 'proc_open failed',
+            ];
+        }
+
+        fclose($pipes[0]);
+        stream_set_blocking($pipes[1], false);
+        stream_set_blocking($pipes[2], false);
+
+        $stdout = '';
+        $stderr = '';
+        $start = time();
+
+        while (true) {
+            $stdout .= stream_get_contents($pipes[1]);
+            $stderr .= stream_get_contents($pipes[2]);
+
+            $status = proc_get_status($process);
+            if (!$status['running']) {
+                break;
+            }
+
+            if ((time() - $start) > $timeout) {
+                proc_terminate($process, 9);
+                $stderr .= ' (timeout after ' . $timeout . 's)';
+                break;
+            }
+            usleep(100000);
+        }
+
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+
+        $exitcode = proc_close($process);
+        if ($exitcode === -1 && isset($status['exitcode'])) {
+            $exitcode = (int) $status['exitcode'];
+        }
+
+        return [
+            'success' => ($exitcode === 0),
+            'exitcode' => $exitcode,
+            'stdout' => $stdout,
+            'stderr' => self::sanitize_log($stderr),
+        ];
+    }
+
+    /**
+     * Configured subprocess timeout.
+     *
+     * @return int
+     */
+    public static function get_timeout(): int {
+        $config = local_moodle_proctor_get_config();
+        $timeout = (int) ($config->pythontimeout ?? self::DEFAULT_TIMEOUT);
+        return max(30, min(600, $timeout));
+    }
+
+    /**
+     * HTML status for admin settings.
+     *
+     * @return string
+     */
+    public static function status_html(): string {
+        $lines = [];
+        $script = self::script_path();
+        $lines[] = is_file($script)
+            ? get_string('python_script_ok', 'local_moodle_proctor')
+            : get_string('python_script_missing', 'local_moodle_proctor');
+
+        if (self::venv_is_ready()) {
+            $lines[] = get_string('python_venv_ready', 'local_moodle_proctor');
+        } else if (!function_exists('proc_open')) {
+            $lines[] = get_string('python_proc_open_disabled', 'local_moodle_proctor');
+        } else {
+            $lines[] = get_string('python_venv_pending', 'local_moodle_proctor');
+        }
+
+        return implode('<br />', $lines);
+    }
+
+    /**
+     * Strip sensitive content from subprocess logs.
+     *
+     * @param string $text Log text.
+     * @return string
+     */
+    protected static function sanitize_log(string $text): string {
+        $text = preg_replace('/\/[^\s]+\.(jpg|jpeg|png)/i', '[image]', $text ?? '');
+        return substr(trim((string) $text), 0, 2000);
+    }
+
+    /**
+     * Normalize path for prefix checks.
+     *
+     * @param string $path Path.
+     * @return string
+     */
+    protected static function normalize_path(string $path): string {
+        $real = realpath($path);
+        if ($real !== false) {
+            return rtrim(str_replace('\\', '/', $real), '/');
+        }
+        return rtrim(str_replace('\\', '/', $path), '/');
+    }
+}

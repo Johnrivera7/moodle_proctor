@@ -16,7 +16,7 @@ use external_api;
 use external_function_parameters;
 use external_single_structure;
 use external_value;
-use local_moodle_proctor\incident_logger;
+use local_moodle_proctor\analysis_processor;
 use local_moodle_proctor\session_manager;
 use local_moodle_proctor\storage_manager;
 
@@ -80,23 +80,43 @@ class upload_snapshot extends external_api {
 
         $snap = $sessions->add_snapshot((int) $session->id, $relpath, $sequence);
 
-        return [
+        $alert = analysis_processor::process_snapshot_immediate($snap, $storage);
+
+        return array_merge([
             'success' => true,
             'sessionid' => (int) $session->id,
             'snapshotid' => (int) $snap->id,
             'sequence' => $sequence,
-        ];
+        ], $alert);
     }
 
     /**
      * @return external_single_structure
      */
     public static function execute_returns(): external_single_structure {
-        return new external_single_structure([
+        return new external_single_structure(array_merge([
             'success' => new external_value(PARAM_BOOL, 'Success'),
             'sessionid' => new external_value(PARAM_INT, 'Session id'),
             'snapshotid' => new external_value(PARAM_INT, 'Snapshot id'),
             'sequence' => new external_value(PARAM_INT, 'Sequence'),
-        ]);
+        ], self::alert_return_structure()));
+    }
+
+    /**
+     * Shared live-alert return fields.
+     *
+     * @return array
+     */
+    public static function alert_return_structure(): array {
+        return [
+            'livealert' => new external_value(PARAM_BOOL, 'Show live alert to student'),
+            'alerttype' => new external_value(PARAM_ALPHAEXT, 'Alert type'),
+            'alertseverity' => new external_value(PARAM_ALPHA, 'Alert severity'),
+            'alertmessage' => new external_value(PARAM_TEXT, 'Alert message'),
+            'facecount' => new external_value(PARAM_INT, 'Detected face count'),
+            'imagewidth' => new external_value(PARAM_INT, 'Analysis image width'),
+            'imageheight' => new external_value(PARAM_INT, 'Analysis image height'),
+            'facesjson' => new external_value(PARAM_RAW, 'JSON array of face bounding boxes'),
+        ];
     }
 }

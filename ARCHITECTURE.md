@@ -1,0 +1,609 @@
+# Moodle Proctor — Arquitectura e interconexión
+
+Documento técnico de la suite **Moodle Proctor v1.4.1** (rama `MOODLE_52`, Moodle 5.2+ / PHP 8.5+).
+
+Autor: [John Rivera](https://github.com/Johnrivera7) · [johnriveragonzalez7@gmail.com](mailto:johnriveragonzalez7@gmail.com)
+
+---
+
+## 1. Visión general
+
+Suite de **proctoring remoto open source (GPL-3.0+)** para Moodle. Cuatro componentes principales:
+
+| Repo | Componente Moodle | Rol |
+|------|-------------------|-----|
+| [`moodle_proctor`](https://github.com/Johnrivera7/moodle_proctor) | `local_moodle_proctor` | **Núcleo**: BD, almacenamiento, webservices, informes, verificación de identidad |
+| [`moodle_quizaccess_proctor`](https://github.com/Johnrivera7/moodle_quizaccess_proctor) | `quizaccess_moodle_proctor` | **Regla de acceso quiz**: activa proctoring por cuestionario, webcam, capturas |
+| [`moodle_block_proctor`](https://github.com/Johnrivera7/moodle_block_proctor) | `block_moodle_proctor` | **Bloque de curso**: estado + enlace a verificación de identidad |
+| [`moodle_proctor_python`](https://github.com/Johnrivera7/moodle_proctor_python) | *(no es plugin Moodle)* | **Worker OpenCV**: analiza rostros en capturas vía cola JSON en disco |
+
+**Principio arquitectónico:** casi toda la integración es **por funciones PHP del núcleo** (`lib.php`) y **archivos en disco compartido**. No hay API HTTP entre Moodle y Python.
+
+**Orden de instalación:** `local` → `quizaccess` → `block` → (opcional) Python.
+
+---
+
+## 2. Diagrama de componentes
+
+```mermaid
+flowchart TB
+    subgraph browser [Navegador estudiante]
+        IDJS[identity_verification.js + id_ocr.js]
+        QUIZJS[proctor.js quizaccess]
+    end
+
+    subgraph moodle [Moodle PHP]
+        LOCAL[local_moodle_proctor]
+        BLOCK[block_moodle_proctor]
+        QUIZ[quizaccess_moodle_proctor]
+        CRON[Cron: process_analysis_results]
+    end
+
+    subgraph disk [Disco compartido /mnt/storage/sitio]
+        ENR[enrollments/]
+        SES[sessions/]
+        Q[analysis_queue/]
+        R[analysis_results/]
+    end
+
+    subgraph worker [Servidor - opcional]
+        PY[worker.py OpenCV]
+        WJSON[/var/lib/moodle_proctor/worker.json]
+    end
+
+    BLOCK -->|llama enrollment_manager| LOCAL
+    QUIZ -->|prevent_access + setup_attempt_page| LOCAL
+    IDJS -->|AJAX submit_identity| LOCAL
+    QUIZJS -->|AJAX upload_snapshot, log_incident| LOCAL
+    LOCAL --> ENR
+    LOCAL --> SES
+    LOCAL --> Q
+    LOCAL --> WJSON
+    Q --> PY
+    PY --> R
+    CRON --> R
+    CRON --> LOCAL
+```
+
+### Despliegue típico
+
+```mermaid
+flowchart TB
+    subgraph single [Un servidor — recomendado]
+        M1[Moodle + PHP]
+        P1[Worker Python]
+        D1["/mnt/storage/campus.ejemplo.cl"]
+        M1 --> D1
+        P1 --> D1
+    end
+
+    subgraph multi [Varios nodos web]
+        M2[Nodo web 1]
+        M3[Nodo web 2]
+        D2["Disco compartido montado en todos los nodos"]
+        P2[Worker Python en cualquier nodo]
+        M2 --> D2
+        M3 --> D2
+        P2 --> D2
+    end
+```
+
+---
+
+## 3. Dependencias entre plugins
+
+```
+local_moodle_proctor          ← núcleo, sin dependencias de la suite
+        ↑
+        ├── block_moodle_proctor      (version.php exige local >= 2026062520)
+        └── quizaccess_moodle_proctor (version.php exige local >= 2026062520)
+
+moodle_proctor_python           ← independiente; solo necesita la misma ruta de disco
+```
+
+### API pública del núcleo (lo que usan block y quizaccess)
+
+Funciones en `lib.php`:
+
+| Función | Uso |
+|---------|-----|
+| `local_moodle_proctor_get_config()` | Config global (storage, intervalos, RUT, Python, etc.) |
+| `local_moodle_proctor_is_configured()` | ¿Storage escribible? |
+| `local_moodle_proctor_storage()` | Instancia de `storage_manager` |
+| `local_moodle_proctor_enrollment()` | Instancia de `enrollment_manager` |
+| `local_moodle_proctor_session()` | Instancia de `session_manager` |
+| `local_moodle_proctor_resolve_storage_path()` | Resuelve placeholders `{moodlehost}` / `{wwwroot}` |
+
+**Block y quizaccess no tienen BD propia de proctoring** (salvo quizaccess que guarda settings por quiz). Todo el estado vive en el núcleo.
+
+---
+
+## 4. Plugin núcleo — `local_moodle_proctor`
+
+**Ruta Moodle:** `local/moodle_proctor/`  
+**Versión:** `2026062520` · release `1.4.1-moodle52`
+
+### 4.1 Responsabilidades
+
+- Configuración admin (storage, RUT, umbrales, Python, consentimiento)
+- Verificación de identidad (cédula chilena + OCR Tesseract.js + liveness facial en navegador)
+- Sesiones de proctoring durante intentos de quiz
+- Capturas webcam, incidencias, informes
+- Cola de análisis facial para Python
+- Export de ruta a `worker.json` para el worker
+- Tareas programadas (importar resultados Python, limpieza)
+- Webservices AJAX para el frontend
+
+### 4.2 Modelo de datos (MySQL)
+
+| Tabla | Propósito |
+|-------|-----------|
+| `local_moodle_proctor_enroll` | Enrollment por usuario+curso: consentimiento, fotos, RUT OCR, face match |
+| `local_moodle_proctor_session` | Una sesión por intento de quiz (`attemptid`) |
+| `local_moodle_proctor_snapshot` | Cada captura webcam (`sequence`, `facecount`, `alert`) |
+| `local_moodle_proctor_incident` | Eventos: tab_hidden, focus_lost, copy, multiple_faces, etc. |
+| `local_moodle_proctor_analysis` | Metadata de jobs Python (`status`: pending/done) |
+
+**Clave:** los archivos en disco se enlazan por **IDs numéricos de Moodle**, no por hashes.
+
+### 4.3 Almacenamiento en disco
+
+Ruta configurable, default `/mnt/storage/{moodlehost}` → ej. `/mnt/storage/campus.ejemplo.cl/`
+
+> **Cloud / proveedor:** da igual AWS, Azure, GCP, on‑premise, etc. Solo hace falta una **ruta montada y escribible** por PHP y (opcionalmente) Python.
+
+```
+/mnt/storage/campus.ejemplo.cl/
+├── enrollments/{userid}/course_{courseid}/
+│   ├── id_card.jpg       ← cédula (verificación identidad)
+│   └── reference.jpg     ← rostro de referencia
+├── sessions/{courseid}/{quizid}/{attemptid}/
+│   └── snap_0001.jpg     ← capturas durante quiz
+├── analysis_queue/
+│   └── job_{snapshotid}.json
+└── analysis_results/
+    └── result_{snapshotid}.json
+```
+
+Convenciones en `classes/storage_manager.php`:
+
+| Método | Ruta relativa |
+|--------|---------------|
+| `enrollment_photo_path()` | `enrollments/{userid}/course_{courseid}/reference.jpg` |
+| `enrollment_id_photo_path()` | `enrollments/{userid}/course_{courseid}/id_card.jpg` |
+| `snapshot_path()` | `sessions/{courseid}/{quizid}/{attemptid}/snap_{NNNN}.jpg` |
+| `queue_analysis_job()` | `analysis_queue/job_{snapshotid}.json` |
+
+Ejemplo de job JSON:
+
+```json
+{
+  "snapshotid": 42,
+  "image": "/mnt/storage/campus.ejemplo.cl/sessions/3/7/12/snap_0003.jpg",
+  "result": "/mnt/storage/campus.ejemplo.cl/analysis_results/result_42.json",
+  "created": 1719234567
+}
+```
+
+### 4.4 Webservices (AJAX)
+
+Definidos en `db/services.php`:
+
+| Método | Quién lo llama | Qué hace |
+|--------|----------------|----------|
+| `local_moodle_proctor_submit_identity` | `amd/src/identity_verification.js` | Guarda cédula + rostro, RUT, valida perfil |
+| `local_moodle_proctor_upload_snapshot` | `quizaccess/amd/src/proctor.js` | Sube JPEG base64, crea sesión/snapshot, encola Python |
+| `local_moodle_proctor_log_incident` | `proctor.js` | Registra incidencias JS |
+| `local_moodle_proctor_heartbeat` | (disponible) | Mantiene sesión viva |
+| `local_moodle_proctor_extension_ping` | extensión Chrome (opcional) | Ping extensión |
+
+### 4.5 Páginas principales
+
+| URL | Función |
+|-----|---------|
+| `/local/moodle_proctor/enrollment.php?courseid=X` | Flujo verificación identidad |
+| `/local/moodle_proctor/reports.php` | Informes docente/admin |
+| `/local/moodle_proctor/session.php?id=X` | Detalle sesión |
+| `/admin/settings.php?section=local_moodle_proctor_settings` | Configuración |
+
+### 4.6 Clases principales
+
+| Clase | Archivo | Rol |
+|-------|---------|-----|
+| `storage_manager` | `classes/storage_manager.php` | Lectura/escritura disco, cola JSON |
+| `enrollment_manager` | `classes/enrollment_manager.php` | Enrollment e identidad |
+| `session_manager` | `classes/session_manager.php` | Sesiones y snapshots |
+| `incident_logger` | `classes/incident_logger.php` | Registro incidencias |
+| `worker_config_sync` | `classes/worker_config_sync.php` | Escribe `worker.json` |
+| `profile_rut_manager` | `classes/profile_rut_manager.php` | Campo RUT perfil Moodle |
+| `rut_helper` | `classes/rut_helper.php` | Validación/formateo RUT chileno |
+
+### 4.7 Eventos y cron
+
+- **Observer** (`classes/observer.php`): evento `attempt_submitted` → cierra sesión (`session_manager::finish_by_attempt`)
+- **Cron cada 5 min** (`task/process_analysis_results`): lee `analysis_results/*.json`, actualiza snapshots, crea incidencia `multiple_faces`
+- **Cron diario 03:30** (`task/cleanup_old_files`): borra archivos antiguos según retención
+
+### 4.8 Sync con Python
+
+`worker_config_sync.php` escribe al guardar ajustes en admin:
+
+`/var/lib/moodle_proctor/worker.json`:
+
+```json
+{
+  "storage": "/mnt/storage/campus.ejemplo.cl",
+  "storage_template": "/mnt/storage/{moodlehost}",
+  "wwwroot": "https://campus.ejemplo.cl",
+  "updated": 1719234567
+}
+```
+
+---
+
+## 5. Bloque — `block_moodle_proctor`
+
+**Ruta Moodle:** `blocks/moodle_proctor/`  
+**Versión:** `2026062520` · release `1.4.1-moodle52`  
+**Depende de:** `local_moodle_proctor >= 2026062520`
+
+### Rol
+
+UI ligera en el curso. **No tiene lógica de negocio propia.**
+
+### Cómo se conecta
+
+En `block_moodle_proctor.php`:
+
+1. Llama `local_moodle_proctor_is_configured()` → semáforo storage
+2. Instancia `\local_moodle_proctor\enrollment_manager`
+3. Llama `$enrollment->is_complete($USER->id, $COURSE->id)`
+4. Renderiza template `templates/status.mustache` con:
+   - URL a `/local/moodle_proctor/enrollment.php?courseid=...`
+   - Estado enrollment pendiente/completo
+   - (Opcional) enlace extensión si `enableextension=1`
+
+### BD propia
+
+Ninguna tabla de proctoring. Solo capabilities en `db/access.php` (`block/moodle_proctor:view`).
+
+---
+
+## 6. Regla quiz — `quizaccess_moodle_proctor`
+
+**Ruta Moodle:** `mod/quiz/accessrule/moodle_proctor/`  
+**Versión:** `2026062520` · release `1.4.1-moodle52`  
+**Depende de:** `local_moodle_proctor >= 2026062520`
+
+### Rol
+
+Integración con el **motor de reglas de acceso de Moodle Quiz** (`access_rule_base` en `rule.php`).
+
+### BD propia
+
+Tabla `quizaccess_moodle_proctor` (1 fila por quiz):
+
+| Campo | Descripción |
+|-------|-------------|
+| `proctoringrequired` | Activa supervisión (0/1) |
+| `requirewebcam` | Exige cámara (default 1) |
+| `requireextension` | Exige extensión Chromium (default 0) |
+
+### Cómo se conecta al núcleo
+
+| Hook de la regla | Integración |
+|------------------|-------------|
+| `make()` | Solo activa si `proctoringrequired=1` **y** `local_moodle_proctor_is_configured()` |
+| `prevent_access()` | Si `requireenrollment`, exige `enrollment_manager->is_complete()` |
+| `add_preflight_check_form_fields()` | Muestra texto consentimiento del núcleo |
+| `setup_attempt_page()` | Carga AMD `quizaccess_moodle_proctor/proctor` con intervalo del núcleo |
+
+### Flujo durante el quiz
+
+```mermaid
+sequenceDiagram
+    participant S as Estudiante
+    participant Q as quizaccess rule
+    participant JS as proctor.js
+    participant WS as upload_snapshot WS
+    participant SM as session_manager
+    participant ST as storage_manager
+
+    S->>Q: Inicia intento (preflight consent)
+    Q->>JS: init(attemptid, cmid, width, height, interval)
+    JS->>JS: getUserMedia webcam
+    loop cada N segundos
+        JS->>WS: upload_snapshot(base64 JPEG)
+        WS->>SM: start session + add_snapshot
+        WS->>ST: guarda snap_N.jpg
+        WS->>ST: opcional: job_N.json
+    end
+    JS->>WS: log_incident (tab, copy, paste...)
+    Note over S,ST: Al submit quiz → observer cierra sesión
+```
+
+### JavaScript (`amd/src/proctor.js`)
+
+- Captura canvas desde `<video>` webcam
+- Llama `local_moodle_proctor_upload_snapshot` vía `core/ajax`
+- Detecta: `visibilitychange`, `blur`, `copy`, `paste`
+- Si `requireextension`: emite evento `moodle-proctor-ping` cada 15s
+
+**Importante:** quizaccess **no escribe en disco directamente**. Todo pasa por webservices del núcleo.
+
+---
+
+## 7. Worker Python — `moodle_proctor_python`
+
+**No es plugin Moodle.** Proceso externo (systemd o cron).
+
+### Rol
+
+Cuenta rostros con OpenCV Haar cascade en capturas del quiz.
+
+### Cómo se conecta
+
+**Solo por filesystem.** No llama a Moodle.
+
+```mermaid
+flowchart LR
+    subgraph moodle [Moodle PHP]
+        ENQ[Encola job JSON]
+        CRON[Cron importa resultados]
+    end
+
+    subgraph storage [Disco compartido]
+        JOB[analysis_queue/job_N.json]
+        IMG[sessions/.../snap_N.jpg]
+        RES[analysis_results/result_N.json]
+    end
+
+    subgraph worker [Worker Python]
+        READ[Lee job + imagen]
+        CV[OpenCV face count]
+        WRITE[Escribe result]
+    end
+
+    ENQ --> JOB
+    READ --> JOB
+    READ --> IMG
+    CV --> WRITE
+    WRITE --> RES
+    CRON --> RES
+```
+
+1. Lee jobs de `{storage}/analysis_queue/job_*.json`
+2. Abre imagen en ruta absoluta del campo `image`
+3. Escribe `{storage}/analysis_results/result_{snapshotid}.json`
+4. Borra el job procesado
+
+### Resolución de ruta storage (prioridad)
+
+1. `--storage` CLI
+2. Variable de entorno `MOODLE_PROCTOR_STORAGE`
+3. `/var/lib/moodle_proctor/worker.json` (escrito por Moodle)
+
+### Salida JSON
+
+```json
+{
+  "face_count": 2,
+  "alert": true,
+  "alert_reason": "multiple_faces",
+  "snapshotid": 42,
+  "processed": 1718467200
+}
+```
+
+| `face_count` | Significado |
+|:------------:|-------------|
+| `0` | No detecta rostro — alerta |
+| `1` | OK |
+| `≥ 2` | Múltiples personas — alerta crítica |
+
+### Cuándo se encola un job
+
+En `session_manager::add_snapshot()` **solo si**:
+
+- `pythonenabled = 1` en config admin
+- `enablefaceanalysis = 1`
+
+Si Python no está instalado, el proctoring **sigue funcionando** (capturas + incidencias JS); solo falta detección multi-cara automática.
+
+---
+
+## 8. Flujos end-to-end
+
+### 8.1 Setup admin
+
+```mermaid
+flowchart TD
+    A[Admin: Storage path + RUT + consentimiento] --> B[Moodle crea carpeta del sitio]
+    B --> C[Genera worker.json]
+    C --> D[Opcional: systemd moodle-proctor-worker]
+```
+
+### 8.2 Verificación de identidad (antes del examen)
+
+```mermaid
+flowchart LR
+    S1[Docente añade bloque] --> S2[Estudiante → enrollment.php]
+    S2 --> S3[Captura cédula + OCR + liveness]
+    S3 --> S4[AJAX submit_identity]
+    S4 --> S5[BD enroll + disco + perfil RUT]
+```
+
+Detalle:
+
+1. Docente añade `block_moodle_proctor` al curso
+2. Estudiante abre `/local/moodle_proctor/enrollment.php?courseid=X` (desde bloque o URL)
+3. JS (`identity_verification.js` + `id_ocr.js`): captura cédula → OCR Tesseract.js → liveness facial → revisión
+4. AJAX `submit_identity` → `enrollment_manager.save_identity()`
+5. Disco: `id_card.jpg` + `reference.jpg`
+6. BD: `local_moodle_proctor_enroll` (status=complete, RUT, faceverified)
+7. Perfil Moodle: campo RUT vía `profile_rut_manager`
+
+### 8.3 Intento de quiz supervisado
+
+```mermaid
+flowchart TD
+    A[Docente activa proctoringrequired] --> B[Estudiante intenta quiz]
+    B --> C{¿Enrollment complete?}
+    C -->|No| D[Bloqueado por prevent_access]
+    C -->|Sí| E[Preflight consent]
+    E --> F[proctor.js capturas periódicas]
+    F --> G[upload_snapshot → sesión + snapshots]
+    G --> H[Observer: sesión finished]
+    H --> I[Docente: reports.php]
+```
+
+### 8.4 Análisis facial (opcional)
+
+```mermaid
+sequenceDiagram
+    participant M as Moodle upload_snapshot
+    participant D as Disco compartido
+    participant W as worker.py
+    participant C as Cron Moodle
+
+    M->>D: snap_0003.jpg + job_42.json
+    W->>D: Lee job → analiza imagen OpenCV
+    W->>D: result_42.json
+    C->>D: Lee result_42.json
+    C->>M: Actualiza snapshot + incidencia multiple_faces
+```
+
+---
+
+## 9. Matriz de interconexión
+
+| Desde → Hacia | Mecanismo | Datos |
+|---------------|-----------|-------|
+| block → local | PHP directo (`enrollment_manager`, `is_configured`) | userid, courseid |
+| quizaccess → local | PHP directo + webservices vía JS del quiz | attemptid, config |
+| local → disco | `storage_manager` | JPG + JSON |
+| local → Python | Archivos JSON en disco + `worker.json` | snapshotid, rutas |
+| Python → local | Archivos JSON result + cron import | face_count, alert |
+| Navegador → local | Webservices AJAX | base64 images, incidents |
+| Moodle events → local | Observer quiz submit | attemptid |
+
+**No hay:** REST API propia, colas Redis, mensajería entre servicios, blobs en BD.
+
+---
+
+## 10. Configuración clave (núcleo)
+
+| Setting | Default | Efecto |
+|---------|---------|--------|
+| `storagepath` | `/mnt/storage/{moodlehost}` | Raíz de evidencias |
+| `requireenrollment` | `1` | Block + quizaccess bloquean sin identidad |
+| `camshotinterval` | `30` | Frecuencia capturas quiz (segundos) |
+| `camshotwidth` / `camshotheight` | `640` / `480` | Resolución capturas |
+| `pythonenabled` | `0` | Encola jobs Python |
+| `enablefaceanalysis` | `1` | Requiere pythonenabled para encolar |
+| `enableextension` | `0` | Extensión Chrome opcional |
+| `facematchthreshold` | `55` | Umbral match cédula/rostro (%) |
+| `createrutfield` | `1` | Crea campo RUT en perfil si falta |
+| `comparerutprofile` | `1` | Compara RUT cédula vs perfil |
+| `syncrutfromid` | `1` | Guarda RUT desde cédula en perfil |
+| `workerconfigpath` | `/var/lib/moodle_proctor/worker.json` | Sync ruta a Python |
+| `retentiondays` | `90` | Días retención archivos |
+
+---
+
+## 11. Capabilities y permisos
+
+**Núcleo** (`db/access.php`):
+
+| Capability | Uso |
+|------------|-----|
+| `local/moodle_proctor:enroll` | Verificación identidad |
+| `local/moodle_proctor:viewreports` | Informes de supervisión |
+
+**Block:**
+
+| Capability | Uso |
+|------------|-----|
+| `block/moodle_proctor:view` | Ver bloque en curso |
+
+**Quiz (webservices):**
+
+| Capability | Uso |
+|------------|-----|
+| `mod/quiz:attempt` | Subir capturas e incidencias durante intento |
+
+---
+
+## 12. Qué es obligatorio vs opcional
+
+| Componente | Obligatorio | Notas |
+|------------|:-----------:|-------|
+| `local_moodle_proctor` | ✅ | Sin esto nada funciona |
+| `quizaccess_moodle_proctor` | ✅* | Necesario para supervisar quizzes |
+| `block_moodle_proctor` | ⚪ | Recomendado; enrollment accesible por URL directa |
+| `moodle_proctor_python` | ⚪ | Solo detección multi-cara automática |
+| Extensión Chromium | ⚪ | Browser lock reforzado (`moodle_proctor_extension`) |
+| Disco compartido | ✅ | Cualquier montaje NFS/NAS/local/cloud |
+| HTTPS | ⚠️ | Webcam + OCR en móvil |
+
+---
+
+## 13. Versiones actuales (MOODLE_52)
+
+| Plugin | Component | Version | Release |
+|--------|-----------|---------|---------|
+| moodle_proctor | local_moodle_proctor | 2026062530 | 1.5.0-moodle52 |
+| moodle_block_proctor | block_moodle_proctor | 2026062520 | 1.4.1-moodle52 |
+| moodle_quizaccess_proctor | quizaccess_moodle_proctor | 2026062520 | 1.4.1-moodle52 |
+| moodle_proctor_python | — | — | legacy externo (opcional) |
+
+---
+
+## 14. Python embebido (v1.5.0+)
+
+Desde **1.5.0** OpenCV vive en `local/moodle_proctor/python/` y se ejecuta vía **cron de Moodle**, sin SSH ni systemd.
+
+```mermaid
+sequenceDiagram
+    participant CRON as Cron Moodle
+    participant PQ as task/process_queue
+    participant PR as python_runner.php
+    participant PY as face_counter.py
+    participant D as analysis_queue/ + analysis_results/
+
+    CRON->>PQ: Cada minuto (si embeddedpython=1)
+    PQ->>PR: ensure_venv() si falta python/venv/
+    PQ->>D: Escanea job_{snapshotid}.json
+    PQ->>PR: run_job(ruta absoluta)
+    PR->>PY: proc_open [venv/python, face_counter.py, jobpath]
+    PY->>D: Escribe result_{snapshotid}.json, borra job
+    Note over CRON,D: task/process_analysis_results importa a BD cada 5 min
+```
+
+| Archivo | Rol |
+|---------|-----|
+| `python/face_counter.py` | Procesa un job JSON |
+| `python/venv_bootstrap.sh` | Crea venv + pip install (primer arranque) |
+| `classes/python_runner.php` | proc_open, timeout, validación rutas |
+| `classes/task/process_queue.php` | Scheduled task — cola → Python |
+| `classes/task/process_analysis_results.php` | Importa results → BD |
+
+**Requisitos hosting:** `proc_open` habilitado, `python3` en PATH. Ver [python/README.md](python/README.md).
+
+**Worker externo** (`moodle_proctor_python` + systemd): solo si `embeddedpython=0`. No ejecutar ambos sobre la misma cola.
+
+---
+
+## 15. Resumen ejecutivo
+
+> **Moodle Proctor** es una suite modular: un plugin **local** centraliza BD, storage, webservices e identidad; un **quiz access rule** activa webcam/capturas/incidencias durante exámenes llamando webservices del local; un **block** muestra estado y enlaza al enrollment; **Python embebido** (v1.5+) o un worker externo opcional procesa cola JSON para contar rostros. La integración es **PHP function calls + shared filesystem**, no microservicios HTTP. Los archivos usan **IDs de Moodle** (userid, courseid, attemptid, snapshotid), no hashes.
+
+---
+
+## 16. Referencias
+
+- [README.md](README.md) — instalación y uso
+- [TESTING.md](TESTING.md) — checklist de pruebas
+- [BRANCHES.md](BRANCHES.md) — ramas MOODLE_45 / MOODLE_52
+- [python/README.md](python/README.md) — Python embebido y seguridad
+- [moodle_proctor_python README](https://github.com/Johnrivera7/moodle_proctor_python/blob/MOODLE_52/README.md) — worker externo legacy

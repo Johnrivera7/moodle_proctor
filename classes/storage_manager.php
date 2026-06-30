@@ -103,6 +103,23 @@ class storage_manager {
         if (!is_dir($path)) {
             mkdir($path, 0770, true);
         }
+        $this->write_directory_guard($path);
+    }
+
+    /**
+     * Deny direct HTTP access to queue/result folders when under webroot.
+     *
+     * @param string $dir Absolute directory path.
+     */
+    protected function write_directory_guard(string $dir): void {
+        $htaccess = $dir . '/.htaccess';
+        if (!is_file($htaccess)) {
+            @file_put_contents($htaccess, "Require all denied\n");
+        }
+        $index = $dir . '/index.html';
+        if (!is_file($index)) {
+            @file_put_contents($index, '');
+        }
     }
 
     /**
@@ -192,15 +209,21 @@ class storage_manager {
      *
      * @param int $snapshotid
      * @param string $imagepath relative path
+     * @param string|null $referencepath relative enrollment reference photo
      * @return string|null job relative path
      */
-    public function queue_analysis_job(int $snapshotid, string $imagepath): ?string {
+    public function queue_analysis_job(int $snapshotid, string $imagepath, ?string $referencepath = null): ?string {
+        $config = local_moodle_proctor_get_config();
         $job = [
             'snapshotid' => $snapshotid,
             'image' => $this->absolute_path($imagepath),
             'result' => $this->absolute_path('analysis_results/result_' . $snapshotid . '.json'),
             'created' => time(),
+            'match_threshold' => (int) ($config->facematchthreshold ?? 55),
         ];
+        if ($referencepath !== null && $referencepath !== '') {
+            $job['reference_image'] = $this->absolute_path($referencepath);
+        }
         $relpath = 'analysis_queue/job_' . $snapshotid . '.json';
         $this->ensure_directory('analysis_queue');
         if ($this->save_file($relpath, json_encode($job, JSON_PRETTY_PRINT))) {
