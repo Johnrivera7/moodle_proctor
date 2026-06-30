@@ -35,6 +35,6 @@ if [ ! -x "${PYTHON}" ]; then
 fi
 
 "${PYTHON}" -m pip install --upgrade pip
-"${PYTHON}" -m pip install -r "${REQ_FILE}"
+"${PYTHON}" -m pip install --no-cache-dir -r "${REQ_FILE}"
 "${PYTHON}" -c "import cv2; import numpy"
 echo "venv ready: ${VENV_DIR}"

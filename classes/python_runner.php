@@ -83,13 +83,39 @@ class python_runner {
     }
 
     /**
-     * Whether the local venv Python binary exists and is executable.
+     * Whether the venv interpreter exists.
+     *
+     * @return bool
+     */
+    public static function venv_python_exists(): bool {
+        $binary = self::venv_python_binary();
+        return is_file($binary) && is_executable($binary);
+    }
+
+    /**
+     * Whether OpenCV and numpy import successfully in the venv.
+     *
+     * @return bool
+     */
+    public static function venv_has_opencv(): bool {
+        if (!self::venv_python_exists()) {
+            return false;
+        }
+        $result = self::run_process(
+            [self::venv_python_binary(), '-c', 'import cv2, numpy'],
+            self::python_dir(),
+            30
+        );
+        return $result['success'];
+    }
+
+    /**
+     * Venv is ready only when OpenCV imports (not just when bin/python exists).
      *
      * @return bool
      */
     public static function venv_is_ready(): bool {
-        $binary = self::venv_python_binary();
-        return is_file($binary) && is_executable($binary);
+        return self::venv_has_opencv();
     }
 
     /**
@@ -98,7 +124,7 @@ class python_runner {
      * @return array{ok: bool, message: string}
      */
     public static function ensure_venv(): array {
-        if (self::venv_is_ready()) {
+        if (self::venv_has_opencv()) {
             return ['ok' => true, 'message' => get_string('python_venv_ready', 'local_moodle_proctor')];
         }
 
@@ -120,7 +146,7 @@ class python_runner {
         $result = self::run_process(
             ['bash', $bootstrap],
             self::python_dir(),
-            600,
+            900,
             ['PROCTOR_VENV_DIR' => self::venv_dir()]
         );
 
@@ -135,10 +161,12 @@ class python_runner {
             ];
         }
 
-        if (!self::venv_is_ready()) {
+        if (!self::venv_has_opencv()) {
             return [
                 'ok' => false,
-                'message' => get_string('python_venv_missing_after_bootstrap', 'local_moodle_proctor'),
+                'message' => get_string('python_packages_failed', 'local_moodle_proctor', (object) [
+                    'error' => self::sanitize_log($result['stderr'] . ' ' . $result['stdout']),
+                ]),
             ];
         }
 
@@ -353,8 +381,12 @@ class python_runner {
             ? get_string('python_script_ok', 'local_moodle_proctor')
             : get_string('python_script_missing', 'local_moodle_proctor');
 
-        if (self::venv_is_ready()) {
+        if (self::venv_has_opencv()) {
             $lines[] = get_string('python_venv_ready', 'local_moodle_proctor') . ' (' . s(self::venv_dir()) . ')';
+        } else if (self::venv_python_exists()) {
+            $lines[] = get_string('python_venv_packages_pending', 'local_moodle_proctor', (object) [
+                'path' => self::venv_dir(),
+            ]);
         } else if (!function_exists('proc_open')) {
             $lines[] = get_string('python_proc_open_disabled', 'local_moodle_proctor');
         } else {
