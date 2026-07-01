@@ -233,6 +233,23 @@ if ($hassiteconfig) {
             \local_moodle_proctor\google_vision_ocr::status()['detail']
         ));
 
+        $visionurl = new moodle_url('/local/moodle_proctor/vision_test.php');
+        $visiontesthtml = html_writer::link(
+            $visionurl,
+            get_string('vision_test_button', 'local_moodle_proctor'),
+            ['class' => 'btn btn-primary me-2 mb-2']
+        );
+        $visiontesthtml .= html_writer::tag(
+            'p',
+            get_string('vision_test_help', 'local_moodle_proctor'),
+            ['class' => 'text-muted small mb-0']
+        );
+        $settings->add(new admin_setting_description(
+            'local_moodle_proctor/googlevision_test',
+            get_string('vision_test_heading', 'local_moodle_proctor'),
+            $visiontesthtml
+        ));
+
         $settings->add(new admin_setting_configcheckbox(
             'local_moodle_proctor/idocrdebug',
             get_string('settings_idocrdebug', 'local_moodle_proctor'),
