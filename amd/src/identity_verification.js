@@ -1110,7 +1110,18 @@ define([
         });
 
         $('#proctor-id-capture').on('click', function() {
-            captureIdAndOcr(strings);
+            if (autoCaptureDone) {
+                return;
+            }
+            autoCaptureDone = true;
+            autoCaptureCount = 0;
+            stopGuideLoop();
+            $('#proctor-id-camera-wrap').addClass('proctor-scan-success');
+            if (initConfig.serverocr) {
+                captureIdAndServerOcr(strings);
+            } else {
+                captureIdAndOcr(strings);
+            }
         });
 
         $('#proctor-ocr-back').on('click', function() {
