@@ -99,6 +99,12 @@ function local_moodle_proctor_get_config(): stdClass {
         'enablegooglevision' => 0,
         'googlevisionapikey' => '',
         'googlevisionregion' => '',
+        'googlevisionmonthlylimit' => 1000,
+        'googlevisionalertpercent' => 90,
+        'googlevisionalertenabled' => 1,
+        'googlevisionkeeplogimages' => 1,
+        'googlevisionexcludetests' => 0,
+        'googlevisioncountping' => 0,
         'workerconfigpath' => '/var/lib/moodle_proctor/worker.json',
     ];
     $plugin = 'local_moodle_proctor';

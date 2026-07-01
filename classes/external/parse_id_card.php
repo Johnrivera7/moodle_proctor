@@ -86,8 +86,14 @@ class parse_id_card extends external_api {
         }
 
         $abspath = $storage->absolute_path($relpath);
+        $logctx = (object) [
+            'userid' => (int) $USER->id,
+            'courseid' => $courseid,
+            'istest' => 0,
+            'source' => \local_moodle_proctor\ocr_usage_manager::SOURCE_ENROLLMENT,
+        ];
         try {
-            $run = id_ocr_runner::parse_file($abspath, $storage->get_basepath(), $debug);
+            $run = id_ocr_runner::parse_file($abspath, $storage->get_basepath(), $debug, $logctx);
         } catch (\Throwable $e) {
             debugging('ID OCR exception: ' . $e->getMessage(), DEBUG_DEVELOPER);
             if (!$debug) {
@@ -115,6 +121,7 @@ class parse_id_card extends external_api {
         if (!$run['success']) {
             debugging('ID OCR failed: ' . ($run['error'] ?? 'unknown'), DEBUG_DEVELOPER);
             $empty['error'] = $run['error'] ?: get_string('identity_data_read_failed', 'local_moodle_proctor');
+            $empty['errorcode'] = (string) ($run['errorcode'] ?? '');
             if ($debug) {
                 $empty['debugpath'] = $basedir;
             }
@@ -129,13 +136,14 @@ class parse_id_card extends external_api {
         if ($debug) {
             $response['debugpath'] = $basedir;
         }
+        $response['logid'] = (int) ($run['logid'] ?? 0);
         return $response;
     }
 
     /**
      * @return array
      */
-    protected static function empty_response(): array {
+    public static function empty_response(): array {
         return [
             'success' => false,
             'rut' => '',
@@ -152,7 +160,9 @@ class parse_id_card extends external_api {
             'fechavenc' => '',
             'engine' => '',
             'error' => '',
+            'errorcode' => '',
             'debugpath' => '',
+            'logid' => 0,
         ];
     }
 
@@ -160,7 +170,7 @@ class parse_id_card extends external_api {
      * @param array $data
      * @return array
      */
-    protected static function map_data(array $data): array {
+    public static function map_data(array $data): array {
         return [
             'success' => true,
             'rut' => (string) ($data['rut'] ?? ''),
@@ -177,7 +187,9 @@ class parse_id_card extends external_api {
             'fechavenc' => (string) ($data['fechavenc'] ?? ''),
             'engine' => (string) ($data['engine'] ?? 'server'),
             'error' => '',
+            'errorcode' => '',
             'debugpath' => '',
+            'logid' => 0,
         ];
     }
 
@@ -201,7 +213,9 @@ class parse_id_card extends external_api {
             'fechavenc' => new external_value(PARAM_TEXT, 'Expiry date'),
             'engine' => new external_value(PARAM_TEXT, 'OCR engine'),
             'error' => new external_value(PARAM_TEXT, 'Error detail'),
+            'errorcode' => new external_value(PARAM_ALPHANUMEXT, 'Machine-readable error code'),
             'debugpath' => new external_value(PARAM_TEXT, 'Relative debug folder when debug enabled'),
+            'logid' => new external_value(PARAM_INT, 'OCR log record id'),
         ]);
     }
 }

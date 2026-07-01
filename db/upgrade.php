@@ -172,5 +172,44 @@ function xmldb_local_moodle_proctor_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026062575, 'local', 'moodle_proctor');
     }
 
+    if ($oldversion < 2026062593) {
+        $table = new xmldb_table('local_moodle_proctor_ocr_log');
+        if (!$dbman->table_exists($table)) {
+            $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+            $table->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('istest', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('source', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL, null, 'enrollment');
+            $table->add_field('engine', XMLDB_TYPE_CHAR, '30', null, XMLDB_NOTNULL, null, 'google-vision');
+            $table->add_field('success', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('httpcode', XMLDB_TYPE_INTEGER, '4', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('billable', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '1');
+            $table->add_field('rut', XMLDB_TYPE_CHAR, '12', null, null, null, null);
+            $table->add_field('fullname', XMLDB_TYPE_CHAR, '255', null, null, null, null);
+            $table->add_field('errormsg', XMLDB_TYPE_CHAR, '500', null, null, null, null);
+            $table->add_field('resultjson', XMLDB_TYPE_TEXT, null, null, null, null, null);
+            $table->add_field('imagerelpath', XMLDB_TYPE_CHAR, '255', null, null, null, null);
+            $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+            $table->add_key('userid', XMLDB_KEY_FOREIGN, ['userid'], 'user', ['id']);
+            $table->add_index('timecreated', XMLDB_INDEX_NOTUNIQUE, ['timecreated']);
+            $table->add_index('istest-time', XMLDB_INDEX_NOTUNIQUE, ['istest', 'timecreated']);
+            $dbman->create_table($table);
+        }
+        if (get_config('local_moodle_proctor', 'googlevisionmonthlylimit') === false) {
+            set_config('googlevisionmonthlylimit', 1000, 'local_moodle_proctor');
+        }
+        if (get_config('local_moodle_proctor', 'googlevisionalertpercent') === false) {
+            set_config('googlevisionalertpercent', 90, 'local_moodle_proctor');
+        }
+        if (get_config('local_moodle_proctor', 'googlevisionalertenabled') === false) {
+            set_config('googlevisionalertenabled', 1, 'local_moodle_proctor');
+        }
+        if (get_config('local_moodle_proctor', 'googlevisionkeeplogimages') === false) {
+            set_config('googlevisionkeeplogimages', 1, 'local_moodle_proctor');
+        }
+        upgrade_plugin_savepoint(true, 2026062593, 'local', 'moodle_proctor');
+    }
+
     return true;
 }

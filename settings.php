@@ -39,6 +39,15 @@ if ($hassiteconfig) {
         ));
     }
 
+    if (!$ADMIN->locate('local_moodle_proctor_ocr_report')) {
+        $ADMIN->add('reports', new admin_externalpage(
+            'local_moodle_proctor_ocr_report',
+            get_string('ocr_report_title', 'local_moodle_proctor'),
+            new moodle_url('/local/moodle_proctor/ocr_report.php'),
+            'local/moodle_proctor:manage'
+        ));
+    }
+
     $settings = new admin_settingpage('local_moodle_proctor_settings', get_string('pluginname', 'local_moodle_proctor'));
 
     local_moodle_proctor_add_author_settings(
@@ -248,6 +257,65 @@ if ($hassiteconfig) {
             'local_moodle_proctor/googlevision_test',
             get_string('vision_test_heading', 'local_moodle_proctor'),
             $visiontesthtml
+        ));
+
+        $ocrreporturl = new moodle_url('/local/moodle_proctor/ocr_report.php');
+        $summary = \local_moodle_proctor\ocr_usage_manager::usage_summary();
+        $settings->add(new admin_setting_description(
+            'local_moodle_proctor/ocr_report_link',
+            get_string('ocr_report_title', 'local_moodle_proctor'),
+            html_writer::link($ocrreporturl, get_string('ocr_report_open', 'local_moodle_proctor'), ['class' => 'btn btn-secondary mb-2']) .
+            html_writer::tag('p', get_string('ocr_report_usage_detail', 'local_moodle_proctor', (object) [
+                'used' => $summary->used,
+                'limit' => $summary->limit,
+                'remaining' => $summary->remaining ?? '∞',
+                'month' => $summary->monthlabel,
+                'percent' => $summary->percent,
+            ]), ['class' => 'text-muted small mb-0'])
+        ));
+
+        $settings->add(new admin_setting_configtext(
+            'local_moodle_proctor/googlevisionmonthlylimit',
+            get_string('settings_googlevisionmonthlylimit', 'local_moodle_proctor'),
+            get_string('settings_googlevisionmonthlylimit_desc', 'local_moodle_proctor'),
+            1000,
+            PARAM_INT
+        ));
+
+        $settings->add(new admin_setting_configtext(
+            'local_moodle_proctor/googlevisionalertpercent',
+            get_string('settings_googlevisionalertpercent', 'local_moodle_proctor'),
+            get_string('settings_googlevisionalertpercent_desc', 'local_moodle_proctor'),
+            90,
+            PARAM_INT
+        ));
+
+        $settings->add(new admin_setting_configcheckbox(
+            'local_moodle_proctor/googlevisionalertenabled',
+            get_string('settings_googlevisionalertenabled', 'local_moodle_proctor'),
+            get_string('settings_googlevisionalertenabled_desc', 'local_moodle_proctor'),
+            1
+        ));
+
+        $settings->add(new admin_setting_configcheckbox(
+            'local_moodle_proctor/googlevisionkeeplogimages',
+            get_string('settings_googlevisionkeeplogimages', 'local_moodle_proctor'),
+            get_string('settings_googlevisionkeeplogimages_desc', 'local_moodle_proctor'),
+            1
+        ));
+
+        $settings->add(new admin_setting_configcheckbox(
+            'local_moodle_proctor/googlevisionexcludetests',
+            get_string('settings_googlevisionexcludetests', 'local_moodle_proctor'),
+            get_string('settings_googlevisionexcludetests_desc', 'local_moodle_proctor'),
+            0
+        ));
+
+        $settings->add(new admin_setting_configcheckbox(
+            'local_moodle_proctor/googlevisioncountping',
+            get_string('settings_googlevisioncountping', 'local_moodle_proctor'),
+            get_string('settings_googlevisioncountping_desc', 'local_moodle_proctor'),
+            0
         ));
 
         $settings->add(new admin_setting_configcheckbox(
