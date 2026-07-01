@@ -16,6 +16,9 @@ require_once(__DIR__ . '/../lib.php');
  */
 class python_runner {
 
+    /** @var int Max seconds for a single ID OCR subprocess. */
+    public const ID_OCR_TIMEOUT = 60;
+
     /** @var int Default subprocess timeout in seconds. */
     public const DEFAULT_TIMEOUT = 120;
 
@@ -303,7 +306,7 @@ class python_runner {
         $result = self::run_process(
             $command,
             self::python_dir(),
-            max(self::get_timeout(), 600),
+            self::ID_OCR_TIMEOUT,
             $envextra
         );
 

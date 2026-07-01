@@ -99,8 +99,13 @@
     pointer-events: none;
 }
 
-.proctor-id-guide-row .proctor-id-guide-label {
-    display: none;
+.proctor-id-camera-wrap + .proctor-live-readout + .proctor-hint + .btn,
+.proctor-step[data-step="idcard"] #proctor-id-capture {
+    margin-top: 0.25rem;
+}
+
+.proctor-step[data-step="idcard"] #proctor-id-capture {
+    min-width: 10rem;
 }
 
 .proctor-id-guide-row .proctor-id-guide-line {
