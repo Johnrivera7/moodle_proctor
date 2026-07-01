@@ -211,6 +211,104 @@ define([], function() {
         return canvas;
     }
 
+    function captureWhiteFrame(videoEl, frameEl, quality) {
+        quality = quality || 0.95;
+        if (!videoEl || !videoEl.videoWidth) {
+            return '';
+        }
+        var region = fallbackFrameRect(videoEl, frameEl);
+        var canvas = cropVideoRegion(videoEl, region, 2);
+        if (!canvas) {
+            return '';
+        }
+        return canvas.toDataURL('image/jpeg', quality);
+    }
+
+    /**
+     * Analyse the white guide frame: brightness, card fill, sharpness.
+     * Used for auto-capture and user hints (light, distance, blur).
+     *
+     * @returns {{ready: boolean, hint: string, brightness: number, lightRatio: number, sharpness: number}}
+     */
+    function analyzeFrameQuality(videoEl, frameEl) {
+        var fail = {ready: false, hint: 'wait', brightness: 0, lightRatio: 0, sharpness: 0};
+        if (!videoEl || !videoEl.videoWidth || !frameEl) {
+            return fail;
+        }
+        var region = fallbackFrameRect(videoEl, frameEl);
+        var canvas = cropVideoRegion(videoEl, region, 1);
+        if (!canvas) {
+            return fail;
+        }
+        var ctx = canvas.getContext('2d');
+        var imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        var d = imgData.data;
+        var i;
+        var lum;
+        var sum = 0;
+        var light = 0;
+        var dark = 0;
+        var count = d.length / 4;
+        var grays = [];
+
+        for (i = 0; i < d.length; i += 4) {
+            lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            grays.push(lum);
+            sum += lum;
+            if (lum > 125) {
+                light++;
+            }
+            if (lum < 45) {
+                dark++;
+            }
+        }
+
+        var brightness = sum / count;
+        var lightRatio = light / count;
+        var sharpness = 0;
+        var w = canvas.width;
+        var h = canvas.height;
+        var gx;
+        var gy;
+        for (gy = 1; gy < h - 1; gy++) {
+            for (gx = 1; gx < w - 1; gx++) {
+                var idx = gy * w + gx;
+                var lap = Math.abs(4 * grays[idx] - grays[idx - 1] - grays[idx + 1] -
+                    grays[idx - w] - grays[idx + w]);
+                sharpness += lap;
+            }
+        }
+        sharpness = sharpness / Math.max(1, (w - 2) * (h - 2));
+
+        var hint = 'hold';
+        var ready = false;
+
+        if (brightness < 65) {
+            hint = 'dark';
+        } else if (brightness > 215 || lightRatio > 0.92) {
+            hint = 'bright';
+        } else if (lightRatio < 0.22) {
+            hint = 'closer';
+        } else if (lightRatio > 0.88 && sharpness < 8) {
+            hint = 'farther';
+        } else if (sharpness < 6) {
+            hint = 'blur';
+        } else if (lightRatio >= 0.28 && lightRatio <= 0.82 && brightness >= 75 && brightness <= 200) {
+            hint = 'hold';
+            ready = true;
+        } else {
+            hint = 'hold';
+        }
+
+        return {
+            ready: ready,
+            hint: hint,
+            brightness: Math.round(brightness),
+            lightRatio: lightRatio,
+            sharpness: Math.round(sharpness * 10) / 10
+        };
+    }
+
     function cropCardFrame(videoEl, cardRect, quality) {
         quality = quality || 0.92;
         var canvas = cropVideoRegion(videoEl, cardRect, 2);
@@ -293,6 +391,9 @@ define([], function() {
         layoutZones: layoutZones,
         cropVideoRegion: cropVideoRegion,
         cropCardFrame: cropCardFrame,
+        captureWhiteFrame: captureWhiteFrame,
+        analyzeFrameQuality: analyzeFrameQuality,
+        fallbackFrameRect: fallbackFrameRect,
         renderGuides: renderGuides,
         getCoverMapping: getCoverMapping
     };
