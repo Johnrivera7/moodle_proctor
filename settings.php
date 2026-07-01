@@ -195,6 +195,13 @@ if ($hassiteconfig) {
             PARAM_INT
         ));
 
+        $settings->add(new admin_setting_configcheckbox(
+            'local_moodle_proctor/idocrdebug',
+            get_string('settings_idocrdebug', 'local_moodle_proctor'),
+            get_string('settings_idocrdebug_desc', 'local_moodle_proctor'),
+            0
+        ));
+
         $settings->add(new admin_setting_heading(
             'local_moodle_proctor/rut_heading',
             get_string('settings_rut_heading', 'local_moodle_proctor'),

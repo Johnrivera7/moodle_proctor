@@ -235,10 +235,11 @@ class python_runner {
      * @param string $imagepath Absolute path to the ID image (must live under storage).
      * @param string $storagebase Storage root for path validation.
      * @param string $lang Tesseract language (default spa).
-     * @return array{success: bool, data: array, error: string}
+     * @param bool $debug Write OCR sidecar JSON next to the image.
+     * @return array{success: bool, data: array, error: string, stdout: string, stderr: string}
      */
-    public static function run_id_card_ocr(string $imagepath, string $storagebase, string $lang = 'spa'): array {
-        $fail = ['success' => false, 'data' => [], 'error' => ''];
+    public static function run_id_card_ocr(string $imagepath, string $storagebase, string $lang = 'spa', bool $debug = false): array {
+        $fail = ['success' => false, 'data' => [], 'error' => '', 'stdout' => '', 'stderr' => ''];
 
         $normimage = self::normalize_path($imagepath);
         $normbase = self::normalize_path($storagebase);
@@ -265,24 +266,42 @@ class python_runner {
 
         $lang = preg_match('/^[a-z]{3}(\+[a-z]{3})*$/', $lang) ? $lang : 'spa';
 
+        $command = [self::venv_python_binary(), $script, $normimage, $lang];
+        if ($debug) {
+            $command[] = 'debug';
+        }
+
+        $envextra = $debug ? ['PROCTOR_OCR_DEBUG' => '1'] : [];
+
         $result = self::run_process(
-            [self::venv_python_binary(), $script, $normimage, $lang],
+            $command,
             self::python_dir(),
-            self::get_timeout()
+            self::get_timeout(),
+            $envextra
         );
 
         if (!$result['success']) {
             $fail['error'] = self::sanitize_log($result['stderr'] ?: $result['stdout']);
+            $fail['stdout'] = self::sanitize_log($result['stdout']);
+            $fail['stderr'] = self::sanitize_log($result['stderr']);
             return $fail;
         }
 
         $data = json_decode(trim($result['stdout']), true);
         if (!is_array($data) || isset($data['error'])) {
             $fail['error'] = is_array($data) ? (string) ($data['error'] ?? 'ocr failed') : 'invalid ocr output';
+            $fail['stdout'] = self::sanitize_log($result['stdout']);
+            $fail['stderr'] = self::sanitize_log($result['stderr']);
             return $fail;
         }
 
-        return ['success' => true, 'data' => $data, 'error' => ''];
+        return [
+            'success' => true,
+            'data' => $data,
+            'error' => '',
+            'stdout' => self::sanitize_log($result['stdout']),
+            'stderr' => self::sanitize_log($result['stderr']),
+        ];
     }
 
     /**

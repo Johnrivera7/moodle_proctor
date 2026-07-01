@@ -51,7 +51,85 @@ class parse_id_card extends external_api {
         self::validate_context($context);
         require_capability('local/moodle_proctor:enroll', $context);
 
-        $empty = [
+        $empty = self::empty_response();
+
+        $storage = new storage_manager();
+        if (!$storage->is_ready()) {
+            $empty['error'] = get_string('storage_notready', 'local_moodle_proctor');
+            return $empty;
+        }
+
+        $binary = base64_decode(preg_replace('#^data:image/\w+;base64,#', '', $image));
+        if ($binary === false || strlen($binary) < 100) {
+            throw new \invalid_parameter_exception('Invalid image data');
+        }
+
+        $config = local_moodle_proctor_get_config();
+        $debug = !empty($config->idocrdebug);
+        $stamp = time() . '_' . random_int(1000, 9999);
+
+        if ($debug) {
+            $basedir = 'idocr_debug/' . (int) $USER->id . '/capture_' . $stamp;
+            $storage->ensure_directory($basedir);
+            $relpath = $basedir . '/capture.jpg';
+        } else {
+            $storage->ensure_directory('idocr_tmp/' . (int) $USER->id);
+            $relpath = 'idocr_tmp/' . (int) $USER->id . '/card_' . $stamp . '.jpg';
+        }
+
+        if (!$storage->save_file($relpath, $binary)) {
+            $empty['error'] = get_string('storage_writefailed', 'local_moodle_proctor');
+            return $empty;
+        }
+
+        $abspath = $storage->absolute_path($relpath);
+        try {
+            $run = python_runner::run_id_card_ocr($abspath, $storage->get_basepath(), 'spa', $debug);
+        } catch (\Throwable $e) {
+            debugging('ID OCR exception: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            if (!$debug) {
+                $storage->delete_file($relpath);
+            }
+            $empty['error'] = get_string('identity_data_read_failed', 'local_moodle_proctor');
+            return $empty;
+        }
+
+        if ($debug) {
+            $logpath = $basedir . '/ocr.log';
+            $log = 'image: ' . $relpath . "\n";
+            $log .= 'success: ' . ($run['success'] ? 'yes' : 'no') . "\n";
+            $log .= 'stderr: ' . ($run['stderr'] ?? '') . "\n";
+            $log .= 'stdout: ' . ($run['stdout'] ?? '') . "\n";
+            $storage->save_file($logpath, $log);
+            if ($run['success']) {
+                $storage->save_file($basedir . '/result.json', json_encode($run['data'], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+            }
+        } else {
+            $storage->delete_file($relpath);
+        }
+
+        if (!$run['success']) {
+            debugging('ID OCR failed: ' . ($run['error'] ?? 'unknown'), DEBUG_DEVELOPER);
+            $empty['error'] = $run['error'] ?: get_string('identity_data_read_failed', 'local_moodle_proctor');
+            if ($debug) {
+                $empty['debugpath'] = $basedir;
+            }
+            return $empty;
+        }
+
+        $data = $run['data'];
+        $response = self::map_data($data);
+        if ($debug) {
+            $response['debugpath'] = $basedir;
+        }
+        return $response;
+    }
+
+    /**
+     * @return array
+     */
+    protected static function empty_response(): array {
+        return [
             'success' => false,
             'rut' => '',
             'rutdisplay' => '',
@@ -67,40 +145,15 @@ class parse_id_card extends external_api {
             'fechavenc' => '',
             'engine' => '',
             'error' => '',
+            'debugpath' => '',
         ];
+    }
 
-        $storage = new storage_manager();
-        if (!$storage->is_ready()) {
-            $empty['error'] = get_string('storage_notready', 'local_moodle_proctor');
-            return $empty;
-        }
-
-        $binary = base64_decode(preg_replace('#^data:image/\w+;base64,#', '', $image));
-        if ($binary === false || strlen($binary) < 100) {
-            throw new \invalid_parameter_exception('Invalid image data');
-        }
-
-        $storage->ensure_directory('idocr_tmp');
-        $storage->ensure_directory('idocr_tmp/' . (int) $USER->id);
-        $relpath = 'idocr_tmp/' . (int) $USER->id . '/card_' . time() . '_' . random_int(1000, 9999) . '.jpg';
-        if (!$storage->save_file($relpath, $binary)) {
-            $empty['error'] = get_string('storage_writefailed', 'local_moodle_proctor');
-            return $empty;
-        }
-
-        $abspath = $storage->absolute_path($relpath);
-        try {
-            $run = python_runner::run_id_card_ocr($abspath, $storage->get_basepath());
-        } finally {
-            $storage->delete_file($relpath);
-        }
-
-        if (!$run['success']) {
-            $empty['error'] = $run['error'] ?: get_string('identity_data_read_failed', 'local_moodle_proctor');
-            return $empty;
-        }
-
-        $data = $run['data'];
+    /**
+     * @param array $data
+     * @return array
+     */
+    protected static function map_data(array $data): array {
         return [
             'success' => true,
             'rut' => (string) ($data['rut'] ?? ''),
@@ -117,6 +170,7 @@ class parse_id_card extends external_api {
             'fechavenc' => (string) ($data['fechavenc'] ?? ''),
             'engine' => (string) ($data['engine'] ?? 'tesseract-server'),
             'error' => '',
+            'debugpath' => '',
         ];
     }
 
@@ -140,6 +194,7 @@ class parse_id_card extends external_api {
             'fechavenc' => new external_value(PARAM_TEXT, 'Expiry date'),
             'engine' => new external_value(PARAM_TEXT, 'OCR engine'),
             'error' => new external_value(PARAM_TEXT, 'Error detail'),
+            'debugpath' => new external_value(PARAM_TEXT, 'Relative debug folder when debug enabled'),
         ]);
     }
 }

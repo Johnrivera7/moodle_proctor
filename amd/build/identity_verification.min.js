@@ -15,7 +15,8 @@ define([
         requirerut: true,
         tesseractbase: '',
         jsqrbase: '',
-        serverocr: false
+        serverocr: false,
+        idocrdebug: false
     };
     var idImageData = '';
     var faceImageData = '';
@@ -30,7 +31,7 @@ define([
     var FIRST_SCAN_DELAY = 2000;
     var autoCaptureCount = 0;
     var autoCaptureDone = false;
-    var AUTO_CAPTURE_STABLE_TICKS = 3;
+    var AUTO_CAPTURE_STABLE_TICKS = 5;
 
     var LIVENESS_STEPS = [
         {key: 'center', minRatio: 0.18, maxRatio: 0.55},
@@ -166,6 +167,101 @@ define([
             return playPromise;
         });
     }
+    function frameHintText(strings, hint) {
+        var map = {
+            dark: strings[40],
+            bright: strings[41],
+            closer: strings[42],
+            farther: strings[43],
+            blur: strings[44],
+            wait: strings[39],
+            hold: strings[45]
+        };
+        return map[hint] || strings[39];
+    }
+
+    function updateFrameFeedback(strings, quality) {
+        var wrap = $('#proctor-id-camera-wrap');
+        var status = $('#proctor-live-status');
+        wrap.removeClass('proctor-frame-ready proctor-frame-warn proctor-scanning');
+
+        if (quality.ready) {
+            wrap.addClass('proctor-frame-ready');
+            if (autoCaptureCount > 0) {
+                wrap.addClass('proctor-scanning');
+                var pct = Math.round((autoCaptureCount / AUTO_CAPTURE_STABLE_TICKS) * 100);
+                $('#proctor-id-hint').text(strings[45] + ' (' + pct + '%)');
+                status.text(strings[46]).addClass('text-primary').removeClass('text-warning text-success');
+            } else {
+                $('#proctor-id-hint').text(strings[45]);
+                status.text('').removeClass('text-primary text-warning text-success');
+            }
+        } else {
+            wrap.addClass('proctor-frame-warn');
+            $('#proctor-id-hint').text(frameHintText(strings, quality.hint));
+            status.text('').removeClass('text-primary text-success');
+            if (quality.hint === 'dark' || quality.hint === 'bright' || quality.hint === 'blur') {
+                status.text(frameHintText(strings, quality.hint)).addClass('text-warning');
+            }
+        }
+    }
+
+    function mergeOcrResults(primary, secondary) {
+        if (!secondary) {
+            return primary;
+        }
+        var out = $.extend({}, primary);
+        if (!out.rut && secondary.rut) {
+            out.rut = secondary.rut;
+            out.rutdisplay = secondary.rutdisplay || IdOcr.formatRutDisplay(secondary.rut);
+            out.rutvalid = secondary.rutvalid;
+        }
+        if (!out.fullname && secondary.fullname) {
+            out.fullname = secondary.fullname;
+        }
+        if (!out.birthdate && secondary.birthdate) {
+            out.birthdate = secondary.birthdate;
+        }
+        if (!out.nacionalidad && secondary.nacionalidad) {
+            out.nacionalidad = secondary.nacionalidad;
+        }
+        if (!out.sexo && secondary.sexo) {
+            out.sexo = secondary.sexo;
+        }
+        if (!out.numdoc && secondary.numdoc) {
+            out.numdoc = secondary.numdoc;
+        }
+        if (!out.fechaemision && secondary.fechaemision) {
+            out.fechaemision = secondary.fechaemision;
+        }
+        if (!out.fechavenc && secondary.fechavenc) {
+            out.fechavenc = secondary.fechavenc;
+        }
+        out.ocr = out.ocr || {};
+        if (secondary.ocr) {
+            out.ocr.fallback = secondary.ocr;
+        }
+        return out;
+    }
+
+    function needsClientOcrFallback(result) {
+        return !result.fullname || !result.birthdate || !result.rut;
+    }
+
+    function refineWithClientOcr(result, dataUrl) {
+        if (!initConfig.tesseractbase || !needsClientOcrFallback(result)) {
+            return Promise.resolve(result);
+        }
+        IdOcr.configure({tesseractBase: initConfig.tesseractbase});
+        return IdOcr.warmup().then(function() {
+            return IdOcr.run(dataUrl);
+        }).then(function(clientResult) {
+            return mergeOcrResults(result, clientResult);
+        }).catch(function() {
+            return result;
+        });
+    }
+
     function stopGuideLoop() {
         if (guideTimer) {
             clearInterval(guideTimer);
@@ -184,27 +280,32 @@ define([
                 return;
             }
             var cardRect = IdCardDetect.renderGuides(video, overlay);
-            if (initConfig.serverocr && cardRect && !autoCaptureDone) {
-                maybeAutoCapture(strings, cardRect);
+            if (initConfig.serverocr && !autoCaptureDone) {
+                maybeAutoCapture(strings);
             }
+            return cardRect;
         }
         tick();
         guideTimer = window.setInterval(tick, 600);
     }
 
-    function maybeAutoCapture(strings, cardRect) {
-        // Card considered well framed when detected and filling most of the frame.
-        var filled = cardRect.detected && cardRect.w >= 0.45 && cardRect.h >= 0.26;
-        if (filled) {
+    function maybeAutoCapture(strings) {
+        var video = document.getElementById('proctor-id-video');
+        var frameEl = document.querySelector('.proctor-id-frame');
+        var quality = IdCardDetect.analyzeFrameQuality(video, frameEl);
+
+        updateFrameFeedback(strings, quality);
+
+        if (quality.ready) {
             autoCaptureCount += 1;
-            $('#proctor-id-hint').text(strings[19]);
         } else {
             autoCaptureCount = 0;
-            $('#proctor-id-hint').text(strings[39]);
         }
+
         if (autoCaptureCount >= AUTO_CAPTURE_STABLE_TICKS) {
             autoCaptureDone = true;
             autoCaptureCount = 0;
+            $('#proctor-id-camera-wrap').addClass('proctor-scan-success');
             stopGuideLoop();
             captureIdAndServerOcr(strings);
         }
@@ -704,9 +805,12 @@ define([
     function captureIdAndServerOcr(strings) {
         stopLiveIdScan();
         var video = document.getElementById('proctor-id-video');
-        idImageData = IdOcr.captureFrame(video) || captureVideoFrame(video);
+        var frameEl = document.querySelector('.proctor-id-frame');
+        idImageData = IdCardDetect.captureWhiteFrame(video, frameEl, 0.95) ||
+            IdOcr.captureFrame(video, 0.95) || captureVideoFrame(video);
         setCameraLoading(true);
         setIdScanUi('scanning', strings);
+        $('#proctor-live-status').text(strings[46]).addClass('text-primary').removeClass('text-warning text-success');
         stopCamera();
         showStep('ocr');
         $('#proctor-ocr-preview').attr('src', idImageData);
@@ -714,6 +818,8 @@ define([
         $('#proctor-ocr-form').addClass('d-none');
 
         parseIdCardOnServer(idImageData).then(function(result) {
+            return refineWithClientOcr(result, idImageData);
+        }).then(function(result) {
             setCameraLoading(false);
             applyOcrResult(strings, result, false);
             if (!result.rut && !result.fullname) {
@@ -721,8 +827,10 @@ define([
             }
         }).catch(function() {
             setCameraLoading(false);
-            applyOcrResult(strings, buildResultFromServer({}), false);
-            $('#proctor-ocr-feedback').text(strings[13]).addClass('text-warning').removeClass('text-success text-danger');
+            refineWithClientOcr(buildResultFromServer({}), idImageData).then(function(result) {
+                applyOcrResult(strings, result, false);
+                $('#proctor-ocr-feedback').text(strings[13]).addClass('text-warning').removeClass('text-success text-danger');
+            });
         });
     }
 
@@ -1084,7 +1192,14 @@ define([
                 'identity_qr_scanning',
                 'identity_qr_detected',
                 'identity_qr_invalid',
-                'identity_idcard_align_capture'
+                'identity_idcard_align_capture',
+                'identity_frame_dark',
+                'identity_frame_bright',
+                'identity_frame_closer',
+                'identity_frame_farther',
+                'identity_frame_blur',
+                'identity_frame_hold',
+                'identity_server_reading'
             ]).then(function(strings) {
                 bindEvents(strings);
             });

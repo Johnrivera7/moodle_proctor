@@ -45,6 +45,15 @@
     overflow: visible;
 }
 
+.proctor-id-camera-wrap.proctor-frame-ready .proctor-id-frame {
+    border-color: rgba(72, 220, 120, 0.95);
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45), 0 0 12px rgba(72, 220, 120, 0.45);
+}
+
+.proctor-id-camera-wrap.proctor-frame-warn .proctor-id-frame {
+    border-color: rgba(255, 193, 7, 0.9);
+}
+
 .proctor-id-guides-dynamic {
     position: absolute;
     inset: 0;
