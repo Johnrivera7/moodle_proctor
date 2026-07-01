@@ -31,8 +31,10 @@ define([
     var FIRST_SCAN_DELAY = 2000;
     var autoCaptureCount = 0;
     var autoCaptureDone = false;
-    var AUTO_CAPTURE_STABLE_TICKS = 3;
+    var AUTO_CAPTURE_STABLE_TICKS = 12;
+    var AUTO_CAPTURE_WARMUP_MS = 3500;
     var GUIDE_TICK_MS = 450;
+    var guideLoopStartTime = 0;
 
     var LIVENESS_STEPS = [
         {key: 'center', minRatio: 0.18, maxRatio: 0.55},
@@ -274,6 +276,7 @@ define([
         stopGuideLoop();
         autoCaptureCount = 0;
         autoCaptureDone = false;
+        guideLoopStartTime = Date.now();
         var video = document.getElementById('proctor-id-video');
         var overlay = document.getElementById('proctor-id-guides-dynamic');
         function tick() {
@@ -306,6 +309,11 @@ define([
         var video = document.getElementById('proctor-id-video');
         var frameEl = document.querySelector('.proctor-id-frame');
         var quality = IdCardDetect.analyzeFrameQuality(video, frameEl);
+        var warmingUp = (Date.now() - guideLoopStartTime) < AUTO_CAPTURE_WARMUP_MS;
+
+        if (warmingUp) {
+            quality = $.extend({}, quality, {ready: false, hint: 'wait'});
+        }
 
         updateFrameFeedback(strings, quality);
 
@@ -684,25 +692,28 @@ define([
     }
 
     function applyOcrResult(strings, result, autoContinue) {
+        var hasRut = !!(result.rut && String(result.rut).trim());
+        var hasName = !!(result.fullname && String(result.fullname).trim().length >= 3);
+
         verifyDetail.ocr = result.ocr || {};
         verifyDetail.ocrauto = {
-            rut: result.rut,
-            fullname: result.fullname,
-            rutvalid: result.rutvalid
+            rut: hasRut ? result.rut : '',
+            fullname: hasName ? result.fullname : '',
+            rutvalid: hasRut && !!result.rutvalid
         };
-        verifyDetail.rut = IdOcr.normalizeRutInput(result.rut);
-        verifyDetail.fullname = result.fullname;
-        verifyDetail.rutvalid = result.rutvalid;
+        verifyDetail.rut = hasRut ? IdOcr.normalizeRutInput(result.rut) : '';
+        verifyDetail.fullname = hasName ? result.fullname : '';
+        verifyDetail.rutvalid = hasRut && !!result.rutvalid;
 
         updateLiveReadout(result);
         showStep('ocr');
         $('#proctor-ocr-preview').attr('src', idImageData);
         $('#proctor-ocr-loading').addClass('d-none');
         $('#proctor-ocr-form').removeClass('d-none');
-        $('#proctor-ocr-rut').val(result.rutdisplay || result.rut || initConfig.profilerutdisplay || '');
-        $('#proctor-ocr-name').val(result.fullname || '');
+        $('#proctor-ocr-rut').val(hasRut ? (result.rutdisplay || result.rut) : '');
+        $('#proctor-ocr-name').val(hasName ? result.fullname : '');
 
-        var hasData = !!(result.rut || result.fullname);
+        var hasData = hasRut || hasName;
         $('#proctor-ocr-confirm-help').toggleClass('d-none', !hasData);
         if (!hasData) {
             $('#proctor-ocr-feedback').text(strings[13]).addClass('text-warning').removeClass('text-success text-danger');
@@ -837,11 +848,20 @@ define([
             if (!result.rut && !result.fullname) {
                 Notification.addNotification({message: strings[13], type: 'warning'});
             }
-        }).catch(function() {
+        }).catch(function(err) {
             setCameraLoading(false);
+            var timeoutMsg = strings[47] || strings[13];
+            var isTimeout = err && (
+                (err.message && /504|timeout|timed out/i.test(err.message)) ||
+                err.errorcode === 'servicetimeout'
+            );
             refineWithClientOcr(buildResultFromServer({}), idImageData).then(function(result) {
                 applyOcrResult(strings, result, false);
-                $('#proctor-ocr-feedback').text(strings[13]).addClass('text-warning').removeClass('text-success text-danger');
+                $('#proctor-ocr-feedback').text(isTimeout ? timeoutMsg : strings[13])
+                    .addClass('text-warning').removeClass('text-success text-danger');
+                if (isTimeout) {
+                    Notification.addNotification({message: timeoutMsg, type: 'warning'});
+                }
             });
         });
     }
@@ -1211,7 +1231,8 @@ define([
                 'identity_frame_farther',
                 'identity_frame_blur',
                 'identity_frame_hold',
-                'identity_server_reading'
+                'identity_server_reading',
+                'identity_ocr_server_timeout'
             ]).then(function(strings) {
                 bindEvents(strings);
             });

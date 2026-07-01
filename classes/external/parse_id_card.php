@@ -45,6 +45,9 @@ class parse_id_card extends external_api {
     public static function execute(int $courseid, string $image): array {
         global $USER;
 
+        @set_time_limit(660);
+        @ignore_user_abort(true);
+
         self::validate_parameters(self::execute_parameters(), compact('courseid', 'image'));
 
         $context = $courseid ? context_course::instance($courseid) : context_system::instance();
