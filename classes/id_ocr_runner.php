@@ -1,0 +1,94 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// @package    local_moodle_proctor
+// @copyright  2026 John Rivera
+// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+namespace local_moodle_proctor;
+
+defined('MOODLE_INTERNAL') || die();
+
+/**
+ * Server-side ID card OCR — Google Vision first, Python fallback.
+ */
+class id_ocr_runner {
+
+    /**
+     * Whether any server-side ID OCR path is available.
+     *
+     * @return bool
+     */
+    public static function is_ready(): bool {
+        return google_vision_ocr::is_configured() || python_runner::id_ocr_ready();
+    }
+
+    /**
+     * Parse a still ID capture.
+     *
+     * @param string $imagepath Absolute image path under storage.
+     * @param string $storagebase Storage root.
+     * @param bool $debug Write debug artefacts when enabled.
+     * @return array{success: bool, data: array, error: string, engine: string, log: string}
+     */
+    public static function parse_file(string $imagepath, string $storagebase, bool $debug = false): array {
+        $fail = [
+            'success' => false,
+            'data' => [],
+            'error' => '',
+            'engine' => '',
+            'log' => '',
+        ];
+
+        $log = [];
+
+        if (google_vision_ocr::is_configured()) {
+            $vision = google_vision_ocr::parse_id_card_file($imagepath);
+            $log[] = 'google_vision: http=' . ($vision['httpcode'] ?? 0);
+            if (!empty($vision['rawtext'])) {
+                $log[] = 'rawtext_length=' . strlen($vision['rawtext']);
+            }
+            if ($vision['success']) {
+                $fail['success'] = true;
+                $fail['data'] = $vision['data'];
+                $fail['engine'] = 'google-vision';
+                $fail['log'] = implode("\n", $log);
+                if ($debug) {
+                    $fail['log'] .= "\n\n--- OCR TEXT ---\n" . ($vision['rawtext'] ?? '');
+                }
+                return $fail;
+            }
+            $log[] = 'google_vision_error: ' . ($vision['error'] ?? 'unknown');
+            $visionerror = $vision['error'] ?? '';
+        } else {
+            $visionerror = '';
+        }
+
+        if (python_runner::id_ocr_ready()) {
+            $python = python_runner::run_id_card_ocr($imagepath, $storagebase, 'spa', $debug);
+            $log[] = 'python: success=' . ($python['success'] ? 'yes' : 'no');
+            if (!$python['success']) {
+                $log[] = 'python_error: ' . ($python['error'] ?? '');
+                $log[] = 'python_stderr: ' . ($python['stderr'] ?? '');
+            }
+            if ($python['success']) {
+                $fail['success'] = true;
+                $fail['data'] = $python['data'];
+                $fail['engine'] = (string) ($python['data']['engine'] ?? 'python');
+                $fail['log'] = implode("\n", $log);
+                return $fail;
+            }
+            $fail['error'] = $python['error'] ?: get_string('identity_data_read_failed', 'local_moodle_proctor');
+            $fail['log'] = implode("\n", $log);
+            return $fail;
+        }
+
+        if (google_vision_ocr::is_configured()) {
+            $fail['error'] = $visionerror ?: get_string('identity_data_read_failed', 'local_moodle_proctor');
+        } else {
+            $fail['error'] = get_string('idocr_server_unavailable', 'local_moodle_proctor');
+        }
+        $fail['log'] = implode("\n", $log);
+        return $fail;
+    }
+}

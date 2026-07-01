@@ -40,7 +40,7 @@ $initconfig = [
     'requirerut' => !empty($config->requirerutprofile),
     'tesseractbase' => (new moodle_url('/local/moodle_proctor/thirdparty/tesseract/'))->out(false),
     'jsqrbase' => (new moodle_url('/local/moodle_proctor/thirdparty/jsqr/'))->out(false),
-    'serverocr' => \local_moodle_proctor\python_runner::id_ocr_ready(),
+    'serverocr' => \local_moodle_proctor\id_ocr_runner::is_ready(),
     'idocrdebug' => !empty($config->idocrdebug),
 ];
 

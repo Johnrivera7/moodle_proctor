@@ -19,7 +19,7 @@ use external_api;
 use external_function_parameters;
 use external_single_structure;
 use external_value;
-use local_moodle_proctor\python_runner;
+use local_moodle_proctor\id_ocr_runner;
 use local_moodle_proctor\storage_manager;
 
 /**
@@ -52,7 +52,7 @@ class parse_id_card extends external_api {
 
         $context = $courseid ? context_course::instance($courseid) : context_system::instance();
         self::validate_context($context);
-        require_capability('local/moodle_proctor:enroll', $context);
+        require_capability('local_moodle_proctor:enroll', $context);
 
         $empty = self::empty_response();
 
@@ -87,7 +87,7 @@ class parse_id_card extends external_api {
 
         $abspath = $storage->absolute_path($relpath);
         try {
-            $run = python_runner::run_id_card_ocr($abspath, $storage->get_basepath(), 'spa', $debug);
+            $run = id_ocr_runner::parse_file($abspath, $storage->get_basepath(), $debug);
         } catch (\Throwable $e) {
             debugging('ID OCR exception: ' . $e->getMessage(), DEBUG_DEVELOPER);
             if (!$debug) {
@@ -100,9 +100,10 @@ class parse_id_card extends external_api {
         if ($debug) {
             $logpath = $basedir . '/ocr.log';
             $log = 'image: ' . $relpath . "\n";
+            $log .= 'engine: ' . ($run['engine'] ?? '') . "\n";
             $log .= 'success: ' . ($run['success'] ? 'yes' : 'no') . "\n";
-            $log .= 'stderr: ' . ($run['stderr'] ?? '') . "\n";
-            $log .= 'stdout: ' . ($run['stdout'] ?? '') . "\n";
+            $log .= 'error: ' . ($run['error'] ?? '') . "\n";
+            $log .= ($run['log'] ?? '') . "\n";
             $storage->save_file($logpath, $log);
             if ($run['success']) {
                 $storage->save_file($basedir . '/result.json', json_encode($run['data'], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
@@ -121,6 +122,9 @@ class parse_id_card extends external_api {
         }
 
         $data = $run['data'];
+        if (!empty($run['engine']) && empty($data['engine'])) {
+            $data['engine'] = $run['engine'];
+        }
         $response = self::map_data($data);
         if ($debug) {
             $response['debugpath'] = $basedir;
@@ -171,7 +175,7 @@ class parse_id_card extends external_api {
             'numdoc' => (string) ($data['numdoc'] ?? ''),
             'fechaemision' => (string) ($data['fechaemision'] ?? ''),
             'fechavenc' => (string) ($data['fechavenc'] ?? ''),
-            'engine' => (string) ($data['engine'] ?? 'tesseract-server'),
+            'engine' => (string) ($data['engine'] ?? 'server'),
             'error' => '',
             'debugpath' => '',
         ];
