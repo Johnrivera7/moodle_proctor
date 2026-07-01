@@ -303,6 +303,7 @@ El job JSON incluye la **ruta absoluta** a la imagen (`image`) y dónde escribir
 | HTTPS | Webcam + OCR en móvil | ⚠️ Fuerte |
 | Python 3.9+ + OpenCV | Worker facial | ⚪ Opcional |
 | Tesseract OCR + `spa` | Lectura de cédula en servidor (`apt install tesseract-ocr tesseract-ocr-spa`) | ⚪ Recomendado |
+| EasyOCR (Python venv) | OCR deep learning es+en — mejor en fotos móviles; `pip install` vía venv del plugin | ⚪ Recomendado |
 | Extensión Chromium | Browser lock | ⚪ Opcional |
 
 ---
@@ -310,7 +311,7 @@ El job JSON incluye la **ruta absoluta** a la imagen (`image`) y dónde escribir
 ## Características (v1.5.2)
 
 - ✅ **Verificación de identidad en navegador** — cédula chilena (recomendado **celular**, cámara trasera) + liveness facial
-- ✅ **OCR de cédula en servidor** — el navegador solo guía (óvalo + líneas blancas), da feedback de luz/distancia y **captura automáticamente** al encuadrar la cédula en el marco. Python (`id_card_ocr.py`) lee RUT, apellidos, nombres y fechas con Tesseract híbrido (etiquetas + zonas + regex). Si faltan campos, complemento con Tesseract.js en el navegador. Sin Tesseract en el servidor → fallback solo en navegador.
+- ✅ **OCR de cédula en servidor** — captura **automática** al encuadrar en el marco (feedback de luz/estabilidad). Python usa **EasyOCR** (es+en) + Tesseract híbrido; fallback Tesseract.js en navegador si faltan campos.
 - ✅ **Modo debug OCR** — checkbox en ajustes del plugin; guarda `capture.jpg`, `result.json` y `ocr.log` en `{storage}/idocr_debug/` para depurar lecturas (desactivar en producción).
 - ✅ **QR del dorso** — RUN y serial leídos del código QR SIDIV (sin pasar el captcha del Registro Civil)
 - ✅ **Campo RUT en perfil** — detecta existente (no duplica), crea si falta, compara y sincroniza desde cédula
