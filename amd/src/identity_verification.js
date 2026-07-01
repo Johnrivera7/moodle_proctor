@@ -31,7 +31,8 @@ define([
     var FIRST_SCAN_DELAY = 2000;
     var autoCaptureCount = 0;
     var autoCaptureDone = false;
-    var AUTO_CAPTURE_STABLE_TICKS = 5;
+    var AUTO_CAPTURE_STABLE_TICKS = 3;
+    var GUIDE_TICK_MS = 450;
 
     var LIVENESS_STEPS = [
         {key: 'center', minRatio: 0.18, maxRatio: 0.55},
@@ -280,13 +281,25 @@ define([
                 return;
             }
             var cardRect = IdCardDetect.renderGuides(video, overlay);
-            if (initConfig.serverocr && !autoCaptureDone) {
+            if (!autoCaptureDone) {
                 maybeAutoCapture(strings);
             }
             return cardRect;
         }
         tick();
-        guideTimer = window.setInterval(tick, 600);
+        guideTimer = window.setInterval(tick, GUIDE_TICK_MS);
+    }
+
+    function triggerAutoCapture(strings) {
+        autoCaptureDone = true;
+        autoCaptureCount = 0;
+        $('#proctor-id-camera-wrap').addClass('proctor-scan-success');
+        stopGuideLoop();
+        if (initConfig.serverocr) {
+            captureIdAndServerOcr(strings);
+        } else {
+            captureIdAndOcr(strings);
+        }
     }
 
     function maybeAutoCapture(strings) {
@@ -303,11 +316,7 @@ define([
         }
 
         if (autoCaptureCount >= AUTO_CAPTURE_STABLE_TICKS) {
-            autoCaptureDone = true;
-            autoCaptureCount = 0;
-            $('#proctor-id-camera-wrap').addClass('proctor-scan-success');
-            stopGuideLoop();
-            captureIdAndServerOcr(strings);
+            triggerAutoCapture(strings);
         }
     }
 
@@ -409,9 +418,12 @@ define([
             // Server-side OCR: only guide the user, capture happens on button click.
             $('#proctor-id-hint').text(strings[39]);
             $('#proctor-live-status').text('').removeClass('text-primary text-warning text-success');
-            return startCamera(video, 'environment').then(function() {
-                startGuideLoop(strings);
-            }).catch(function(err) {
+        return startCamera(video, 'environment').then(function() {
+            startGuideLoop(strings);
+            if (!initConfig.serverocr) {
+                ensureOcrWarmup(strings);
+            }
+        }).catch(function(err) {
                 stopGuideLoop();
                 $('#proctor-live-status').text('');
                 showCameraError(strings, err, 'intro');

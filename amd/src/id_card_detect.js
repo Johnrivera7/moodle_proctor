@@ -282,18 +282,18 @@ define([], function() {
 
         var hint = 'hold';
         var ready = false;
+        var contentRatio = (count - dark) / count;
 
-        if (brightness < 65) {
+        // Cédula chilena = documento claro; lightRatio alto es normal, no es “demasiada luz”.
+        if (brightness < 48) {
             hint = 'dark';
-        } else if (brightness > 215 || lightRatio > 0.92) {
+        } else if (brightness > 252 && lightRatio > 0.97) {
             hint = 'bright';
-        } else if (lightRatio < 0.22) {
+        } else if (contentRatio < 0.18) {
             hint = 'closer';
-        } else if (lightRatio > 0.88 && sharpness < 8) {
-            hint = 'farther';
-        } else if (sharpness < 6) {
+        } else if (sharpness < 2.0) {
             hint = 'blur';
-        } else if (lightRatio >= 0.28 && lightRatio <= 0.82 && brightness >= 75 && brightness <= 200) {
+        } else if (brightness >= 55 && contentRatio >= 0.22) {
             hint = 'hold';
             ready = true;
         } else {
@@ -305,6 +305,7 @@ define([], function() {
             hint: hint,
             brightness: Math.round(brightness),
             lightRatio: lightRatio,
+            contentRatio: contentRatio,
             sharpness: Math.round(sharpness * 10) / 10
         };
     }

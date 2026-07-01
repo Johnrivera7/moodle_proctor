@@ -334,6 +334,9 @@ $string['install_check_ok'] = 'OK';
 $string['tesseract_ready'] = 'Tesseract OCR listo ({$a->version}) con idioma español (spa).';
 $string['tesseract_nospa'] = 'Tesseract instalado pero falta el idioma español. Instale: apt install tesseract-ocr-spa';
 $string['tesseract_missing'] = 'Tesseract no encontrado. La lectura de cédula usará el navegador. Para OCR en servidor: apt install tesseract-ocr tesseract-ocr-spa';
+$string['install_check_easyocr'] = 'EasyOCR (lectura de cédula con deep learning)';
+$string['easyocr_ready'] = 'EasyOCR listo en el venv Python (idiomas es+en).';
+$string['easyocr_pending'] = 'Pendiente — se instala con pip al primer OCR o al pulsar «Probar Python» (requiere ~500 MB y descarga de modelos).';
 
 $string['sandbox_menu'] = 'Sandbox proctoring (prueba)';
 $string['sandbox_title'] = 'Sandbox de proctoring';

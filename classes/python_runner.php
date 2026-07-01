@@ -189,8 +189,28 @@ class python_runner {
         if (!function_exists('proc_open')) {
             return false;
         }
+        if (self::venv_has_easyocr()) {
+            return true;
+        }
         $tess = self::tesseract_status();
         return $tess['ok'] && $tess['hasspa'];
+    }
+
+    /**
+     * Whether EasyOCR imports in the venv.
+     *
+     * @return bool
+     */
+    public static function venv_has_easyocr(): bool {
+        if (!self::venv_python_exists()) {
+            return false;
+        }
+        $result = self::run_process(
+            [self::venv_python_binary(), '-c', 'import easyocr'],
+            self::python_dir(),
+            60
+        );
+        return $result['success'];
     }
 
     /**
@@ -206,7 +226,7 @@ class python_runner {
         if (!$venv['ok']) {
             return $venv;
         }
-        if (self::venv_has_pytesseract()) {
+        if (self::venv_has_pytesseract() || self::venv_has_easyocr()) {
             return ['ok' => true, 'message' => 'ok'];
         }
         if (!function_exists('proc_open')) {
@@ -217,10 +237,10 @@ class python_runner {
         $install = self::run_process(
             [self::venv_python_binary(), '-m', 'pip', 'install', '--no-cache-dir', '-r', $reqfile],
             self::python_dir(),
-            600
+            1200
         );
 
-        if (self::venv_has_pytesseract()) {
+        if (self::venv_has_pytesseract() || self::venv_has_easyocr()) {
             return ['ok' => true, 'message' => 'ok'];
         }
         return [
@@ -271,12 +291,19 @@ class python_runner {
             $command[] = 'debug';
         }
 
-        $envextra = $debug ? ['PROCTOR_OCR_DEBUG' => '1'] : [];
+        $envextra = [];
+        if ($debug) {
+            $envextra['PROCTOR_OCR_DEBUG'] = '1';
+        }
+        $models = rtrim($normbase, '/') . '/easyocr_models';
+        if (is_dir($models) || @mkdir($models, 0770, true)) {
+            $envextra['PROCTOR_EASYOCR_MODELS'] = $models;
+        }
 
         $result = self::run_process(
             $command,
             self::python_dir(),
-            self::get_timeout(),
+            max(self::get_timeout(), 180),
             $envextra
         );
 
