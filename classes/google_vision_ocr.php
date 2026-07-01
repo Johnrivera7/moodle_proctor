@@ -83,14 +83,62 @@ class google_vision_ocr {
             return $fail;
         }
 
-        return self::parse_image_binary($binary);
+        return self::parse_image_binary($binary, true);
+    }
+
+    /**
+     * Verify API key and outbound HTTPS with a minimal image (no text required).
+     *
+     * @return array{ok: bool, httpcode: int, error: string, latency_ms: int, endpoint: string}
+     */
+    public static function verify_api_access(): array {
+        $endpoint = self::api_base_url();
+        $fail = [
+            'ok' => false,
+            'httpcode' => 0,
+            'error' => '',
+            'latency_ms' => 0,
+            'endpoint' => $endpoint,
+        ];
+
+        if (!self::is_configured()) {
+            $fail['error'] = get_string('googlevision_not_configured', 'local_moodle_proctor');
+            return $fail;
+        }
+
+        // Minimal valid 1×1 JPEG accepted by Vision API.
+        $binary = base64_decode(
+            '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDABALDA4MChAODQ4SERATGCgaGBoWBwcKCj0dJy0/Pzk8QEB0dFRQUWpiY3N0d3eBh4mGk'
+            . '5ycnZ+fn5eXn6ChoqKkpL//2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgo'
+            . 'KCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAAAv/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUEQEAA'
+            . 'AAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCwAB//2Q==',
+            true
+        );
+        if ($binary === false) {
+            $fail['error'] = 'internal test image error';
+            return $fail;
+        }
+
+        $start = microtime(true);
+        $result = self::parse_image_binary($binary, false);
+        $fail['latency_ms'] = (int) round((microtime(true) - $start) * 1000);
+        $fail['httpcode'] = $result['httpcode'];
+
+        if ($result['httpcode'] >= 200 && $result['httpcode'] < 300) {
+            $fail['ok'] = true;
+            return $fail;
+        }
+
+        $fail['error'] = $result['error'] !== '' ? $result['error'] : ('HTTP ' . $result['httpcode']);
+        return $fail;
     }
 
     /**
      * @param string $binary Raw image bytes.
+     * @param bool $requiretext When false, HTTP 2xx without text counts as success (API ping).
      * @return array{success: bool, data: array, error: string, rawtext: string, httpcode: int}
      */
-    public static function parse_image_binary(string $binary): array {
+    public static function parse_image_binary(string $binary, bool $requiretext = true): array {
         $fail = [
             'success' => false,
             'data' => [],
@@ -147,9 +195,19 @@ class google_vision_ocr {
         $text = self::extract_text_from_response($json);
         $fail['rawtext'] = $text;
 
-        if ($text === '') {
+        if ($text === '' && $requiretext) {
             $fail['error'] = get_string('googlevision_no_text', 'local_moodle_proctor');
             return $fail;
+        }
+
+        if ($text === '') {
+            return [
+                'success' => true,
+                'data' => [],
+                'error' => '',
+                'rawtext' => '',
+                'httpcode' => $httpcode,
+            ];
         }
 
         $parsed = id_card_parser::parse_text($text);
