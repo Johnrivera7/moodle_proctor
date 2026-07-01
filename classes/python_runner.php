@@ -303,7 +303,7 @@ class python_runner {
         $result = self::run_process(
             $command,
             self::python_dir(),
-            max(self::get_timeout(), 180),
+            max(self::get_timeout(), 600),
             $envextra
         );
 
@@ -625,7 +625,7 @@ class python_runner {
     }
 
     /**
-     * Bootstrap venv and verify OpenCV import (admin diagnostic).
+     * Bootstrap venv, verify OpenCV, and install OCR deps (EasyOCR / pytesseract) if missing.
      *
      * @return array{ok: bool, message: string, detail: string}
      */
@@ -650,12 +650,54 @@ class python_runner {
             ];
         }
 
+        $opencvversion = trim($result['stdout']);
+        $detaillines = [self::venv_dir()];
+
+        $ocrdeps = self::ensure_id_ocr_deps();
+        if (self::venv_has_easyocr()) {
+            $detaillines[] = get_string('easyocr_ready', 'local_moodle_proctor');
+            $message = get_string('python_diagnostic_ok_easyocr', 'local_moodle_proctor', (object) [
+                'version' => $opencvversion,
+            ]);
+        } else if ($ocrdeps['ok'] && self::venv_has_pytesseract()) {
+            $detaillines[] = get_string('python_diagnostic_pytesseract_only', 'local_moodle_proctor');
+            $message = get_string('python_diagnostic_ok', 'local_moodle_proctor', (object) [
+                'version' => $opencvversion,
+            ]);
+        } else if (!$ocrdeps['ok']) {
+            $detaillines[] = get_string('python_diagnostic_easyocr_failed', 'local_moodle_proctor', (object) [
+                'error' => $ocrdeps['message'],
+            ]);
+            $tess = self::tesseract_status();
+            if ($tess['ok'] && $tess['hasspa']) {
+                $message = get_string('python_diagnostic_ok_tesseract_fallback', 'local_moodle_proctor', (object) [
+                    'version' => $opencvversion,
+                ]);
+            } else {
+                return [
+                    'ok' => false,
+                    'message' => get_string('python_diagnostic_easyocr_failed_short', 'local_moodle_proctor'),
+                    'detail' => implode("\n", $detaillines),
+                ];
+            }
+        } else {
+            $detaillines[] = get_string('easyocr_pending', 'local_moodle_proctor');
+            $message = get_string('python_diagnostic_ok', 'local_moodle_proctor', (object) [
+                'version' => $opencvversion,
+            ]);
+        }
+
+        $tess = self::tesseract_status();
+        if ($tess['ok'] && $tess['hasspa']) {
+            $detaillines[] = get_string('tesseract_ready', 'local_moodle_proctor', (object) [
+                'version' => s($tess['version']),
+            ]);
+        }
+
         return [
             'ok' => true,
-            'message' => get_string('python_diagnostic_ok', 'local_moodle_proctor', (object) [
-                'version' => trim($result['stdout']),
-            ]),
-            'detail' => self::venv_dir(),
+            'message' => $message,
+            'detail' => implode("\n", $detaillines),
         ];
     }
 

@@ -46,6 +46,10 @@
 }
 
 .proctor-id-camera-wrap.proctor-frame-ready .proctor-id-frame {
+    border-color: rgba(255, 255, 255, 0.95);
+}
+
+.proctor-id-camera-wrap.proctor-scanning .proctor-id-frame {
     border-color: rgba(72, 220, 120, 0.95);
     box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45), 0 0 12px rgba(72, 220, 120, 0.45);
 }

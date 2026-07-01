@@ -231,7 +231,7 @@ define([], function() {
      * @returns {{ready: boolean, hint: string, brightness: number, lightRatio: number, sharpness: number}}
      */
     function analyzeFrameQuality(videoEl, frameEl) {
-        var fail = {ready: false, hint: 'wait', brightness: 0, lightRatio: 0, sharpness: 0};
+        var fail = {ready: false, hint: 'wait', brightness: 0, lightRatio: 0, sharpness: 0, contentRatio: 0};
         if (!videoEl || !videoEl.videoWidth || !frameEl) {
             return fail;
         }
@@ -250,50 +250,71 @@ define([], function() {
         var dark = 0;
         var count = d.length / 4;
         var grays = [];
+        var sumSq = 0;
 
         for (i = 0; i < d.length; i += 4) {
             lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
             grays.push(lum);
             sum += lum;
+            sumSq += lum * lum;
             if (lum > 125) {
                 light++;
             }
-            if (lum < 45) {
+            if (lum < 55) {
                 dark++;
             }
         }
 
         var brightness = sum / count;
         var lightRatio = light / count;
+        var darkRatio = dark / count;
+        var variance = Math.max(0, (sumSq / count) - (brightness * brightness));
+        var stdDev = Math.sqrt(variance);
         var sharpness = 0;
+        var edgeHits = 0;
         var w = canvas.width;
         var h = canvas.height;
         var gx;
         var gy;
+        var lap;
+        var inner = Math.max(1, (w - 2) * (h - 2));
         for (gy = 1; gy < h - 1; gy++) {
             for (gx = 1; gx < w - 1; gx++) {
                 var idx = gy * w + gx;
-                var lap = Math.abs(4 * grays[idx] - grays[idx - 1] - grays[idx + 1] -
+                lap = Math.abs(4 * grays[idx] - grays[idx - 1] - grays[idx + 1] -
                     grays[idx - w] - grays[idx + w]);
                 sharpness += lap;
+                if (lap > 18) {
+                    edgeHits++;
+                }
             }
         }
-        sharpness = sharpness / Math.max(1, (w - 2) * (h - 2));
+        sharpness = sharpness / inner;
+        var edgeRatio = edgeHits / inner;
 
         var hint = 'hold';
         var ready = false;
         var contentRatio = (count - dark) / count;
 
-        // Cédula chilena = documento claro; lightRatio alto es normal, no es “demasiada luz”.
-        if (brightness < 48) {
+        // Requiere documento con texto/foto dentro del marco (varianza + bordes), no fondo claro vacío.
+        if (brightness < 52) {
             hint = 'dark';
-        } else if (brightness > 252 && lightRatio > 0.97) {
+        } else if (brightness > 248 && lightRatio > 0.97 && stdDev < 15) {
             hint = 'bright';
-        } else if (contentRatio < 0.18) {
+        } else if (darkRatio < 0.05 || contentRatio < 0.45) {
             hint = 'closer';
-        } else if (sharpness < 2.0) {
+        } else if (stdDev < 20 || edgeRatio < 0.055) {
+            hint = 'closer';
+        } else if (sharpness < 3.8) {
             hint = 'blur';
-        } else if (brightness >= 55 && contentRatio >= 0.22) {
+        } else if (darkRatio > 0.42) {
+            hint = 'dark';
+        } else if (
+            brightness >= 58 && brightness <= 238 &&
+            darkRatio >= 0.06 && darkRatio <= 0.38 &&
+            stdDev >= 20 && edgeRatio >= 0.055 &&
+            sharpness >= 3.8
+        ) {
             hint = 'hold';
             ready = true;
         } else {
@@ -306,6 +327,9 @@ define([], function() {
             brightness: Math.round(brightness),
             lightRatio: lightRatio,
             contentRatio: contentRatio,
+            darkRatio: darkRatio,
+            stdDev: Math.round(stdDev * 10) / 10,
+            edgeRatio: edgeRatio,
             sharpness: Math.round(sharpness * 10) / 10
         };
     }
@@ -325,7 +349,8 @@ define([], function() {
         }
 
         var frameEl = document.querySelector('.proctor-id-frame');
-        var cardRect = resolveCardRect(videoEl, frameEl);
+        // Guías fijas sobre el marco blanco — sin detección en vivo (evita saltos y verde prematuro).
+        var cardRect = fallbackFrameRect(videoEl, frameEl);
         var mapping = getCoverMapping(videoEl);
         var key;
 
@@ -335,14 +360,6 @@ define([], function() {
         var cardTop = mapping.offsetY + cardRect.y * mapping.renderH;
         var cardW = cardRect.w * mapping.renderW;
         var cardH = cardRect.h * mapping.renderH;
-
-        var box = document.createElement('div');
-        box.className = 'proctor-detected-card' + (cardRect.detected ? ' proctor-detected-card-live' : '');
-        box.style.left = (cardLeft / mapping.rect.width * 100) + '%';
-        box.style.top = (cardTop / mapping.rect.height * 100) + '%';
-        box.style.width = (cardW / mapping.rect.width * 100) + '%';
-        box.style.height = (cardH / mapping.rect.height * 100) + '%';
-        overlayEl.appendChild(box);
 
         for (key in CARD_LAYOUT) {
             if (!CARD_LAYOUT.hasOwnProperty(key)) {
