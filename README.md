@@ -310,7 +310,8 @@ El job JSON incluye la **ruta absoluta** a la imagen (`image`) y dónde escribir
 ## Características (v1.5.2)
 
 - ✅ **Verificación de identidad en navegador** — cédula chilena (recomendado **celular**, cámara trasera) + liveness facial
-- ✅ **OCR de cédula en servidor** — el navegador solo guía (óvalo + líneas) y captura una foto; el OCR lo hace Python con Tesseract (`tesseract-ocr-spa`). Lee RUT, apellidos, nombres y fechas con mucha mejor precisión que en el móvil. Si Tesseract no está instalado, **fallback automático** a Tesseract.js en el navegador.
+- ✅ **OCR de cédula en servidor** — el navegador solo guía (óvalo + líneas blancas), da feedback de luz/distancia y **captura automáticamente** al encuadrar la cédula en el marco. Python (`id_card_ocr.py`) lee RUT, apellidos, nombres y fechas con Tesseract híbrido (etiquetas + zonas + regex). Si faltan campos, complemento con Tesseract.js en el navegador. Sin Tesseract en el servidor → fallback solo en navegador.
+- ✅ **Modo debug OCR** — checkbox en ajustes del plugin; guarda `capture.jpg`, `result.json` y `ocr.log` en `{storage}/idocr_debug/` para depurar lecturas (desactivar en producción).
 - ✅ **QR del dorso** — RUN y serial leídos del código QR SIDIV (sin pasar el captcha del Registro Civil)
 - ✅ **Campo RUT en perfil** — detecta existente (no duplica), crea si falta, compara y sincroniza desde cédula
 - ✅ **Alertas en vivo** — banner al estudiante con miniatura y cajas faciales (2 rostros, identidad, pestaña, copiar)
@@ -409,7 +410,9 @@ flowchart LR
     S5 --> S6[Perfil Moodle + enrollments/ en disco]
 ```
 
-> El OCR de cédula se ejecuta en el servidor (`python/id_card_ocr.py` vía `proc_open`, mismo venv que el análisis facial). El navegador solo muestra las guías (óvalo del rostro + líneas blancas sobre cada campo) y envía una sola foto. Requiere `apt install tesseract-ocr tesseract-ocr-spa`; sin ello, cae automáticamente al OCR en navegador (Tesseract.js).
+> El OCR de cédula se ejecuta en el servidor (`python/id_card_ocr.py` vía `proc_open`, mismo venv que el análisis facial). El navegador muestra guías (óvalo del rostro + líneas), analiza luz/nitidez del marco blanco y captura solo cuando el encuadre es estable (~3 s). Requiere `apt install tesseract-ocr tesseract-ocr-spa`; el checklist de instalación lo verifica.
+>
+> **Depuración OCR:** en ajustes del plugin, active *Guardar capturas OCR de cédula (depuración)*. Cada intento deja archivos en `{storage}/idocr_debug/{userid}/capture_*/` (`capture.jpg`, `result.json`, `ocr.log`). La ruta `{storage}` es la configurada en *Ruta de almacenamiento* del plugin.
 
 ---
 
