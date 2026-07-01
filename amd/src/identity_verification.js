@@ -484,7 +484,9 @@ define([
             }
         }])[0].then(function(resp) {
             if (!resp || !resp.success) {
-                throw new Error((resp && resp.error) || 'server ocr failed');
+                var err = new Error((resp && resp.error) || 'server ocr failed');
+                err.code = (resp && resp.errorcode) ? resp.errorcode : '';
+                throw err;
             }
             return buildResultFromServer(resp);
         });
@@ -850,6 +852,14 @@ define([
             }
         }).catch(function(err) {
             setCameraLoading(false);
+            if (err && err.code === 'vision_limit_exceeded') {
+                $('#proctor-ocr-loading').addClass('d-none');
+                $('#proctor-ocr-form').removeClass('d-none');
+                Notification.addNotification({message: err.message, type: 'error'});
+                $('#proctor-ocr-feedback').text(err.message).addClass('text-danger')
+                    .removeClass('text-success text-warning');
+                return;
+            }
             var timeoutMsg = strings[47] || strings[13];
             var isTimeout = err && (
                 (err.message && /504|timeout|timed out/i.test(err.message)) ||

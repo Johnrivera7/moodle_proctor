@@ -6,6 +6,8 @@ use local_moodle_proctor\python_runner;
 require_login();
 require_capability('local/moodle_proctor:manage', context_system::instance());
 
+@set_time_limit(1260);
+
 $PAGE->set_url(new moodle_url('/local/moodle_proctor/python_test.php'));
 $PAGE->set_context(context_system::instance());
 $PAGE->set_title(get_string('python_test_heading', 'local_moodle_proctor'));

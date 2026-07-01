@@ -3,6 +3,7 @@ require_once(__DIR__ . '/../../config.php');
 require_once(__DIR__ . '/lib.php');
 
 use local_moodle_proctor\google_vision_ocr;
+use local_moodle_proctor\ocr_usage_manager;
 
 require_login();
 $context = context_system::instance();
@@ -15,34 +16,57 @@ $PAGE->set_context($context);
 $PAGE->set_title(get_string('vision_test_heading', 'local_moodle_proctor'));
 $PAGE->set_heading(get_string('vision_test_heading', 'local_moodle_proctor'));
 
+$fieldlabels = ocr_usage_manager::parsed_field_labels();
+$strings = [
+    'ok' => get_string('vision_test_ocr_ok', 'local_moodle_proctor', (object) ['http' => 200]),
+    'failed' => get_string('identity_data_read_failed', 'local_moodle_proctor'),
+    'cameraerror' => get_string('identity_camera_error', 'local_moodle_proctor'),
+    'yes' => get_string('yes'),
+    'no' => get_string('no'),
+];
+$PAGE->requires->js_call_amd('local_moodle_proctor/vision_test', 'init', [$strings, $fieldlabels]);
+
 echo $OUTPUT->header();
 
 $config = local_moodle_proctor_get_config();
 $status = google_vision_ocr::status();
-$endpoint = google_vision_ocr::api_base_url();
+$summary = ocr_usage_manager::usage_summary();
 $key = google_vision_ocr::api_key();
 $keyhint = $key !== '' ? (substr($key, 0, 8) . '…') : get_string('vision_test_no_key', 'local_moodle_proctor');
 
 echo $OUTPUT->heading(get_string('vision_test_config', 'local_moodle_proctor'), 4);
-
-$configrows = [
-    get_string('settings_enablegooglevision', 'local_moodle_proctor') => !empty($config->enablegooglevision)
-        ? get_string('yes') : get_string('no'),
-    get_string('settings_googlevisionregion', 'local_moodle_proctor') => $endpoint,
-    get_string('vision_test_key_hint', 'local_moodle_proctor') => s($keyhint),
-    get_string('settings_googlevision_status', 'local_moodle_proctor') => $status['detail'],
-];
 $configtable = new html_table();
 $configtable->attributes['class'] = 'generaltable w-auto';
-foreach ($configrows as $label => $value) {
-    $row = new html_table_row();
-    $row->cells = [
-        new html_table_cell($label),
-        new html_table_cell($value),
-    ];
+$configrows = [
+    [get_string('settings_enablegooglevision', 'local_moodle_proctor'), !empty($config->enablegooglevision) ? get_string('yes') : get_string('no')],
+    [get_string('settings_googlevisionregion', 'local_moodle_proctor'), google_vision_ocr::api_base_url()],
+    [get_string('vision_test_key_hint', 'local_moodle_proctor'), s($keyhint)],
+    [get_string('ocr_report_usage', 'local_moodle_proctor'), get_string('ocr_report_usage_detail', 'local_moodle_proctor', (object) [
+        'used' => $summary->used,
+        'limit' => $summary->limit,
+        'remaining' => $summary->remaining ?? '∞',
+        'month' => $summary->monthlabel,
+        'percent' => $summary->percent,
+    ])],
+];
+foreach ($configrows as $row) {
     $configtable->data[] = $row;
 }
 echo html_writer::table($configtable);
+
+echo html_writer::div(
+    html_writer::link(
+        new moodle_url('/local/moodle_proctor/ocr_report.php'),
+        get_string('ocr_report_title', 'local_moodle_proctor'),
+        ['class' => 'btn btn-outline-secondary btn-sm me-2']
+    ) .
+    html_writer::link(
+        new moodle_url('/admin/settings.php', ['section' => 'local_moodle_proctor_settings']),
+        get_string('settings_install', 'local_moodle_proctor'),
+        ['class' => 'btn btn-outline-secondary btn-sm']
+    ),
+    'mb-3'
+);
 
 if (!$status['ok']) {
     echo $OUTPUT->notification(get_string('vision_test_not_ready', 'local_moodle_proctor'), 'warning');
@@ -65,85 +89,6 @@ if ($action === 'ping' && confirm_sesskey()) {
     echo $OUTPUT->notification($msg, $type);
 }
 
-if (!empty($_FILES['idphoto']['tmp_name']) && is_uploaded_file($_FILES['idphoto']['tmp_name']) && confirm_sesskey()) {
-    echo $OUTPUT->heading(get_string('vision_test_upload_result', 'local_moodle_proctor'), 4);
-
-    $maxbytes = 8 * 1024 * 1024;
-    $size = (int) ($_FILES['idphoto']['size'] ?? 0);
-    $tmp = $_FILES['idphoto']['tmp_name'];
-    $error = '';
-
-    if ($size <= 0 || $size > $maxbytes) {
-        $error = get_string('vision_test_upload_size', 'local_moodle_proctor');
-    } else {
-        $finfo = finfo_open(FILEINFO_MIME_TYPE);
-        $mime = $finfo ? finfo_file($finfo, $tmp) : '';
-        if ($finfo) {
-            finfo_close($finfo);
-        }
-        $allowed = ['image/jpeg', 'image/png', 'image/jpg'];
-        if (!in_array($mime, $allowed, true)) {
-            $error = get_string('vision_test_upload_mime', 'local_moodle_proctor', s($mime));
-        }
-    }
-
-    if ($error !== '') {
-        echo $OUTPUT->notification($error, 'error');
-    } else {
-        $result = google_vision_ocr::parse_id_card_file($tmp);
-        $type = $result['success'] ? 'success' : 'error';
-        $summary = $result['success']
-            ? get_string('vision_test_ocr_ok', 'local_moodle_proctor', (object) ['http' => $result['httpcode']])
-            : get_string('vision_test_ocr_fail', 'local_moodle_proctor', (object) [
-                'http' => $result['httpcode'],
-                'error' => $result['error'],
-            ]);
-        echo $OUTPUT->notification($summary, $type);
-
-        if ($result['success'] && !empty($result['data'])) {
-            $data = $result['data'];
-            $fieldtable = new html_table();
-            $fieldtable->head = [
-                get_string('vision_test_field', 'local_moodle_proctor'),
-                get_string('vision_test_value', 'local_moodle_proctor'),
-            ];
-            $fieldtable->attributes['class'] = 'generaltable';
-            $fields = [
-                'rutdisplay' => get_string('identity_ocr_rut_label', 'local_moodle_proctor'),
-                'apellidos' => get_string('identity_zone_apellidos', 'local_moodle_proctor'),
-                'nombres' => get_string('identity_zone_nombres', 'local_moodle_proctor'),
-                'birthdate' => get_string('identity_zone_fechanac', 'local_moodle_proctor'),
-                'nacionalidad' => get_string('identity_zone_nacionalidad', 'local_moodle_proctor'),
-                'sexo' => get_string('identity_zone_sexo', 'local_moodle_proctor'),
-            ];
-            foreach ($fields as $key => $label) {
-                $val = trim((string) ($data[$key] ?? ''));
-                if ($val === '') {
-                    continue;
-                }
-                $row = new html_table_row();
-                $row->cells = [new html_table_cell($label), new html_table_cell(s($val))];
-                $fieldtable->data[] = $row;
-            }
-            if (!empty($fieldtable->data)) {
-                echo html_writer::tag('p', get_string('vision_test_parsed_fields', 'local_moodle_proctor'));
-                echo html_writer::table($fieldtable);
-            } else {
-                echo $OUTPUT->notification(get_string('vision_test_no_fields', 'local_moodle_proctor'), 'info');
-            }
-        }
-
-        if (!empty($result['rawtext'])) {
-            $preview = $result['rawtext'];
-            if (core_text::strlen($preview) > 4000) {
-                $preview = core_text::substr($preview, 0, 4000) . '…';
-            }
-            echo html_writer::tag('p', get_string('vision_test_rawtext', 'local_moodle_proctor'));
-            echo html_writer::tag('pre', s($preview), ['class' => 'p-3 bg-light border rounded small']);
-        }
-    }
-}
-
 echo $OUTPUT->heading(get_string('vision_test_actions', 'local_moodle_proctor'), 4);
 
 echo html_writer::start_tag('form', [
@@ -160,37 +105,66 @@ echo html_writer::empty_tag('input', [
 ]);
 echo html_writer::end_tag('form');
 
-echo html_writer::start_tag('form', [
-    'method' => 'post',
-    'enctype' => 'multipart/form-data',
-    'action' => (new moodle_url('/local/moodle_proctor/vision_test.php'))->out(false),
-    'class' => 'mb-4',
-]);
-echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
 echo html_writer::tag('p', get_string('vision_test_upload_desc', 'local_moodle_proctor'));
+echo html_writer::tag('p', get_string('vision_test_base64_note', 'local_moodle_proctor'), ['class' => 'text-muted small']);
+
+echo html_writer::start_div('row mb-3');
+echo html_writer::start_div('col-md-6');
+echo html_writer::tag('video', '', [
+    'id' => 'proctor-vision-video',
+    'class' => 'w-100 border rounded bg-dark',
+    'playsinline' => 'playsinline',
+    'autoplay' => 'autoplay',
+    'muted' => 'muted',
+]);
+echo html_writer::start_div('mt-2');
+echo html_writer::tag('button', get_string('vision_test_start_camera', 'local_moodle_proctor'), [
+    'type' => 'button',
+    'class' => 'btn btn-secondary me-1',
+    'id' => 'proctor-vision-start-cam',
+]);
+echo html_writer::tag('button', get_string('vision_test_stop_camera', 'local_moodle_proctor'), [
+    'type' => 'button',
+    'class' => 'btn btn-outline-secondary me-1',
+    'id' => 'proctor-vision-stop-cam',
+]);
+echo html_writer::tag('button', get_string('vision_test_capture_camera', 'local_moodle_proctor'), [
+    'type' => 'button',
+    'class' => 'btn btn-primary',
+    'id' => 'proctor-vision-capture',
+]);
+echo html_writer::end_div();
+echo html_writer::end_div();
+
+echo html_writer::start_div('col-md-6');
+echo html_writer::empty_tag('img', [
+    'id' => 'proctor-vision-preview',
+    'class' => 'w-100 border rounded d-none',
+    'alt' => 'preview',
+]);
 echo html_writer::empty_tag('input', [
     'type' => 'file',
-    'name' => 'idphoto',
+    'id' => 'proctor-vision-file',
     'accept' => 'image/jpeg,image/png',
-    'class' => 'form-control mb-2',
-    'required' => 'required',
+    'class' => 'form-control mt-2',
 ]);
-echo html_writer::empty_tag('input', [
-    'type' => 'submit',
-    'class' => 'btn btn-primary',
-    'value' => get_string('vision_test_upload_button', 'local_moodle_proctor'),
-]);
-echo html_writer::end_tag('form');
+echo html_writer::end_div();
+echo html_writer::end_div();
 
-echo html_writer::tag('p', get_string('vision_test_help', 'local_moodle_proctor'));
+echo html_writer::div('', 'alert alert-info d-none', ['id' => 'proctor-vision-usage-live']);
+
+echo html_writer::start_div('d-none', ['id' => 'proctor-vision-result']);
+echo html_writer::tag('h4', get_string('vision_test_upload_result', 'local_moodle_proctor'));
+echo html_writer::div('', '', ['data-role' => 'fields']);
+echo html_writer::tag('p', get_string('vision_test_rawtext', 'local_moodle_proctor'));
+echo html_writer::tag('pre', '', ['data-role' => 'raw', 'class' => 'p-3 bg-light border rounded small d-none']);
 echo html_writer::link(
-    new moodle_url('/admin/settings.php', ['section' => 'local_moodle_proctor_settings']),
-    get_string('settings_install', 'local_moodle_proctor')
+    '#',
+    get_string('ocr_report_view', 'local_moodle_proctor'),
+    ['data-role' => 'detail', 'class' => 'btn btn-sm btn-secondary d-none']
 );
-echo ' | ';
-echo html_writer::link(
-    new moodle_url('/local/moodle_proctor/enrollment.php'),
-    get_string('vision_test_enrollment_link', 'local_moodle_proctor')
-);
+echo html_writer::end_div();
+
+echo html_writer::tag('p', get_string('vision_test_help', 'local_moodle_proctor'), ['class' => 'mt-4']);
 
 echo $OUTPUT->footer();

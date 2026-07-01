@@ -42,6 +42,7 @@ class id_card_parser {
         $nombres = $label['nombres'];
         $fullname = trim($apellidos . ' ' . $nombres);
         $dates = self::find_dates($fulltext);
+        $numdoc = self::pick($label['numdoc'], self::extract_document_number($fulltext));
 
         return [
             'rut' => $rut,
@@ -49,13 +50,13 @@ class id_card_parser {
             'rutvalid' => $rut !== '' && rut_helper::validate($rut),
             'apellidos' => $apellidos,
             'nombres' => $nombres,
-            'fullname' => $fullname,
+            'fullname' => $fullname !== '' ? $fullname : trim($nombres),
             'birthdate' => self::pick($label['birthdate'], $dates[0] ?? ''),
             'nacionalidad' => $label['nacionalidad'],
             'sexo' => $label['sexo'],
-            'numdoc' => $label['numdoc'],
-            'fechaemision' => $label['fechaemision'],
-            'fechavenc' => $label['fechavenc'],
+            'numdoc' => $numdoc,
+            'fechaemision' => self::pick($label['fechaemision'], $dates[1] ?? ''),
+            'fechavenc' => self::pick($label['fechavenc'], $dates[2] ?? ''),
         ];
     }
 
@@ -75,6 +76,23 @@ class id_card_parser {
             $top += 20;
         }
         return $lines;
+    }
+
+    /**
+     * @param string $text
+     * @return string
+     */
+    protected static function extract_document_number(string $text): string {
+        if (preg_match('/\d{1,2}\s*(?:' . self::MONTHS . ')[A-Z]*\s*\d{4}\s+([\d\.]{8,15})/u', mb_strtoupper($text, 'UTF-8'), $m)) {
+            $digits = preg_replace('/[^0-9]/', '', $m[1]);
+            if (strlen($digits) >= 8) {
+                return $digits;
+            }
+        }
+        if (preg_match('/\b(\d{3}\.\d{3}\.\d{3})\b/u', $text, $m)) {
+            return preg_replace('/[^0-9]/', '', $m[1]);
+        }
+        return '';
     }
 
     /**
@@ -123,24 +141,35 @@ class id_card_parser {
      * @return array<string, string>
      */
     protected static function parse_from_labels(array $lines): array {
-        $apellidos = self::clean_letters(self::value_after($lines, ['APELLIDOS', 'APELLIDO'], 1), 2);
-        $nombres = self::clean_letters(self::value_after($lines, ['NOMBRES', 'NOMBRE'], 1), 2);
+        $apellidos = self::clean_letters(self::value_after($lines, ['APELLIDOS', 'APELLIDO'], 2), 3);
+        $nombres = self::clean_letters(self::value_after($lines, ['NOMBRES', 'NOMBRE'], 2), 4);
         $natline = self::value_after($lines, ['NACIONALIDAD'], 1);
         $nacionalidad = self::clean_letters($natline, 2);
         $sexo = '';
-        if (preg_match('/\b([MF])\b/u', mb_strtoupper($natline, 'UTF-8'), $sm)) {
+        $sexoline = self::value_after($lines, ['SEXO'], 1);
+        if (preg_match('/\b([MF])\b/u', mb_strtoupper($sexoline, 'UTF-8'), $sm)) {
+            $sexo = $sm[1];
+        }
+        if ($sexo === '' && preg_match('/\b([MF])\b/u', mb_strtoupper($natline, 'UTF-8'), $sm)) {
             $sexo = $sm[1];
         }
         if (preg_match('/\s[MF]$/u', $nacionalidad)) {
             $nacionalidad = trim(mb_substr($nacionalidad, 0, -2));
         }
-        $birthline = self::value_after($lines, ['NACIMIENTO'], 1);
+        $birthline = self::value_after($lines, ['NACIMIENTO'], 2);
         $birthdates = self::find_dates($birthline);
         $birthdate = $birthdates[0] ?? '';
         $numdoc = '';
-        $digits = preg_replace('/[^0-9]/', '', str_replace(['O', 'o'], '0', $birthline));
+        $docline = self::value_after($lines, ['DOCUMENTO', 'NÚMERO DOCUMENTO', 'NUMERO DOCUMENTO'], 1);
+        $digits = preg_replace('/[^0-9]/', '', str_replace(['O', 'o'], '0', $docline));
         if ($digits !== '' && preg_match('/\d{8,12}/', $digits, $dm)) {
             $numdoc = $dm[0];
+        }
+        if ($numdoc === '') {
+            $digits = preg_replace('/[^0-9]/', '', str_replace(['O', 'o'], '0', $birthline));
+            if ($digits !== '' && preg_match('/\d{8,12}/', $digits, $dm)) {
+                $numdoc = $dm[0];
+            }
         }
         $emitline = self::value_after($lines, ['EMISION', 'EMISIÓN', 'EMISI'], 1);
         $emitdates = self::find_dates($emitline);

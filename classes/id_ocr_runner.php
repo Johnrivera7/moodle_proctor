@@ -31,27 +31,46 @@ class id_ocr_runner {
      * @param bool $debug Write debug artefacts when enabled.
      * @return array{success: bool, data: array, error: string, engine: string, log: string}
      */
-    public static function parse_file(string $imagepath, string $storagebase, bool $debug = false): array {
+    public static function parse_file(string $imagepath, string $storagebase, bool $debug = false, ?\stdClass $logctx = null): array {
         $fail = [
             'success' => false,
             'data' => [],
             'error' => '',
             'engine' => '',
             'log' => '',
+            'logid' => 0,
+            'rawtext' => '',
+            'errorcode' => '',
         ];
 
         $log = [];
+        $storage = null;
+        if ($logctx !== null) {
+            $storage = new storage_manager();
+        }
 
         if (google_vision_ocr::is_configured()) {
+            if ($logctx !== null) {
+                $limiterr = ocr_usage_manager::assert_can_use();
+                if ($limiterr !== '') {
+                    $fail['error'] = $limiterr;
+                    $fail['errorcode'] = 'vision_limit_exceeded';
+                    return $fail;
+                }
+            }
             $vision = google_vision_ocr::parse_id_card_file($imagepath);
             $log[] = 'google_vision: http=' . ($vision['httpcode'] ?? 0);
             if (!empty($vision['rawtext'])) {
                 $log[] = 'rawtext_length=' . strlen($vision['rawtext']);
             }
+            if ($logctx !== null && $storage !== null) {
+                $fail['logid'] = ocr_usage_manager::record_vision_call($vision, $logctx, $storage, $imagepath);
+            }
             if ($vision['success']) {
                 $fail['success'] = true;
                 $fail['data'] = $vision['data'];
                 $fail['engine'] = 'google-vision';
+                $fail['rawtext'] = (string) ($vision['rawtext'] ?? '');
                 $fail['log'] = implode("\n", $log);
                 if ($debug) {
                     $fail['log'] .= "\n\n--- OCR TEXT ---\n" . ($vision['rawtext'] ?? '');

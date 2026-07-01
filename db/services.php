@@ -79,4 +79,14 @@ $functions = [
         'loginrequired' => true,
         'capabilities' => 'local/moodle_proctor:manage',
     ],
+    'local_moodle_proctor_test_vision_ocr' => [
+        'classname' => 'local_moodle_proctor\external\test_vision_ocr',
+        'methodname' => 'execute',
+        'classpath' => '',
+        'description' => 'Admin: test Google Vision OCR with base64 image.',
+        'type' => 'write',
+        'ajax' => true,
+        'loginrequired' => true,
+        'capabilities' => 'local/moodle_proctor:manage',
+    ],
 ];
