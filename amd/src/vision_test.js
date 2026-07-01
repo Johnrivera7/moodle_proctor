@@ -93,9 +93,9 @@ define(["jquery", "core/ajax", "core/notification", "core/str"], function($, Aja
     }
 
     function runOcr(dataUrl, strings, resultBox, usageBox, preview) {
-        $("#proctor-vision-run").prop("disabled", true);
+        var btn = $("#proctor-vision-capture");
+        btn.prop("disabled", true);
         resultBox.addClass("d-none");
-        Notification.removeAll();
 
         return compressDataUrl(dataUrl, 1600, 0.88).then(function(compressed) {
             preview.attr("src", compressed).removeClass("d-none");
@@ -136,7 +136,7 @@ define(["jquery", "core/ajax", "core/notification", "core/str"], function($, Aja
                 type: "error"
             });
         }).finally(function() {
-            $("#proctor-vision-run").prop("disabled", false);
+            btn.prop("disabled", false);
         });
     }
 
