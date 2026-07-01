@@ -6,7 +6,7 @@
 [![Branch](https://img.shields.io/badge/Branch-MOODLE__52-green?style=flat-square)](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_52)
 [![Version](https://img.shields.io/badge/Version-1.5.2-informational?style=flat-square)](version.php)
 
-Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle con **verificación de identidad en el navegador** (cédula chilena + rostro), almacenamiento en disco compartido, worker Python opcional y extensión Chromium opcional.
+Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle con **verificación de identidad en el navegador** (cédula chilena + rostro), **OCR de cédula vía Google Cloud Vision** (PHP), almacenamiento en disco compartido, worker Python opcional (solo análisis facial en examen) y extensión Chromium opcional.
 
 | | |
 |---|---|
@@ -43,36 +43,41 @@ El proctoring es **automático en tiempo real**; el docente revisa evidencia sol
 flowchart TD
     subgraph antes [Antes del examen]
         E1[Estudiante: enrollment identidad]
-        E2[Cédula en pantalla + OCR RUT]
+        E2[Captura cédula en marco]
+        E2a[OCR Google Cloud Vision PHP]
+        E2b[Confirmar RUT y nombre]
         E3[Liveness rostro → foto referencia]
-        E4[Campo RUT perfil Moodle]
+        E4[QR dorso + perfil RUT Moodle]
     end
 
     subgraph durante [Durante el quiz]
         Q1[Webcam captura cada N seg]
-        Q2[Análisis Python inmediato]
+        Q2[Análisis facial Python OpenCV]
         Q3[Alerta live al estudiante]
         Q4[Incidencia en BD + imagen]
         Q5[Cron respaldo si falla análisis]
     end
 
     subgraph admin [Administración]
-        A1[Checklist requisitos en ajustes]
+        A1[Checklist: Vision API + storage]
         A2[Sandbox: probar alertas sin quiz]
         A3[Email si cola estancada]
     end
 
-    E1 --> E2 --> E3 --> E4
+    E1 --> E2 --> E2a --> E2b --> E3 --> E4
     E4 --> Q1 --> Q2 --> Q3
     Q2 --> Q4
     Q2 -.->|timeout| Q5
     A2 -.-> Q3
+    E2a -.->|fallback| E2c[Python EasyOCR o Tesseract.js]
+    E2c --> E2b
 ```
 
 | Evento | ¿Automático? | ¿Qué ve el estudiante? | ¿Qué ve el docente? |
 |--------|:------------:|------------------------|---------------------|
-| Registro cédula + rostro | Sí (navegador) | Guías en pantalla, recomendado **celular** para cédula | Enrollment + fotos en disco |
-| 2+ rostros en webcam | Sí (OpenCV) | Banner + miniatura con **cajas rojas** | Incidencia `multiple_faces` |
+| Registro cédula + rostro | Sí (navegador) | Guías en pantalla, captura auto/manual, **OCR Google Vision** (~2 s) | Enrollment + fotos en disco |
+| OCR cédula (RUT, nombre) | Sí (servidor PHP) | Spinner «Leyendo datos…» → confirmar campos | `engine: google-vision` en debug |
+| 2+ rostros en webcam | Sí (Python OpenCV) | Banner + miniatura con **cajas rojas** | Incidencia `multiple_faces` |
 | Rostro ≠ foto enrollment | Sí (heurística) | Alerta identidad | Incidencia + puntaje |
 | Cambio de pestaña / copiar | Sí (JS) | Alerta inmediata | Incidencia registrada |
 | Decisión académica final | No | — | Informes → revisar evidencia |
@@ -96,9 +101,11 @@ flowchart TD
 | Moodle 5.2+ | ✅ | |
 | PHP 8.5+ + `json`, `fileinfo`, `mbstring`, `curl` | ✅ | |
 | HTTPS | ⚠️ | Webcam y OCR en móvil |
-| Ruta de almacenamiento escribible | ✅ | ej. `/mnt/storage/{moodlehost}` |
-| Cron Moodle | ⚠️ | Respaldo análisis + limpieza + email cola |
-| `python3` + `proc_open` | ⚠️ | Solo para análisis facial OpenCV embebido |
+| Salida HTTPS del servidor | ⚠️ | Hacia `vision.googleapis.com` (OCR cédula) |
+| Google Cloud Vision API key | ⚠️ | **Recomendado** — OCR cédula en PHP (~1.000 imgs/mes gratis) |
+| Ruta de almacenamiento escribible | ✅ | ej. `{dataroot}/proctor` |
+| Cron Moodle | ⚠️ | Respaldo análisis facial + limpieza + email cola |
+| `python3` + `proc_open` | ⚪ | Solo análisis facial en examen (2 rostros, identidad) |
 | moodle_proctor_python | ⚪ | Solo si **desactiva** Python embebido |
 | Extensión Chromium | ⚪ | Solo si activa browser lock |
 
@@ -109,7 +116,8 @@ Al ejecutar **Notificaciones** (upgrade) o al abrir **Ajustes → Moodle Proctor
 1. **Campo RUT en perfil** — si ya existe un campo `rut` (u otro con "rut" en el nombre), **no se duplica** y los ajustes muestran *"El campo ya existe"*. Si no hay ninguno y *Crear campo RUT* está activo, se crea en la categoría *Moodle Proctor*.
 2. **Carpetas de storage** — `enrollments/`, `sessions/`, `analysis_queue/`, etc.
 3. **worker.json** — en `/var/lib/moodle_proctor/worker.json` (modo legacy Python).
-4. **venv Python** — en el **primer análisis facial** (`local/moodle_proctor/python/venv/`), no en el install PHP.
+4. **venv Python** — solo para **análisis facial del examen** (`{storage}/python_venv/`), no para OCR de cédula si usa Google Vision.
+5. **Google Vision** — no crea archivos; solo requiere clave API en ajustes del plugin.
 
 ---
 
@@ -118,7 +126,7 @@ Al ejecutar **Notificaciones** (upgrade) o al abrir **Ajustes → Moodle Proctor
 ### 1 · Checklist tras instalar
 
 1. **Administración → Notificaciones** (upgrade sin errores).
-2. **Plugins locales → Moodle Proctor** — revisar checklist verde (PHP, storage, script).
+2. **Plugins locales → Moodle Proctor** — revisar checklist (PHP, storage, **Google Cloud Vision**, Python opcional).
 3. Confirmar **Estado campo RUT**: creado o *ya existía*.
 4. **Storage path** escribible (dev: `/tmp/moodle_proctor`).
 
@@ -139,10 +147,10 @@ o `/local/moodle_proctor/enrollment.php?courseid=ID_CURSO`
 **Recomendado en celular con HTTPS:**
 
 1. Consentimiento → Iniciar.
-2. **Paso 1 — Cédula:** sostenga la cédula en el marco (cámara **trasera**, buena luz).
-3. **OCR** lee RUT y nombre; si el perfil ya tiene RUT, lo muestra y compara.
+2. **Paso 1 — Cédula:** encuadre en el marco (cámara **trasera**, buena luz) → captura automática o **Capturar ahora**.
+3. **OCR Google Vision** (PHP) lee RUT y nombre en ~2 s; confirme o corrija. Si Vision falla, fallback Python o Tesseract.js.
 4. **Liveness** — acercarse, alejarse, girar cabeza.
-5. Revisión y envío → fotos en `enrollments/` + RUT en perfil si estaba vacío.
+5. **QR dorso** (opcional) → revisión y envío → fotos en `enrollments/` + RUT en perfil si estaba vacío.
 
 Los docentes/gestores tienen capacidad `local/moodle_proctor:enroll` y pueden probar este flujo igual que un estudiante.
 
@@ -180,8 +188,12 @@ flowchart LR
         R[analysis_results/]
     end
 
+    subgraph cloud [Google Cloud]
+        GCV[Cloud Vision API OCR]
+    end
+
     subgraph opt [Opcional]
-        PY[Worker Python]
+        PY[Worker Python OpenCV]
         EXT[Extensión Chromium]
     end
 
@@ -189,6 +201,7 @@ flowchart LR
     STU --> QUIZ
     BLOCK --> CORE
     QUIZ --> CORE
+    CORE -->|OCR cédula HTTPS| GCV
     CORE --> ENR
     CORE --> SES
     CORE --> Q
@@ -253,12 +266,39 @@ Estructura de carpetas bajo la ruta resuelta (ej. `/mnt/storage/campus.ejemplo.c
 ├── enrollments/{userid}/course_{id}/
 │   ├── id_card.jpg          ← cédula capturada
 │   └── reference.jpg        ← rostro de referencia
+├── idocr_debug/{userid}/    ← depuración OCR (opcional)
 ├── sessions/{course}/{quiz}/{attempt}/
 │   └── snap_0001.jpg        ← capturas del quiz
 ├── analysis_queue/
-│   └── job_42.json          ← cola hacia Python
+│   └── job_42.json          ← cola hacia Python (examen)
 └── analysis_results/
     └── result_42.json       ← respuesta del worker
+```
+
+### OCR de cédula (enrollment)
+
+El OCR **no usa la cola JSON en disco**. Moodle envía la imagen en base64 a **Google Cloud Vision** (PHP/cURL) y parsea el texto con `id_card_parser.php`. Si Vision falla, prueba Python (`id_card_ocr.py`) o Tesseract.js en el navegador.
+
+```mermaid
+sequenceDiagram
+    participant JS as identity_verification.js
+    participant WS as parse_id_card webservice
+    participant R as id_ocr_runner
+    participant V as Google Cloud Vision
+    participant P as Python id_card_ocr.py
+
+    JS->>WS: JPEG base64 de cédula
+    WS->>R: parse_file()
+    alt Vision activo + clave API
+        R->>V: DOCUMENT_TEXT_DETECTION
+        V-->>R: texto completo
+        R->>R: id_card_parser extrae RUT/nombre
+    else fallback
+        R->>P: EasyOCR / Tesseract
+        P-->>R: JSON campos
+    end
+    R-->>WS: rut, nombres, apellidos, engine
+    WS-->>JS: confirmar o corregir campos
 ```
 
 Ejemplo de `analysis_queue/job_42.json`:
@@ -360,6 +400,9 @@ git clone -b MOODLE_52 https://github.com/Johnrivera7/moodle_block_proctor.git m
 | Ajuste | Ejemplo |
 |--------|---------|
 | **Storage path** | `/mnt/storage/{moodlehost}` |
+| **Usar Google Cloud Vision** | Sí |
+| **Clave API Google Vision** | `AIza...` (ver sección [Google Cloud Vision](#google-cloud-vision-ocr-de-cédula--recomendado)) |
+| **Región Vision** | `global` |
 | **Crear campo RUT si no existe** | Sí |
 | **Comparar RUT cédula vs perfil** | Sí |
 | **Guardar RUT desde cédula** | Sí |
@@ -380,8 +423,9 @@ El plugin **crea la subcarpeta del sitio** automáticamente y genera **`/var/lib
 
 | Componente | Usa la ruta para |
 |------------|------------------|
-| **Plugin local** | Cédula, rostro, capturas del quiz, cola y resultados de análisis |
-| **Python** | Solo lee la cola `analysis_queue/` y escribe `analysis_results/` (opcional) |
+| **Plugin local** | Cédula, rostro, capturas del quiz, cola y resultados de análisis, debug OCR |
+| **Google Cloud Vision** | No escribe en disco; OCR vía HTTPS (`vision.googleapis.com`) |
+| **Python** | Solo lee la cola `analysis_queue/` y escribe `analysis_results/` (examen, opcional) |
 | **worker.json** | Moodle pasa la ruta resuelta a Python — **sin configurar dos veces** |
 
 ---
@@ -390,14 +434,18 @@ El plugin **crea la subcarpeta del sitio** automáticamente y genera **`/var/lib
 
 ```mermaid
 flowchart TD
-    A[Admin: almacenamiento + RUT + worker.json] --> B[Docente: bloque Moodle Proctor en curso]
-    B --> C[Estudiante: verificación identidad cédula + OCR + rostro]
-    C --> D[RUT guardado o comparado con perfil Moodle]
+    A[Admin: storage + Google Vision + RUT] --> B[Docente: bloque Moodle Proctor en curso]
+    B --> C[Estudiante: captura cédula en marco]
+    C --> C1[OCR Google Cloud Vision PHP]
+    C1 --> C2[Liveness + QR dorso + confirmar]
+    C2 --> D[RUT guardado o comparado con perfil Moodle]
     D --> E[Docente: activa proctoring en cuestionario]
     E --> F[Estudiante: quiz con webcam + capturas + incidencias]
     F --> G[Docente: informes de supervisión]
     F -.-> H[Opcional: Python detecta múltiples rostros]
     H --> G
+    C1 -.->|fallback| C1b[Python EasyOCR o Tesseract.js]
+    C1b --> C2
 ```
 
 ### Verificación de identidad (detalle)
@@ -410,6 +458,8 @@ flowchart LR
     S3 --> S4[Paso 3: QR dorso -> RUN/serial]
     S4 --> S5[Revisión y envío]
     S5 --> S6[Perfil Moodle + enrollments/ en disco]
+    S2 -.->|fallback| S2f[Python o Tesseract.js]
+    S2f --> S2b
 ```
 
 > El OCR de cédula usa **Google Cloud Vision** en PHP (recomendado) o fallback Python (`id_card_ocr.py`). El análisis facial del **examen** sigue en Python/OpenCV. Active *Guardar capturas OCR* para depurar en `{storage}/idocr_debug/`.
@@ -456,6 +506,29 @@ Lectura de la cédula en **PHP puro** vía [Cloud Vision API](https://cloud.goog
 
 8. **Red del servidor**  
    - El servidor Moodle debe poder hacer HTTPS a `vision.googleapis.com` (o `eu-vision.googleapis.com` / `us-vision.googleapis.com`).
+
+9. **Verificar conectividad (opcional)**  
+   ```bash
+   curl -sS -o /dev/null -w "%{http_code}\n" https://vision.googleapis.com/
+   ```
+   Debe responder `404` o similar (no timeout). Si falla, revise firewall o proxy de salida.
+
+### Flujo OCR (diagrama)
+
+```mermaid
+flowchart TD
+    A[Captura JPEG en navegador] --> B{Vision activo?}
+    B -->|Sí| C[google_vision_ocr.php]
+    C --> D[id_card_parser.php]
+    D --> E{¿Campos OK?}
+    B -->|No| F[id_card_ocr.py Python]
+    E -->|No| F
+    F --> G{¿Campos OK?}
+    G -->|No| H[Tesseract.js navegador]
+    E -->|Sí| I[Confirmar RUT y nombre]
+    G -->|Sí| I
+    H --> I
+```
 
 ### Orden de motores OCR
 

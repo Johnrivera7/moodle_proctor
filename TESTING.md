@@ -37,7 +37,9 @@ Orden: `local/moodle_proctor` → `mod/quiz/accessrule/moodle_proctor` → `bloc
 
 **Administración → Plugins locales → Moodle Proctor**
 
-- [ ] **Checklist del servidor** — PHP, extensiones y storage en verde
+- [ ] **Checklist del servidor** — PHP, extensiones, storage y **Google Cloud Vision** en verde
+- [ ] **Google Cloud Vision** — clave API configurada, región `global` (recomendado)
+- [ ] Salida HTTPS del servidor hacia `vision.googleapis.com` (sin timeout)
 - [ ] **Campo RUT** — mensaje *creado* o *ya existía (no duplicado)*
 - [ ] Storage path OK
 - [ ] Enable face analysis + Python queue + **Embedded Python** = Sí
@@ -70,8 +72,9 @@ Recomendado: **celular** con HTTPS, cámara trasera.
 `/local/moodle_proctor/enrollment.php?courseid=ID`
 
 - [ ] Consentimiento + inicio
-- [ ] Cédula en marco (foto, RUT, nombres visibles)
-- [ ] OCR RUT/nombre (o corrección manual)
+- [ ] Cédula en marco (foto, RUT, nombres visibles) — captura auto o **Capturar ahora**
+- [ ] OCR Google Vision (~2 s) — RUT y nombre leídos (`engine: google-vision` en debug)
+- [ ] Confirmar o corregir RUT/nombre manualmente si OCR incompleto
 - [ ] Si perfil tiene RUT → aviso y comparación
 - [ ] Liveness (acercar / alejar / girar)
 - [ ] Envío OK → enrollment completo
