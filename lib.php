@@ -96,6 +96,9 @@ function local_moodle_proctor_get_config(): stdClass {
         'syncrutfromid' => 1,
         'rutprofileshortname' => 'rut',
         'idocrdebug' => 0,
+        'enablegooglevision' => 0,
+        'googlevisionapikey' => '',
+        'googlevisionregion' => '',
         'workerconfigpath' => '/var/lib/moodle_proctor/worker.json',
     ];
     $plugin = 'local_moodle_proctor';

@@ -29,6 +29,7 @@ class install_checker {
         $checks[] = self::check_storage();
         $checks[] = self::check_python_script();
         $checks[] = self::check_python_venv();
+        $checks[] = self::check_google_vision();
         $checks[] = self::check_tesseract();
         $checks[] = self::check_easyocr();
 
@@ -182,6 +183,21 @@ class install_checker {
             'required' => false,
             'label' => get_string('install_check_venv', 'local_moodle_proctor'),
             'detail' => $detail,
+        ];
+    }
+
+    /**
+     * Google Cloud Vision API (recommended ID OCR).
+     *
+     * @return array{ok: bool, required: bool, label: string, detail: string}
+     */
+    protected static function check_google_vision(): array {
+        $status = google_vision_ocr::status();
+        return [
+            'ok' => $status['ok'],
+            'required' => false,
+            'label' => get_string('install_check_googlevision', 'local_moodle_proctor'),
+            'detail' => $status['detail'],
         ];
     }
 

@@ -301,9 +301,10 @@ El job JSON incluye la **ruta absoluta** a la imagen (`image`) y dónde escribir
 | Extensiones PHP | `json`, `fileinfo`, `curl`, `mbstring` | ✅ |
 | Disco compartido / ruta montada | Escritura por usuario web (local, NFS, NAS, etc.) | ✅ |
 | HTTPS | Webcam + OCR en móvil | ⚠️ Fuerte |
-| Python 3.9+ + OpenCV | Worker facial | ⚪ Opcional |
-| Tesseract OCR + `spa` | Lectura de cédula en servidor (`apt install tesseract-ocr tesseract-ocr-spa`) | ⚪ Recomendado |
-| EasyOCR (Python venv) | OCR deep learning es+en — mejor en fotos móviles; `pip install` vía venv del plugin | ⚪ Recomendado |
+| Google Cloud Vision API | OCR de cédula en PHP (~1.000 imgs/mes gratis) — **recomendado** | ⚪ Recomendado |
+| Python 3.9+ + OpenCV | Análisis facial en examen (2 rostros, identidad) | ⚪ Opcional |
+| Tesseract OCR + `spa` | Fallback OCR cédula (Python) | ⚪ Opcional |
+| EasyOCR (Python venv) | Fallback OCR cédula deep learning | ⚪ Opcional |
 | Extensión Chromium | Browser lock | ⚪ Opcional |
 
 ---
@@ -311,7 +312,7 @@ El job JSON incluye la **ruta absoluta** a la imagen (`image`) y dónde escribir
 ## Características (v1.5.2)
 
 - ✅ **Verificación de identidad en navegador** — cédula chilena (recomendado **celular**, cámara trasera) + liveness facial
-- ✅ **OCR de cédula en servidor** — captura **automática** al encuadrar en el marco (feedback de luz/estabilidad). Python usa **EasyOCR** (es+en) + Tesseract híbrido; fallback Tesseract.js en navegador si faltan campos.
+- ✅ **OCR de cédula en servidor** — **Google Cloud Vision** (PHP, ~2 s) como motor principal; fallback Python (EasyOCR/Tesseract) o Tesseract.js en navegador.
 - ✅ **Modo debug OCR** — checkbox en ajustes del plugin; guarda `capture.jpg`, `result.json` y `ocr.log` en `{storage}/idocr_debug/` para depurar lecturas (desactivar en producción).
 - ✅ **QR del dorso** — RUN y serial leídos del código QR SIDIV (sin pasar el captcha del Registro Civil)
 - ✅ **Campo RUT en perfil** — detecta existente (no duplica), crea si falta, compara y sincroniza desde cédula
@@ -403,7 +404,7 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    S1[Paso 1: alinear y capturar cédula] --> S2[OCR en servidor Python+Tesseract]
+    S1[Paso 1: alinear y capturar cédula] --> S2[OCR Google Vision PHP]
     S2 --> S2b[Confirmar / corregir RUT y nombre]
     S2b --> S3[Paso 2: liveness facial]
     S3 --> S4[Paso 3: QR dorso -> RUN/serial]
@@ -411,9 +412,62 @@ flowchart LR
     S5 --> S6[Perfil Moodle + enrollments/ en disco]
 ```
 
-> El OCR de cédula se ejecuta en el servidor (`python/id_card_ocr.py` vía `proc_open`, mismo venv que el análisis facial). El navegador muestra guías (óvalo del rostro + líneas), analiza luz/nitidez del marco blanco y captura solo cuando el encuadre es estable (~3 s). Requiere `apt install tesseract-ocr tesseract-ocr-spa`; el checklist de instalación lo verifica.
->
-> **Depuración OCR:** en ajustes del plugin, active *Guardar capturas OCR de cédula (depuración)*. Cada intento deja archivos en `{storage}/idocr_debug/{userid}/capture_*/` (`capture.jpg`, `result.json`, `ocr.log`). La ruta `{storage}` es la configurada en *Ruta de almacenamiento* del plugin.
+> El OCR de cédula usa **Google Cloud Vision** en PHP (recomendado) o fallback Python (`id_card_ocr.py`). El análisis facial del **examen** sigue en Python/OpenCV. Active *Guardar capturas OCR* para depurar en `{storage}/idocr_debug/`.
+
+---
+
+## Google Cloud Vision (OCR de cédula — recomendado)
+
+Lectura de la cédula en **PHP puro** vía [Cloud Vision API](https://cloud.google.com/vision/docs/ocr) (`DOCUMENT_TEXT_DETECTION`). No requiere EasyOCR ni venv para el OCR. Tier gratuito: **~1.000 unidades/mes** en detección de texto ([precios](https://cloud.google.com/vision/pricing?hl=es-419)).
+
+### Cómo obtener la clave API
+
+1. **Proyecto en Google Cloud**  
+   - Consola: [https://console.cloud.google.com/projectcreate](https://console.cloud.google.com/projectcreate)  
+   - Cree un proyecto (ej. `campus-proctor-ocr`).
+
+2. **Facturación**  
+   - Asocie una cuenta de facturación al proyecto ([Facturación](https://console.cloud.google.com/billing)).  
+   - El tier gratuito aplica con facturación activa; no se cobra mientras no supere ~1.000 lecturas/mes.
+
+3. **Activar Cloud Vision API**  
+   - [APIs y servicios → Biblioteca](https://console.cloud.google.com/apis/library)  
+   - Busque **Cloud Vision API** → **Habilitar**.  
+   - Enlace directo: [vision.googleapis.com](https://console.cloud.google.com/apis/library/vision.googleapis.com)
+
+4. **Crear clave API**  
+   - [APIs y servicios → Credenciales](https://console.cloud.google.com/apis/credentials)  
+   - **+ Crear credenciales → Clave API**  
+   - Copie la clave (formato `AIza...`).
+
+5. **Restringir la clave (recomendado)**  
+   - Edite la clave → **Restricciones de API** → solo **Cloud Vision API**.  
+   - **Restricciones de aplicación** → direcciones IP del servidor Moodle (salida HTTPS).
+
+6. **Configurar en Moodle**  
+   - *Administración → Plugins → Moodle Proctor → Verificación de identidad*  
+   - Marque **Usar Google Cloud Vision para leer la cédula**  
+   - Pegue la **Clave API**  
+   - Región: **Global** (o EU/US si aplica)  
+   - Guarde → el checklist debe mostrar ✅ Google Cloud Vision.
+
+7. **Consentimiento**  
+   - Actualice el texto de consentimiento del enrollment: la foto de la cédula se procesa en **Google Cloud**.
+
+8. **Red del servidor**  
+   - El servidor Moodle debe poder hacer HTTPS a `vision.googleapis.com` (o `eu-vision.googleapis.com` / `us-vision.googleapis.com`).
+
+### Orden de motores OCR
+
+```
+1. Google Cloud Vision (si está activo y hay clave)
+2. Python id_card_ocr.py (EasyOCR + Tesseract) — fallback
+3. Tesseract.js en el navegador — si faltan campos
+```
+
+### Depuración
+
+Active *Guardar capturas OCR de cédula (depuración)*. Cada intento guarda `capture.jpg`, `result.json` y `ocr.log` (incluye motor usado y texto crudo Vision) en `{storage}/idocr_debug/{userid}/capture_*/`.
 
 ---
 

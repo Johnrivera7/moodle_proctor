@@ -13,9 +13,9 @@ Hosting panels (cPanel, Plesk, shared Moodle) often block custom services. The p
 
 ## OCR engines (server-side ID reading)
 
-**EasyOCR** (recommended) is installed in the plugin venv via `pip install -r requirements.txt`. On first run it downloads ~500 MB of models into `{storage}/easyocr_models` (env `PROCTOR_EASYOCR_MODELS`). Expect the first enrollment OCR to take several minutes while models download.
+**Google Cloud Vision (recommended)** — configured in Moodle admin (API key). PHP sends the JPEG as base64 to `DOCUMENT_TEXT_DETECTION`. No Python required for ID OCR. See root [README.md](../README.md#google-cloud-vision-ocr-de-cédula--recomendado).
 
-**Tesseract** remains as fallback (`pytesseract` + system binary):
+**EasyOCR / Tesseract (fallback)** — optional Python venv if Vision fails or is disabled:
 
 ```bash
 # Debian / Ubuntu

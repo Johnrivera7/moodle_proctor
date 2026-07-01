@@ -195,6 +195,44 @@ if ($hassiteconfig) {
             PARAM_INT
         ));
 
+        $settings->add(new admin_setting_heading(
+            'local_moodle_proctor/googlevision_heading',
+            get_string('settings_googlevision_heading', 'local_moodle_proctor'),
+            get_string('settings_googlevision_heading_desc', 'local_moodle_proctor')
+        ));
+
+        $settings->add(new admin_setting_configcheckbox(
+            'local_moodle_proctor/enablegooglevision',
+            get_string('settings_enablegooglevision', 'local_moodle_proctor'),
+            get_string('settings_enablegooglevision_desc', 'local_moodle_proctor'),
+            0
+        ));
+
+        $settings->add(new admin_setting_configpasswordunmask(
+            'local_moodle_proctor/googlevisionapikey',
+            get_string('settings_googlevisionapikey', 'local_moodle_proctor'),
+            get_string('settings_googlevisionapikey_desc', 'local_moodle_proctor'),
+            ''
+        ));
+
+        $settings->add(new admin_setting_configselect(
+            'local_moodle_proctor/googlevisionregion',
+            get_string('settings_googlevisionregion', 'local_moodle_proctor'),
+            get_string('settings_googlevisionregion_desc', 'local_moodle_proctor'),
+            '',
+            [
+                '' => get_string('googlevision_region_global', 'local_moodle_proctor'),
+                'us' => get_string('googlevision_region_us', 'local_moodle_proctor'),
+                'eu' => get_string('googlevision_region_eu', 'local_moodle_proctor'),
+            ]
+        ));
+
+        $settings->add(new admin_setting_description(
+            'local_moodle_proctor/googlevision_status',
+            get_string('settings_googlevision_status', 'local_moodle_proctor'),
+            \local_moodle_proctor\google_vision_ocr::status()['detail']
+        ));
+
         $settings->add(new admin_setting_configcheckbox(
             'local_moodle_proctor/idocrdebug',
             get_string('settings_idocrdebug', 'local_moodle_proctor'),
