@@ -6,7 +6,7 @@
 [![Branch](https://img.shields.io/badge/Branch-MOODLE__50-green?style=flat-square)](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_50)
 [![Version](https://img.shields.io/badge/Version-1.5.2-informational?style=flat-square)](version.php)
 
-Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle con **verificación de identidad en el navegador** (cédula chilena + rostro), **OCR de cédula vía Google Cloud Vision** (PHP), almacenamiento en disco compartido, worker Python opcional (solo análisis facial en examen) y extensión Chromium opcional.
+Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle con **verificación de identidad en el navegador** (cédula chilena + rostro), **OCR de cédula vía Google Cloud Vision** (PHP), **comparación facial cédula vs. selfie** (comparador local o **Amazon Rekognition CompareFaces**), validación de **cédula vencida**, almacenamiento en disco compartido, worker Python opcional (análisis facial en examen) y extensión Chromium opcional.
 
 | | |
 |---|---|
@@ -45,8 +45,12 @@ flowchart TD
         E1[Estudiante: enrollment identidad]
         E2[Captura cédula en marco]
         E2a[OCR Google Cloud Vision PHP]
-        E2b[Confirmar RUT y nombre]
-        E3[Liveness rostro → foto referencia]
+        E2b[Validar RUT, nombre y vigencia]
+        E2c{Cédula vencida?}
+        E3[Liveness rostro → selfie referencia]
+        E3a{Motor facial}
+        E3b[Local: comparador navegador]
+        E3c[AWS Rekognition CompareFaces]
         E4[QR dorso + perfil RUT Moodle]
     end
 
@@ -59,24 +63,33 @@ flowchart TD
     end
 
     subgraph admin [Administración]
-        A1[Checklist: Vision API + storage]
-        A2[Sandbox: probar alertas sin quiz]
-        A3[Email si cola estancada]
+        A1[Checklist: Vision + Rekognition + storage]
+        A2[Sandbox / vision_test: probar APIs]
+        A3[Informe uso OCR + email límites]
     end
 
-    E1 --> E2 --> E2a --> E2b --> E3 --> E4
+    E1 --> E2 --> E2a --> E2b --> E2c
+    E2c -->|Vigente o solo aviso| E3
+    E2c -->|Vencida + bloqueo activo| X1[Bloqueado]
+    E3 --> E3a
+    E3a -->|Local| E3b
+    E3a -->|Rekognition| E3c
+    E3b --> E4
+    E3c --> E4
     E4 --> Q1 --> Q2 --> Q3
     Q2 --> Q4
     Q2 -.->|timeout| Q5
     A2 -.-> Q3
-    E2a -.->|fallback| E2c[Python EasyOCR o Tesseract.js]
-    E2c --> E2b
+    E2a -.->|Vision falla| E2f[Python Tesseract o Tesseract.js]
+    E2f --> E2b
 ```
 
 | Evento | ¿Automático? | ¿Qué ve el estudiante? | ¿Qué ve el docente? |
 |--------|:------------:|------------------------|---------------------|
 | Registro cédula + rostro | Sí (navegador) | Guías en pantalla, captura auto/manual, **OCR Google Vision** (~2 s) | Enrollment + fotos en disco |
-| OCR cédula (RUT, nombre) | Sí (servidor PHP) | Spinner «Leyendo datos…» → confirmar campos | `engine: google-vision` en debug |
+| OCR cédula (RUT, nombre, fechas) | Sí (servidor PHP) | Spinner «Leyendo datos…» → confirmar campos | `engine: google-vision` en debug |
+| Cédula vencida | Sí (servidor) | Banner rojo + bloqueo si está activo | Fecha vencimiento en enrollment |
+| Match cédula ↔ selfie | Sí | Puntaje similitud en revisión | `matchscore` + motor (`local` / `rekognition`) |
 | 2+ rostros en webcam | Sí (Python OpenCV) | Banner + miniatura con **cajas rojas** | Incidencia `multiple_faces` |
 | Rostro ≠ foto enrollment | Sí (heurística) | Alerta identidad | Incidencia + puntaje |
 | Cambio de pestaña / copiar | Sí (JS) | Alerta inmediata | Incidencia registrada |
@@ -101,8 +114,9 @@ flowchart TD
 | Moodle 5.0+ | ✅ | |
 | PHP 8.2+ + `json`, `fileinfo`, `mbstring`, `curl` | ✅ | |
 | HTTPS | ⚠️ | Webcam y OCR en móvil |
-| Salida HTTPS del servidor | ⚠️ | Hacia `vision.googleapis.com` (OCR cédula) |
+| Salida HTTPS del servidor | ⚠️ | Hacia `vision.googleapis.com` (OCR) y `rekognition.*.amazonaws.com` (match facial opcional) |
 | Google Cloud Vision API key | ⚠️ | **Recomendado** — OCR cédula en PHP (~1.000 imgs/mes gratis) |
+| AWS Rekognition (IAM) | ⚪ | **Opcional** — CompareFaces cédula vs. selfie (~1.000 imgs/mes gratis 12 meses) |
 | Ruta de almacenamiento escribible | ✅ | ej. `{dataroot}/proctor` |
 | Cron Moodle | ⚠️ | Respaldo análisis facial + limpieza + email cola |
 | `python3` + `proc_open` | ⚪ | Solo análisis facial en examen (2 rostros, identidad) |
@@ -148,9 +162,10 @@ o `/local/moodle_proctor/enrollment.php?courseid=ID_CURSO`
 
 1. Consentimiento → Iniciar.
 2. **Paso 1 — Cédula:** encuadre en el marco (cámara **trasera**, buena luz) → captura automática o **Capturar ahora**.
-3. **OCR Google Vision** (PHP) lee RUT y nombre en ~2 s; confirme o corrija. Si Vision falla, fallback Python o Tesseract.js.
+3. **OCR Google Vision** (PHP) lee RUT, nombre y fechas en ~2 s; confirme o corrija. Si la cédula está **vencida**, verá aviso (y bloqueo si está activo).
 4. **Liveness** — acercarse, alejarse, girar cabeza.
-5. **QR dorso** (opcional) → revisión y envío → fotos en `enrollments/` + RUT en perfil si estaba vacío.
+5. **Match facial** — comparador local o Amazon Rekognition (según ajustes) → puntaje de similitud en revisión.
+6. **QR dorso** (opcional) → revisión y envío → fotos en `enrollments/` + RUT en perfil si estaba vacío.
 
 Los docentes/gestores tienen capacidad `local/moodle_proctor:enroll` y pueden probar este flujo igual que un estudiante.
 
@@ -188,8 +203,9 @@ flowchart LR
         R[analysis_results/]
     end
 
-    subgraph cloud [Google Cloud]
+    subgraph cloud [Google Cloud + AWS]
         GCV[Cloud Vision API OCR]
+        REK[Rekognition CompareFaces]
     end
 
     subgraph opt [Opcional]
@@ -202,6 +218,7 @@ flowchart LR
     BLOCK --> CORE
     QUIZ --> CORE
     CORE -->|OCR cédula HTTPS| GCV
+    CORE -->|Match facial HTTPS| REK
     CORE --> ENR
     CORE --> SES
     CORE --> Q
@@ -277,7 +294,9 @@ Estructura de carpetas bajo la ruta resuelta (ej. `/mnt/storage/campus.ejemplo.c
 
 ### OCR de cédula (enrollment)
 
-El OCR **no usa la cola JSON en disco**. Moodle envía la imagen en base64 a **Google Cloud Vision** (PHP/cURL) y parsea el texto con `id_card_parser.php`. Si Vision falla, prueba Python (`id_card_ocr.py`) o Tesseract.js en el navegador.
+El OCR **no usa la cola JSON en disco**. Moodle envía la imagen en base64 a **Google Cloud Vision** (PHP/cURL) y parsea el texto con `id_card_parser.php` (incluye validación de **fecha de vencimiento**). Si Vision falla, prueba Python (`id_card_ocr.py`, solo Tesseract) o Tesseract.js en el navegador.
+
+La **comparación facial** (cédula vs. selfie) tampoco usa la cola JSON: se hace en el paso de revisión del enrollment, vía comparador **local en el navegador** o **Amazon Rekognition CompareFaces** (PHP/SigV4).
 
 ```mermaid
 sequenceDiagram
@@ -292,13 +311,36 @@ sequenceDiagram
     alt Vision activo + clave API
         R->>V: DOCUMENT_TEXT_DETECTION
         V-->>R: texto completo
-        R->>R: id_card_parser extrae RUT/nombre
+        R->>R: id_card_parser extrae campos + expired
     else fallback
-        R->>P: EasyOCR / Tesseract
+        R->>P: Tesseract OCR
         P-->>R: JSON campos
     end
-    R-->>WS: rut, nombres, apellidos, engine
+    R-->>WS: rut, nombres, fechavenc, expired, engine
     WS-->>JS: confirmar o corregir campos
+```
+
+### Comparación facial (enrollment — revisión)
+
+```mermaid
+sequenceDiagram
+    participant JS as identity_verification.js
+    participant CF as compare_faces webservice
+    participant RK as aws_rekognition.php
+    participant AWS as Amazon Rekognition
+
+    Note over JS: Tras liveness: idImageData + faceImageData
+    alt Motor = rekognition + credenciales AWS
+        JS->>CF: idimage + faceimage base64
+        CF->>RK: compare_faces()
+        RK->>AWS: CompareFaces SigV4
+        AWS-->>RK: FaceMatches + Similarity
+        RK-->>CF: similarity, matched
+        CF-->>JS: puntaje 0-100
+    else Motor = local
+        JS->>JS: computeMatchScore() en canvas
+    end
+    JS->>JS: Mostrar revisión + matchscore
 ```
 
 Ejemplo de `analysis_queue/job_42.json`:
@@ -342,9 +384,9 @@ El job JSON incluye la **ruta absoluta** a la imagen (`image`) y dónde escribir
 | Disco compartido / ruta montada | Escritura por usuario web (local, NFS, NAS, etc.) | ✅ |
 | HTTPS | Webcam + OCR en móvil | ⚠️ Fuerte |
 | Google Cloud Vision API | OCR de cédula en PHP (~1.000 imgs/mes gratis) — **recomendado** | ⚪ Recomendado |
+| Amazon Rekognition | CompareFaces cédula vs. selfie (~1.000 imgs/mes gratis 12 meses) | ⚪ Opcional |
 | Python 3.9+ + OpenCV | Análisis facial en examen (2 rostros, identidad) | ⚪ Opcional |
 | Tesseract OCR + `spa` | Fallback OCR cédula (Python) | ⚪ Opcional |
-| EasyOCR (Python venv) | Fallback OCR cédula deep learning | ⚪ Opcional |
 | Extensión Chromium | Browser lock | ⚪ Opcional |
 
 ---
@@ -352,7 +394,11 @@ El job JSON incluye la **ruta absoluta** a la imagen (`image`) y dónde escribir
 ## Características (v1.5.2)
 
 - ✅ **Verificación de identidad en navegador** — cédula chilena (recomendado **celular**, cámara trasera) + liveness facial
-- ✅ **OCR de cédula en servidor** — **Google Cloud Vision** (PHP, ~2 s) como motor principal; fallback Python (EasyOCR/Tesseract) o Tesseract.js en navegador.
+- ✅ **OCR de cédula en servidor** — **Google Cloud Vision** (PHP, ~2 s) como motor principal; fallback Python (Tesseract) o Tesseract.js en navegador
+- ✅ **Validación cédula vencida** — compara `fechavenc` con fecha actual; bloqueo configurable en enrollment y aviso en pruebas
+- ✅ **Comparación facial cédula vs. selfie** — motor **local** (navegador) o **Amazon Rekognition CompareFaces** (servidor, alta precisión)
+- ✅ **Informe uso OCR Vision** — contador mensual, límites, alertas por correo, log de pruebas y enrollments reales
+- ✅ **Página prueba Vision** — `/local/moodle_proctor/vision_test.php` (cámara, OCR, estado Rekognition)
 - ✅ **Modo debug OCR** — checkbox en ajustes del plugin; guarda `capture.jpg`, `result.json` y `ocr.log` en `{storage}/idocr_debug/` para depurar lecturas (desactivar en producción).
 - ✅ **QR del dorso** — RUN y serial leídos del código QR SIDIV (sin pasar el captcha del Registro Civil)
 - ✅ **Campo RUT en perfil** — detecta existente (no duplica), crea si falta, compara y sincroniza desde cédula
@@ -403,6 +449,11 @@ git clone -b MOODLE_50 https://github.com/Johnrivera7/moodle_block_proctor.git m
 | **Usar Google Cloud Vision** | Sí |
 | **Clave API Google Vision** | `AIza...` (ver sección [Google Cloud Vision](#google-cloud-vision-ocr-de-cédula--recomendado)) |
 | **Región Vision** | `global` |
+| **Motor comparación facial** | `Local` o `Amazon Rekognition` |
+| **AWS Access Key / Secret / Región** | Solo si usa Rekognition (ver [Amazon Rekognition](#amazon-rekognition-comparación-facial)) |
+| **Umbral similitud Rekognition** | `80` |
+| **Bloquear cédulas vencidas** | Sí |
+| **Límite mensual OCR Vision** | `1000` |
 | **Crear campo RUT si no existe** | Sí |
 | **Comparar RUT cédula vs perfil** | Sí |
 | **Guardar RUT desde cédula** | Sí |
@@ -425,6 +476,7 @@ El plugin **crea la subcarpeta del sitio** automáticamente y genera **`/var/lib
 |------------|------------------|
 | **Plugin local** | Cédula, rostro, capturas del quiz, cola y resultados de análisis, debug OCR |
 | **Google Cloud Vision** | No escribe en disco; OCR vía HTTPS (`vision.googleapis.com`) |
+| **Amazon Rekognition** | No escribe en disco; CompareFaces vía HTTPS (`rekognition.{region}.amazonaws.com`) |
 | **Python** | Solo lee la cola `analysis_queue/` y escribe `analysis_results/` (examen, opcional) |
 | **worker.json** | Moodle pasa la ruta resuelta a Python — **sin configurar dos veces** |
 
@@ -434,18 +486,21 @@ El plugin **crea la subcarpeta del sitio** automáticamente y genera **`/var/lib
 
 ```mermaid
 flowchart TD
-    A[Admin: storage + Google Vision + RUT] --> B[Docente: bloque Moodle Proctor en curso]
+    A[Admin: storage + Google Vision + Rekognition + RUT] --> B[Docente: bloque Moodle Proctor en curso]
     B --> C[Estudiante: captura cédula en marco]
     C --> C1[OCR Google Cloud Vision PHP]
-    C1 --> C2[Liveness + QR dorso + confirmar]
-    C2 --> D[RUT guardado o comparado con perfil Moodle]
+    C1 --> C1a{¿Vencida?}
+    C1a -->|Sí + bloqueo| STOP[Cédula rechazada]
+    C1a -->|No o solo aviso| C2[Liveness + match facial]
+    C2 --> C3[QR dorso + confirmar]
+    C3 --> D[RUT guardado o comparado con perfil Moodle]
     D --> E[Docente: activa proctoring en cuestionario]
     E --> F[Estudiante: quiz con webcam + capturas + incidencias]
     F --> G[Docente: informes de supervisión]
     F -.-> H[Opcional: Python detecta múltiples rostros]
     H --> G
-    C1 -.->|fallback| C1b[Python EasyOCR o Tesseract.js]
-    C1b --> C2
+    C1 -.->|fallback| C1b[Python Tesseract o Tesseract.js]
+    C1b --> C1a
 ```
 
 ### Verificación de identidad (detalle)
@@ -453,16 +508,20 @@ flowchart TD
 ```mermaid
 flowchart LR
     S1[Paso 1: alinear y capturar cédula] --> S2[OCR Google Vision PHP]
-    S2 --> S2b[Confirmar / corregir RUT y nombre]
+    S2 --> S2a[Validar vigencia fechavenc]
+    S2a --> S2b[Confirmar / corregir RUT y nombre]
     S2b --> S3[Paso 2: liveness facial]
-    S3 --> S4[Paso 3: QR dorso -> RUN/serial]
+    S3 --> S3a[Match cédula vs selfie]
+    S3a --> S4[Paso 3: QR dorso -> RUN/serial]
     S4 --> S5[Revisión y envío]
     S5 --> S6[Perfil Moodle + enrollments/ en disco]
-    S2 -.->|fallback| S2f[Python o Tesseract.js]
-    S2f --> S2b
+    S2 -.->|fallback| S2f[Python Tesseract o Tesseract.js]
+    S2f --> S2a
+    S3a -.->|Rekognition| S3r[AWS CompareFaces servidor]
+    S3a -.->|Local| S3l[Comparador canvas navegador]
 ```
 
-> El OCR de cédula usa **Google Cloud Vision** en PHP (recomendado) o fallback Python (`id_card_ocr.py`). El análisis facial del **examen** sigue en Python/OpenCV. Active *Guardar capturas OCR* para depurar en `{storage}/idocr_debug/`.
+> El OCR de cédula usa **Google Cloud Vision** en PHP (recomendado) o fallback Python (`id_card_ocr.py`, solo Tesseract). La comparación facial usa **Rekognition CompareFaces** (si está activo) o el comparador **local** en el navegador. El análisis facial del **examen** sigue en Python/OpenCV.
 
 ---
 
@@ -521,7 +580,7 @@ flowchart TD
     B -->|Sí| C[google_vision_ocr.php]
     C --> D[id_card_parser.php]
     D --> E{¿Campos OK?}
-    B -->|No| F[id_card_ocr.py Python]
+    B -->|No| F[id_card_ocr.py Python Tesseract]
     E -->|No| F
     F --> G{¿Campos OK?}
     G -->|No| H[Tesseract.js navegador]
@@ -534,13 +593,149 @@ flowchart TD
 
 ```
 1. Google Cloud Vision (si está activo y hay clave)
-2. Python id_card_ocr.py (EasyOCR + Tesseract) — fallback
+2. Python id_card_ocr.py (solo Tesseract) — fallback si Vision no está configurado
 3. Tesseract.js en el navegador — si faltan campos
 ```
+
+> Si Google Vision está activo y falla, **no** se invoca Python OCR (evita procesos pesados en el servidor).
 
 ### Depuración
 
 Active *Guardar capturas OCR de cédula (depuración)*. Cada intento guarda `capture.jpg`, `result.json` y `ocr.log` (incluye motor usado y texto crudo Vision) en `{storage}/idocr_debug/{userid}/capture_*/`.
+
+---
+
+## Amazon Rekognition (comparación facial)
+
+Compara el rostro de la **cédula** con el **selfie en vivo** del enrollment usando [CompareFaces](https://docs.aws.amazon.com/rekognition/latest/APIReference/API_CompareFaces.html). La llamada se hace desde PHP con firma **AWS Signature V4** (sin SDK), vía webservice `local_moodle_proctor_compare_faces`.
+
+> **Importante:** Google Cloud Vision solo hace **detección** de rostros (ubicación, emociones), **no** reconocimiento ni comparación. Para match 1:1 use Rekognition o el comparador local.
+
+### ¿Cuándo usar cada motor?
+
+| Motor | Dónde corre | Precisión | Costo | Cuándo elegirlo |
+|-------|-------------|-----------|-------|-----------------|
+| **Local** (default) | Navegador (`computeMatchScore`) | Media | Gratis | Pruebas, sin salida a AWS, privacidad máxima |
+| **Amazon Rekognition** | Servidor PHP → AWS | Alta | ~1.000 imgs/mes gratis (12 meses) | Producción, validación seria de identidad |
+
+### Free tier AWS
+
+Según [precios de Rekognition](https://aws.amazon.com/rekognition/pricing/):
+
+- **12 meses** desde la creación de la cuenta AWS.
+- **1.000 imágenes/mes gratis** en APIs del Grupo 1 (incluye `CompareFaces`).
+- En `CompareFaces`, AWS cuenta **solo la imagen fuente** como unidad procesada (aunque se envían dos imágenes).
+- Después del free tier, el costo depende del volumen mensual (ver página de precios).
+
+### Cómo configurar AWS (paso a paso)
+
+#### 1. Crear cuenta AWS
+
+- [https://aws.amazon.com/](https://aws.amazon.com/) → Crear cuenta.
+- Active facturación (necesaria incluso para free tier).
+
+#### 2. Crear usuario IAM (recomendado — no usar root)
+
+1. Consola AWS → **IAM** → [Usuarios](https://console.aws.amazon.com/iam/home#/users).
+2. **Crear usuario** (ej. `moodle-proctor-rekognition`).
+3. Tipo de acceso: **Clave de acceso — Programático**.
+4. Permisos: adjunte una política con al menos:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "rekognition:CompareFaces",
+        "rekognition:DetectFaces"
+      ],
+      "Resource": "*"
+    }
+  ]
+}
+```
+
+> `DetectFaces` es opcional pero útil para el ping de conectividad en `vision_test.php`.
+
+5. Al finalizar, copie:
+   - **Access Key ID** (ej. `AKIA...`)
+   - **Secret Access Key** (solo se muestra una vez)
+
+#### 3. Elegir región
+
+Rekognition es regional. Elija la más cercana a su servidor Moodle:
+
+| Región | Código | Endpoint |
+|--------|--------|----------|
+| N. Virginia (EE.UU.) | `us-east-1` | `rekognition.us-east-1.amazonaws.com` |
+| Ohio (EE.UU.) | `us-east-2` | `rekognition.us-east-2.amazonaws.com` |
+| São Paulo (Brasil) | `sa-east-1` | `rekognition.sa-east-1.amazonaws.com` |
+
+No hace falta «activar» Rekognition por separado: basta con permisos IAM y la primera llamada API.
+
+#### 4. Configurar en Moodle
+
+**Administración → Plugins → Moodle Proctor → Comparación facial:**
+
+| Ajuste | Valor |
+|--------|-------|
+| **Motor de comparación facial** | `Amazon Rekognition` |
+| **AWS Access Key ID** | `AKIA...` |
+| **AWS Secret Access Key** | *(secreto IAM)* |
+| **Región AWS** | `us-east-1` o `sa-east-1` |
+| **Umbral similitud Rekognition (%)** | `80` (recomendado) |
+
+Guarde → en `/local/moodle_proctor/vision_test.php` debe aparecer el estado del motor facial y el botón para probar conectividad Rekognition.
+
+#### 5. Red del servidor
+
+El servidor Moodle debe poder hacer HTTPS de salida a:
+
+```
+https://rekognition.{region}.amazonaws.com/
+```
+
+Ejemplo de prueba desde el servidor:
+
+```bash
+curl -sS -o /dev/null -w "%{http_code}\n" https://rekognition.us-east-1.amazonaws.com/
+```
+
+Debe responder `404` o `403` (no timeout). Si falla, revise firewall o proxy de salida.
+
+#### 6. Consentimiento y privacidad
+
+Actualice el texto de consentimiento del enrollment: las fotos del rostro pueden procesarse en **Amazon Web Services** (región configurada) cuando Rekognition está activo.
+
+### Flujo CompareFaces (diagrama)
+
+```mermaid
+sequenceDiagram
+    participant JS as identity_verification.js
+    participant WS as compare_faces
+    participant PHP as aws_rekognition.php
+    participant AWS as rekognition.REGION.amazonaws.com
+
+    JS->>WS: idimage + faceimage (base64 JPEG)
+    WS->>PHP: decode + compare_faces()
+    PHP->>AWS: POST CompareFaces (SigV4)
+    Note over PHP,AWS: SourceImage = cédula<br/>TargetImage = selfie<br/>SimilarityThreshold = 0
+    AWS-->>PHP: FaceMatches[].Similarity
+    PHP-->>WS: similarity, matched (>= umbral)
+    WS-->>JS: puntaje 0-100
+    alt Rekognition falla
+        JS->>JS: fallback computeMatchScore() local
+    end
+```
+
+### Clases PHP involucradas
+
+| Clase | Archivo | Rol |
+|-------|---------|-----|
+| `aws_rekognition` | `classes/aws_rekognition.php` | SigV4 + CompareFaces + verify_access |
+| `compare_faces` | `classes/external/compare_faces.php` | Webservice AJAX enrollment |
 
 ---
 
@@ -550,6 +745,8 @@ Active *Guardar capturas OCR de cédula (depuración)*. Cada intento guarda `cap
 |----------|------|
 | Ajustes + checklist | `/admin/settings.php?section=local_moodle_proctor_settings` |
 | **Sandbox (probar alertas)** | `/local/moodle_proctor/sandbox.php` |
+| **Probar Google Vision + Rekognition** | `/local/moodle_proctor/vision_test.php` |
+| **Informe uso OCR Vision** | `/local/moodle_proctor/ocr_report.php` |
 | Informes | `/local/moodle_proctor/reports.php` |
 | Verificación identidad | `/local/moodle_proctor/enrollment.php?courseid=ID` |
 | Detalle sesión | `/local/moodle_proctor/session.php?id=ID` |
