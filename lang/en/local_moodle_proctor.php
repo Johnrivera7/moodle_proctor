@@ -505,3 +505,101 @@ $string['privacy:metadata:snapshot:filepath'] = 'Path to snapshot file';
 $string['privacy:metadata:incident'] = 'Proctoring incidents';
 $string['privacy:metadata:incident:type'] = 'Incident type';
 $string['privacy:metadata:incident:detail'] = 'Incident detail';
+
+// Facial identity verification (Amazon Rekognition) - quiz, tests and reports.
+$string['settings_requirequizidentity'] = 'Verify identity on quiz entry';
+$string['settings_requirequizidentity_desc'] = 'When a proctored quiz starts, capture the face and compare it with the enrollment ID card photo (Amazon Rekognition). Requires face engine = Amazon Rekognition. On mismatch, the incident is logged with the photo and similarity score.';
+$string['settings_blockquizidentity'] = 'Block the attempt on identity mismatch';
+$string['settings_blockquizidentity_desc'] = 'If enabled, a non-matching face prevents continuing the attempt (in addition to logging the incident). If disabled, it only warns and logs but allows continuing.';
+$string['settings_rekognitionmonthlylimit'] = 'Rekognition monthly limit';
+$string['settings_rekognitionmonthlylimit_desc'] = 'Maximum billable face comparisons per calendar month (free tier ~1,000/month for 12 months). 0 = no limit.';
+$string['settings_rekognitionalertpercent'] = 'Alert at % of limit (Rekognition)';
+$string['settings_rekognitionalertpercent_desc'] = 'Emails the admin when usage crosses this percentage of the monthly limit (e.g. 90 = alert at 900 of 1,000).';
+$string['settings_rekognitionalertenabled'] = 'Send email alerts (Rekognition)';
+$string['settings_rekognitionalertenabled_desc'] = 'Notify when approaching and reaching the limit. Uses the plugin alert email or the admin email.';
+$string['settings_rekognitionkeeplogimages'] = 'Store images in facial report';
+$string['settings_rekognitionkeeplogimages_desc'] = 'Keeps the reference photo and the live photo of each comparison in {storage}/facematch/ for the report.';
+$string['settings_rekognitionexcludetests'] = 'Do not count admin tests in the limit (Rekognition)';
+$string['settings_rekognitionexcludetests_desc'] = 'Two-photo tests from the admin page do not add to the monthly counter.';
+$string['settings_rekognition_status'] = 'Amazon Rekognition status';
+
+// Two-photo test (vision_test page).
+$string['facetest_button'] = 'Test face comparison (2 photos)';
+$string['facetest_heading'] = 'Face comparison - Amazon Rekognition';
+$string['facetest_desc'] = 'Capture or upload the ID card photo (face) and a live face photo. Rekognition returns the similarity score. Images are sent to AWS via AJAX webservice (base64).';
+$string['facetest_source_label'] = 'ID card photo (face)';
+$string['facetest_target_label'] = 'Live face photo';
+$string['facetest_capture'] = 'Capture from camera';
+$string['facetest_upload'] = 'Upload file';
+$string['facetest_compare_button'] = 'Compare faces';
+$string['facetest_need_both'] = 'You must capture or upload both photos before comparing.';
+$string['facetest_result'] = 'Result - face comparison';
+$string['facetest_similarity'] = 'Similarity';
+$string['facetest_threshold'] = 'Configured threshold';
+$string['facetest_matched'] = 'Match (same person)';
+$string['facetest_notmatched'] = 'No match';
+$string['facetest_running'] = 'Comparing faces with Amazon Rekognition...';
+$string['facetest_ok'] = 'Comparison completed.';
+$string['facetest_fail'] = 'Comparison failed: {$a}';
+$string['facetest_not_ready'] = 'Configure AWS credentials (Amazon Rekognition) before testing.';
+
+// Facial report (admin).
+$string['face_report_title'] = 'Face comparison report (Rekognition)';
+$string['face_report_open'] = 'View facial report';
+$string['face_report_usage'] = 'Rekognition monthly usage';
+$string['rekognition_usage_detail'] = '{$a->month}: {$a->used} / {$a->limit} comparisons ({$a->percent}%) - remaining: {$a->remaining}';
+$string['face_report_filter_all'] = 'All';
+$string['face_report_filter_test'] = 'Admin tests only';
+$string['face_report_filter_enrollment'] = 'Enrollment';
+$string['face_report_filter_quiz'] = 'Quiz entry';
+$string['face_report_filter_mismatch'] = 'Mismatches only';
+$string['face_report_col_date'] = 'Date';
+$string['face_report_col_user'] = 'User';
+$string['face_report_col_course'] = 'Course';
+$string['face_report_col_source'] = 'Source';
+$string['face_report_col_similarity'] = 'Similarity';
+$string['face_report_col_result'] = 'Result';
+$string['face_report_col_actions'] = 'Actions';
+$string['face_report_source_enrollment'] = 'Enrollment';
+$string['face_report_source_facetest'] = 'Admin test';
+$string['face_report_source_quiz_entry'] = 'Quiz entry';
+$string['face_report_view'] = 'View detail';
+$string['face_report_image_source'] = 'View reference';
+$string['face_report_image_target'] = 'View face';
+$string['face_report_empty'] = 'No face comparisons logged this month.';
+$string['face_report_matched'] = 'Match';
+$string['face_report_notmatched'] = 'No match';
+$string['face_log_title'] = 'Face comparison detail';
+$string['face_log_reference'] = 'Reference photo (ID/enrollment)';
+$string['face_log_live'] = 'Live photo';
+$string['rekognition_limit_exceeded'] = 'The monthly Amazon Rekognition face-comparison limit was reached ({$a->used}/{$a->limit}). Contact the administrator.';
+$string['rekognition_alert_warn_subject'] = 'Alert: high Amazon Rekognition usage';
+$string['rekognition_alert_warn_body'] = 'Site {$a->wwwroot} has used {$a->used} of {$a->limit} Rekognition face comparisons this month ({$a->percent}%). Review the report: {$a->reporturl}';
+$string['rekognition_alert_limit_subject'] = 'Amazon Rekognition monthly limit reached';
+$string['rekognition_alert_limit_body'] = 'Site {$a->wwwroot} reached the limit of {$a->limit} Rekognition face comparisons this month (used: {$a->used}). Report: {$a->reporturl}';
+
+// Identity verification on quiz entry.
+$string['rekognition_quiz_ok'] = 'Identity verified ({$a->similarity}% similarity).';
+$string['rekognition_quiz_mismatch'] = 'The face does not match the registered ID. The proctor was notified.';
+$string['rekognition_quiz_mismatch_detail'] = 'Similarity {$a->similarity}% below threshold {$a->threshold}%.';
+$string['rekognition_quiz_noface'] = 'No clear face detected on entry. Face the camera in good light.';
+$string['rekognition_quiz_noref'] = 'No enrollment reference photo to compare against.';
+$string['rekognition_quiz_skipped'] = 'Identity check skipped (monthly limit reached).';
+$string['rekognition_quiz_blocked'] = 'We could not verify you are the registered student. Contact the teacher.';
+$string['identity_incident_mismatch'] = 'Identity mismatch on quiz entry';
+$string['identity_incident_noface'] = 'No detectable face on quiz entry';
+
+// Teacher report (identity per course).
+$string['identity_report_title'] = 'Student identity verification';
+$string['identity_report_tab'] = 'Facial identity';
+$string['identity_report_enroll_heading'] = 'Enrollment (ID registration)';
+$string['identity_report_quiz_heading'] = 'Quiz-entry verifications';
+$string['identity_report_col_quiz'] = 'Quiz';
+$string['identity_report_col_when'] = 'Date';
+$string['identity_report_col_status'] = 'Status';
+$string['identity_report_col_score'] = 'Similarity';
+$string['identity_report_enrolled'] = 'Registered';
+$string['identity_report_notenrolled'] = 'Not registered';
+$string['identity_report_nostudents'] = 'No facial verifications logged for this course.';
+$string['identity_report_mismatch_badge'] = 'Mismatch';
+$string['identity_report_ok_badge'] = 'Match';

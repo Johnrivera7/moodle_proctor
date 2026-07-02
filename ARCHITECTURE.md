@@ -1,6 +1,6 @@
 # Moodle Proctor — Arquitectura e interconexión
 
-Documento técnico de la suite **Moodle Proctor v1.5.2** (rama `MOODLE_52`, Moodle 5.2+ / PHP 8.5+).
+Documento técnico de la suite **Moodle Proctor v1.6.0** (rama `MOODLE_50`, Moodle 5.0–5.1 / PHP 8.2+).
 
 Autor: [John Rivera](https://github.com/Johnrivera7) · [johnriveragonzalez7@gmail.com](mailto:johnriveragonzalez7@gmail.com)
 
@@ -59,7 +59,7 @@ flowchart TB
     BLOCK -->|llama enrollment_manager| LOCAL
     QUIZ -->|prevent_access + setup_attempt_page| LOCAL
     IDJS -->|AJAX parse_id_card + compare_faces + submit_identity| LOCAL
-    QUIZJS -->|AJAX upload_snapshot, log_incident| LOCAL
+    QUIZJS -->|AJAX upload_snapshot, verify_quiz_identity, log_incident| LOCAL
     LOCAL -->|OCR cédula HTTPS| VISION
     LOCAL -->|Match facial HTTPS| REKOG
     LOCAL --> ENR
@@ -128,12 +128,13 @@ Funciones en `lib.php`:
 ## 4. Plugin núcleo — `local_moodle_proctor`
 
 **Ruta Moodle:** `local/moodle_proctor/`  
-**Versión:** `2026062591` · release `1.5.2-moodle52`
+**Versión:** `2026062607` · release `1.6.0-moodle52`
 
 ### 4.1 Responsabilidades
 
-- Configuración admin (storage, RUT, umbrales, **Google Cloud Vision**, **Amazon Rekognition**, validación cédula vencida, Python, consentimiento)
+- Configuración admin (storage, RUT, umbrales, **Google Cloud Vision**, **Amazon Rekognition**, validación cédula vencida, **verificación identidad al entrar al quiz**, límites y alertas Rekognition, Python, consentimiento)
 - Verificación de identidad (cédula chilena + **OCR en servidor vía Google Cloud Vision (PHP)**, fallback Python/Tesseract.js + **match facial local o Rekognition** + liveness + QR dorso)
+- **Verificación facial al ingresar al cuestionario** (Rekognition: cédula enrollment vs. rostro en vivo; registro en `local_moodle_proctor_facematch` + incidencias)
 - Sesiones de proctoring durante intentos de quiz
 - Capturas webcam, incidencias, informes
 - Cola de análisis facial para Python
@@ -148,8 +149,10 @@ Funciones en `lib.php`:
 | `local_moodle_proctor_enroll` | Enrollment por usuario+curso: consentimiento, fotos, RUT OCR, face match |
 | `local_moodle_proctor_session` | Una sesión por intento de quiz (`attemptid`) |
 | `local_moodle_proctor_snapshot` | Cada captura webcam (`sequence`, `facecount`, `alert`) |
-| `local_moodle_proctor_incident` | Eventos: tab_hidden, focus_lost, copy, multiple_faces, etc. |
+| `local_moodle_proctor_incident` | Eventos: tab_hidden, focus_lost, copy, multiple_faces, **identity_mismatch**, **identity_noface**, etc. |
 | `local_moodle_proctor_analysis` | Metadata de jobs Python (`status`: pending/done) |
+| `local_moodle_proctor_ocr_log` | Log llamadas Google Vision OCR (uso mensual, imágenes) |
+| `local_moodle_proctor_facematch` | Log comparaciones faciales Rekognition: enrollment, prueba admin, ingreso quiz (similitud, fotos, matched) |
 
 **Clave:** los archivos en disco se enlazan por **IDs numéricos de Moodle**, no por hashes.
 
@@ -199,7 +202,9 @@ Definidos en `db/services.php`:
 | Método | Quién lo llama | Qué hace |
 |--------|----------------|----------|
 | `local_moodle_proctor_parse_id_card` | `amd/src/identity_verification.js` | OCR cédula: Vision → Python → devuelve RUT/nombre/fechas/expired |
-| `local_moodle_proctor_compare_faces` | `amd/src/identity_verification.js` | Match facial cédula vs. selfie vía Rekognition CompareFaces |
+| `local_moodle_proctor_compare_faces` | `amd/src/identity_verification.js` | Match facial cédula vs. selfie vía Rekognition CompareFaces (enrollment) |
+| `local_moodle_proctor_test_compare_faces` | `amd/src/face_test.js` / `vision_test.php` | Admin: prueba 2 fotos (cédula + rostro) |
+| `local_moodle_proctor_verify_quiz_identity` | `quizaccess/amd/src/proctor.js` | Al entrar al quiz: cédula enrollment vs. rostro vivo |
 | `local_moodle_proctor_submit_identity` | `amd/src/identity_verification.js` | Guarda cédula + rostro, RUT, matchscore, valida perfil |
 | `local_moodle_proctor_test_vision_ocr` | `vision_test.php` / admin | Prueba OCR Vision + estado APIs |
 | `local_moodle_proctor_upload_snapshot` | `quizaccess/amd/src/proctor.js` | Sube JPEG base64, crea sesión/snapshot, encola Python |
@@ -212,9 +217,12 @@ Definidos en `db/services.php`:
 | URL | Función |
 |-----|---------|
 | `/local/moodle_proctor/enrollment.php?courseid=X` | Flujo verificación identidad |
-| `/local/moodle_proctor/vision_test.php` | Prueba admin: OCR Vision + estado Rekognition |
+| `/local/moodle_proctor/vision_test.php` | Prueba admin: OCR Vision + ping Rekognition + **prueba 2 fotos** |
 | `/local/moodle_proctor/ocr_report.php` | Informe uso mensual OCR Vision |
-| `/local/moodle_proctor/reports.php` | Informes docente/admin |
+| `/local/moodle_proctor/face_report.php` | Informe comparaciones faciales Rekognition |
+| `/local/moodle_proctor/face_log.php?id=X` | Detalle comparación (fotos referencia + vivo) |
+| `/local/moodle_proctor/identity_report.php?courseid=X` | Informe docente: verificaciones quiz + enrollment |
+| `/local/moodle_proctor/reports.php` | Informes docente/admin (sesiones) |
 | `/local/moodle_proctor/session.php?id=X` | Detalle sesión |
 | `/admin/settings.php?section=local_moodle_proctor_settings` | Configuración |
 
@@ -233,6 +241,7 @@ Definidos en `db/services.php`:
 | `id_card_parser` | `classes/id_card_parser.php` | Parseo texto OCR → campos + vigencia |
 | `id_ocr_runner` | `classes/id_ocr_runner.php` | Orquesta Vision/Python OCR |
 | `ocr_usage_manager` | `classes/ocr_usage_manager.php` | Límites y log uso Vision |
+| `face_usage_manager` | `classes/face_usage_manager.php` | Límites, log, alertas email Rekognition |
 | `aws_rekognition` | `classes/aws_rekognition.php` | CompareFaces SigV4 (sin SDK) |
 
 ### 4.7 Eventos y cron
@@ -261,8 +270,8 @@ Definidos en `db/services.php`:
 ## 5. Bloque — `block_moodle_proctor`
 
 **Ruta Moodle:** `blocks/moodle_proctor/`  
-**Versión:** `2026062520` · release `1.4.1-moodle52`  
-**Depende de:** `local_moodle_proctor >= 2026062520`
+**Versión:** `2026062607` · release `1.6.0-moodle52`  
+**Depende de:** `local_moodle_proctor >= 2026062607`
 
 ### Rol
 
@@ -279,6 +288,7 @@ En `block_moodle_proctor.php`:
    - URL a `/local/moodle_proctor/enrollment.php?courseid=...`
    - Estado enrollment pendiente/completo
    - (Opcional) enlace extensión si `enableextension=1`
+   - (Docentes con `viewreports`) enlaces a informes de supervisión e **informe de identidad facial** (`identity_report.php`)
 
 ### BD propia
 
@@ -289,8 +299,8 @@ Ninguna tabla de proctoring. Solo capabilities en `db/access.php` (`block/moodle
 ## 6. Regla quiz — `quizaccess_moodle_proctor`
 
 **Ruta Moodle:** `mod/quiz/accessrule/moodle_proctor/`  
-**Versión:** `2026062520` · release `1.4.1-moodle52`  
-**Depende de:** `local_moodle_proctor >= 2026062520`
+**Versión:** `2026062607` · release `1.6.0-moodle52`  
+**Depende de:** `local_moodle_proctor >= 2026062607`
 
 ### Rol
 
@@ -313,7 +323,7 @@ Tabla `quizaccess_moodle_proctor` (1 fila por quiz):
 | `make()` | Solo activa si `proctoringrequired=1` **y** `local_moodle_proctor_is_configured()` |
 | `prevent_access()` | Si `requireenrollment`, exige `enrollment_manager->is_complete()` |
 | `add_preflight_check_form_fields()` | Muestra texto consentimiento del núcleo |
-| `setup_attempt_page()` | Carga AMD `quizaccess_moodle_proctor/proctor` con intervalo del núcleo |
+| `setup_attempt_page()` | Carga AMD `quizaccess_moodle_proctor/proctor` con intervalo del núcleo + config verificación identidad (`requirequizidentity`, `blockquizidentity`) |
 
 ### Flujo durante el quiz
 
@@ -322,13 +332,19 @@ sequenceDiagram
     participant S as Estudiante
     participant Q as quizaccess rule
     participant JS as proctor.js
-    participant WS as upload_snapshot WS
+    participant WS as webservices núcleo
     participant SM as session_manager
     participant ST as storage_manager
 
     S->>Q: Inicia intento (preflight consent)
-    Q->>JS: init(attemptid, cmid, width, height, interval)
+    Q->>JS: init(attemptid, cmid, ..., identityConfig)
     JS->>JS: getUserMedia webcam
+    JS->>WS: verify_quiz_identity (primera captura)
+    Note over WS: CompareFaces cédula vs rostro<br/>+ log facematch + incidencia si falla
+    WS-->>JS: matched, similarity, message
+    alt no coincide + blockquizidentity
+        JS->>S: Overlay bloqueo intento
+    end
     loop cada N segundos
         JS->>WS: upload_snapshot(base64 JPEG)
         WS->>SM: start session + add_snapshot
@@ -342,6 +358,8 @@ sequenceDiagram
 ### JavaScript (`amd/src/proctor.js`)
 
 - Captura canvas desde `<video>` webcam
+- **Al arrancar cámara:** llama `local_moodle_proctor_verify_quiz_identity` (Rekognition: cédula enrollment vs. rostro vivo)
+- Muestra overlay de verificación o bloqueo según `blockquizidentity`
 - Llama `local_moodle_proctor_upload_snapshot` vía `core/ajax`
 - Detecta: `visibilitychange`, `blur`, `copy`, `paste`
 - Si `requireextension`: emite evento `moodle-proctor-ping` cada 15s
@@ -519,10 +537,14 @@ flowchart TD
     B --> C{¿Enrollment complete?}
     C -->|No| D[Bloqueado por prevent_access]
     C -->|Sí| E[Preflight consent]
-    E --> F[proctor.js capturas periódicas]
-    F --> G[upload_snapshot → sesión + snapshots]
-    G --> H[Observer: sesión finished]
-    H --> I[Docente: reports.php]
+    E --> F[proctor.js: webcam + verify_quiz_identity]
+    F --> G{¿Rostro coincide con cédula?}
+    G -->|No + bloqueo| H[Overlay: intento bloqueado]
+    G -->|No sin bloqueo| I[Alerta + incidencia identity_mismatch]
+    G -->|Sí| J[Capturas periódicas upload_snapshot]
+    I --> J
+    J --> K[Observer: sesión finished]
+    K --> L[Docente: reports.php + identity_report.php]
 ```
 
 ### 8.4 Análisis facial (opcional)
@@ -575,6 +597,13 @@ sequenceDiagram
 | `awsaccesskey` / `awssecretkey` | *(vacío)* | Credenciales IAM para Rekognition |
 | `awsregion` | `us-east-1` | Región Rekognition |
 | `rekognitionthreshold` | `80` | Umbral similitud CompareFaces (%) |
+| `requirequizidentity` | `1` | Verificar identidad al entrar al quiz (Rekognition) |
+| `blockquizidentity` | `0` | Bloquear intento si no coincide (si no, solo avisa) |
+| `rekognitionmonthlylimit` | `1000` | Límite comparaciones faciales/mes |
+| `rekognitionalertpercent` | `90` | % para email de alerta Rekognition |
+| `rekognitionalertenabled` | `1` | Enviar alertas email Rekognition |
+| `rekognitionkeeplogimages` | `1` | Guardar fotos en `{storage}/facematch/` |
+| `rekognitionexcludetests` | `0` | Excluir pruebas admin del contador |
 | `requireenrollment` | `1` | Block + quizaccess bloquean sin identidad |
 | `camshotinterval` | `30` | Frecuencia capturas quiz (segundos) |
 | `camshotwidth` / `camshotheight` | `640` / `480` | Resolución capturas |
@@ -633,9 +662,9 @@ sequenceDiagram
 
 | Plugin | Component | Version | Release |
 |--------|-----------|---------|---------|
-| moodle_proctor | local_moodle_proctor | 2026062591 | 1.5.2-moodle52 |
-| moodle_block_proctor | block_moodle_proctor | 2026062520 | 1.4.1-moodle52 |
-| moodle_quizaccess_proctor | quizaccess_moodle_proctor | 2026062520 | 1.4.1-moodle52 |
+| moodle_proctor | local_moodle_proctor | 2026062607 | 1.6.0-moodle52 |
+| moodle_block_proctor | block_moodle_proctor | 2026062607 | 1.6.0-moodle52 |
+| moodle_quizaccess_proctor | quizaccess_moodle_proctor | 2026062607 | 1.6.0-moodle52 |
 | moodle_proctor_python | — | — | legacy externo (opcional) |
 
 ---
@@ -677,7 +706,7 @@ sequenceDiagram
 
 ## 15. Resumen ejecutivo
 
-> **Moodle Proctor** es una suite modular: un plugin **local** centraliza BD, storage, webservices e identidad; un **quiz access rule** activa webcam/capturas/incidencias durante exámenes llamando webservices del local; un **block** muestra estado y enlaza al enrollment; **Google Cloud Vision** hace OCR de cédula en PHP; **Amazon Rekognition** (opcional) compara rostro cédula vs. selfie; **Python embebido** (v1.5+) o un worker externo opcional procesa cola JSON para contar rostros en el examen. La integración es **PHP function calls + shared filesystem + HTTPS a APIs cloud**, no microservicios HTTP propios. Los archivos usan **IDs de Moodle** (userid, courseid, attemptid, snapshotid), no hashes.
+> **Moodle Proctor** es una suite modular: un plugin **local** centraliza BD, storage, webservices e identidad; un **quiz access rule** activa webcam/capturas/incidencias durante exámenes y **verifica identidad al entrar** (Rekognition); un **block** muestra estado y enlaza al enrollment e informes de identidad; **Google Cloud Vision** hace OCR de cédula en PHP; **Amazon Rekognition** compara rostro cédula vs. selfie (enrollment) y al ingresar al quiz, con **informes de uso y comparaciones**; **Python embebido** (v1.5+) o un worker externo opcional procesa cola JSON para contar rostros en el examen. La integración es **PHP function calls + shared filesystem + HTTPS a APIs cloud**, no microservicios HTTP propios.
 
 ---
 

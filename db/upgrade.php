@@ -211,5 +211,50 @@ function xmldb_local_moodle_proctor_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026062593, 'local', 'moodle_proctor');
     }
 
+    if ($oldversion < 2026062607) {
+        $table = new xmldb_table('local_moodle_proctor_facematch');
+        if (!$dbman->table_exists($table)) {
+            $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+            $table->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('quizid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('attemptid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('sessionid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('source', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL, null, 'enrollment');
+            $table->add_field('provider', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL, null, 'rekognition');
+            $table->add_field('istest', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('similarity', XMLDB_TYPE_NUMBER, '5, 2', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('threshold', XMLDB_TYPE_NUMBER, '5, 2', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('matched', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('success', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('httpcode', XMLDB_TYPE_INTEGER, '4', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('billable', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '1');
+            $table->add_field('errormsg', XMLDB_TYPE_CHAR, '500', null, null, null, null);
+            $table->add_field('sourceimg', XMLDB_TYPE_CHAR, '255', null, null, null, null);
+            $table->add_field('targetimg', XMLDB_TYPE_CHAR, '255', null, null, null, null);
+            $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+            $table->add_key('userid', XMLDB_KEY_FOREIGN, ['userid'], 'user', ['id']);
+            $table->add_index('timecreated', XMLDB_INDEX_NOTUNIQUE, ['timecreated']);
+            $table->add_index('coursesource', XMLDB_INDEX_NOTUNIQUE, ['courseid', 'source']);
+            $table->add_index('userkey', XMLDB_INDEX_NOTUNIQUE, ['userid', 'courseid']);
+            $dbman->create_table($table);
+        }
+        $facedefaults = [
+            'rekognitionmonthlylimit' => 1000,
+            'rekognitionalertpercent' => 90,
+            'rekognitionalertenabled' => 1,
+            'rekognitionkeeplogimages' => 1,
+            'rekognitionexcludetests' => 0,
+            'requirequizidentity' => 1,
+        ];
+        foreach ($facedefaults as $key => $value) {
+            if (get_config('local_moodle_proctor', $key) === false) {
+                set_config($key, $value, 'local_moodle_proctor');
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026062607, 'local', 'moodle_proctor');
+    }
+
     return true;
 }

@@ -22,6 +22,8 @@ $enrollmentsurl = new moodle_url('/local/moodle_proctor/enrollments.php', ['cour
 echo html_writer::start_div('mb-3');
 echo html_writer::link($reportsurl, get_string('reports_tab_sessions', 'local_moodle_proctor'), ['class' => 'btn btn-secondary me-2']);
 echo html_writer::link($enrollmentsurl, get_string('reports_tab_enrollments', 'local_moodle_proctor'), ['class' => 'btn btn-outline-secondary me-2']);
+echo html_writer::link(new moodle_url('/local/moodle_proctor/identity_report.php', ['courseid' => $courseid]),
+    get_string('identity_report_tab', 'local_moodle_proctor'), ['class' => 'btn btn-outline-secondary me-2']);
 echo html_writer::end_div();
 
 echo html_writer::start_tag('form', ['method' => 'get', 'class' => 'mb-3 row g-2 align-items-end']);
