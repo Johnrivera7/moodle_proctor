@@ -42,7 +42,7 @@ class id_card_parser {
         $nombres = $label['nombres'];
         $fullname = trim($apellidos . ' ' . $nombres);
         $dates = self::find_dates($fulltext);
-        $numdoc = self::pick($label['numdoc'], self::extract_document_number($fulltext));
+        $numdoc = self::pick(self::extract_document_number($fulltext, $rut), $label['numdoc']);
 
         $birthdate = self::pick($label['birthdate'], $dates[0] ?? '');
         $emision = self::pick($label['fechaemision'], $dates[1] ?? '');
@@ -95,20 +95,53 @@ class id_card_parser {
     }
 
     /**
+     * Extract the Chilean ID document number. On the card it is printed as
+     * "NNN.NNN.NNN" (nine digits, no verifier digit), distinct from the RUN/RUT
+     * which is "NN.NNN.NNN-V". The RUT is passed in so it can be excluded.
+     *
      * @param string $text
+     * @param string $rut Normalized RUT (e.g. "12345678-5") to exclude.
      * @return string
      */
-    protected static function extract_document_number(string $text): string {
-        if (preg_match('/\d{1,2}\s*(?:' . self::MONTHS . ')[A-Z]*\s*\d{4}\s+([\d\.]{8,15})/u', mb_strtoupper($text, 'UTF-8'), $m)) {
-            $digits = preg_replace('/[^0-9]/', '', $m[1]);
-            if (strlen($digits) >= 8) {
-                return $digits;
+    protected static function extract_document_number(string $text, string $rut = ''): string {
+        $rutnum = preg_replace('/[^0-9]/', '', $rut);
+
+        // Number that follows the DOCUMENTO label.
+        if (preg_match('/DOCUMENTO[^0-9]{0,40}(\d{2,3}[\.\s]?\d{3}[\.\s]?\d{3})/us', mb_strtoupper($text, 'UTF-8'), $m)) {
+            $cand = preg_replace('/[^0-9]/', '', $m[1]);
+            if (self::is_valid_docnumber($cand, $rutnum)) {
+                return $cand;
             }
         }
-        if (preg_match('/\b(\d{3}\.\d{3}\.\d{3})\b/u', $text, $m)) {
-            return preg_replace('/[^0-9]/', '', $m[1]);
+
+        // A grouped nine-digit number that is not the RUT. The RUT's first group
+        // has two digits (NN.NNN.NNN) so it never matches this 3-3-3 pattern.
+        if (preg_match_all('/\b(\d{3}[\.\s]\d{3}[\.\s]\d{3})(?![\d\-kK])/u', $text, $mm)) {
+            foreach ($mm[1] as $group) {
+                $cand = preg_replace('/[^0-9]/', '', $group);
+                if (self::is_valid_docnumber($cand, $rutnum)) {
+                    return $cand;
+                }
+            }
         }
+
         return '';
+    }
+
+    /**
+     * @param string $cand Candidate digits.
+     * @param string $rutnum RUT digits (verifier included).
+     * @return bool
+     */
+    protected static function is_valid_docnumber(string $cand, string $rutnum): bool {
+        $len = strlen($cand);
+        if ($len < 8 || $len > 12) {
+            return false;
+        }
+        if ($rutnum !== '' && ($cand === $rutnum || $cand === substr($rutnum, 0, -1))) {
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -162,11 +195,7 @@ class id_card_parser {
         $nombres = $names[1];
         $natline = self::value_after($lines, ['NACIONALIDAD'], 1);
         $nacionalidad = self::clean_letters($natline, 2);
-        $sexo = '';
-        $sexoline = self::value_after($lines, ['SEXO'], 1);
-        if (preg_match('/\b([MF])\b/u', mb_strtoupper($sexoline, 'UTF-8'), $sm)) {
-            $sexo = $sm[1];
-        }
+        $sexo = self::extract_sexo($lines);
         if ($sexo === '' && preg_match('/\b([MF])\b/u', mb_strtoupper($natline, 'UTF-8'), $sm)) {
             $sexo = $sm[1];
         }
@@ -247,7 +276,7 @@ class id_card_parser {
             $down[] = $inlinenom;
         } else {
             for ($j = $nomidx + 1; $j < $count && count($down) < 3; $j++) {
-                if (self::is_label_line($lines[$j]['text'])) {
+                if (self::contains_label($lines[$j]['text'])) {
                     if ($down !== []) {
                         break;
                     }
@@ -257,11 +286,12 @@ class id_card_parser {
             }
         }
 
-        // Surnames: the value line directly above the NOMBRES label (Chilean IDs
-        // print all surnames on a single line under the APELLIDOS label).
+        // Surnames: the value lines directly above the NOMBRES label, stopping at
+        // the APELLIDOS label or any other card label (surnames may span two
+        // lines, e.g. "RIVERA" then "GONZÁLEZ").
         $up = [];
-        for ($k = $nomidx - 1; $k >= 0 && count($up) < 1; $k--) {
-            if (self::is_label_line($lines[$k]['text'])) {
+        for ($k = $nomidx - 1; $k >= 0 && count($up) < 3; $k--) {
+            if (self::contains_label($lines[$k]['text'])) {
                 break;
             }
             $up[] = $lines[$k]['text'];
@@ -332,6 +362,50 @@ class id_card_parser {
     protected static function is_label_line(string $text): bool {
         $stripped = self::strip_labels($text);
         return strlen(preg_replace('/[^A-Za-zÁÉÍÓÚÑáéíóúñ]/u', '', $stripped)) < 2;
+    }
+
+    /**
+     * Whether the line contains any known card label word (used as a boundary
+     * when collecting multi-line values such as surnames).
+     *
+     * @param string $text
+     * @return bool
+     */
+    protected static function contains_label(string $text): bool {
+        $up = mb_strtoupper($text, 'UTF-8');
+        foreach (self::LABELS as $label) {
+            if (preg_match('/\b' . preg_quote(mb_strtoupper($label, 'UTF-8'), '/') . '\b/u', $up)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Extract the sex marker (M/F), which is often printed on the line following
+     * the SEXO label as a single character.
+     *
+     * @param array<int, array{text: string, top: int}> $lines
+     * @return string
+     */
+    protected static function extract_sexo(array $lines): string {
+        $count = count($lines);
+        for ($i = 0; $i < $count; $i++) {
+            $up = mb_strtoupper($lines[$i]['text'], 'UTF-8');
+            if (mb_strpos($up, 'SEXO') === false) {
+                continue;
+            }
+            if (preg_match('/\bSEXO\b[^A-Z]*\b([MF])\b/u', $up, $m)) {
+                return $m[1];
+            }
+            for ($j = $i + 1; $j < $count && $j <= $i + 3; $j++) {
+                $t = trim(mb_strtoupper($lines[$j]['text'], 'UTF-8'));
+                if (preg_match('/^([MF])$/u', $t)) {
+                    return $t;
+                }
+            }
+        }
+        return '';
     }
 
     /**
