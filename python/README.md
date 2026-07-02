@@ -5,7 +5,7 @@ OpenCV face detection **and** Chilean ID card OCR bundled **inside** the Moodle 
 ## Scripts
 
 - `face_counter.py` — counts faces and compares the live face to the enrollment reference (proctoring + liveness).
-- `id_card_ocr.py` — reads a still capture of the front of a Chilean ID card. Uses **EasyOCR** (es+en, deep learning) plus Tesseract hybrid (label zones + regex). Called synchronously by the `parse_id_card` web service during enrollment. Prints a JSON object to stdout.
+- `id_card_ocr.py` — reads a still capture of the front of a Chilean ID card using **Tesseract** (label zones + regex). Used only as a fallback when Google Cloud Vision is not configured. Called synchronously by the `parse_id_card` web service during enrollment. Prints a JSON object to stdout.
 
 ## Why Python lives here
 
@@ -15,14 +15,14 @@ Hosting panels (cPanel, Plesk, shared Moodle) often block custom services. The p
 
 **Google Cloud Vision (recommended)** — configured in Moodle admin (API key). PHP sends the JPEG as base64 to `DOCUMENT_TEXT_DETECTION`. No Python required for ID OCR. See root [README.md](../README.md#google-cloud-vision-ocr-de-cédula--recomendado).
 
-**EasyOCR / Tesseract (fallback)** — optional Python venv if Vision fails or is disabled:
+**Tesseract (fallback)** — optional Python venv used only if Vision is disabled:
 
 ```bash
 # Debian / Ubuntu
 sudo apt install tesseract-ocr tesseract-ocr-spa
 ```
 
-If neither EasyOCR nor Tesseract is ready, enrollment falls back to in-browser OCR (Tesseract.js). The admin checklist shows EasyOCR and Tesseract status.
+If Tesseract is not ready, enrollment falls back to in-browser OCR (Tesseract.js). The admin checklist shows Tesseract status. EasyOCR is no longer used (removed to avoid the heavy torch dependency).
 
 ## Security
 
@@ -48,7 +48,7 @@ cd /path/to/moodle/local/moodle_proctor/python
 bash venv_bootstrap.sh
 ./venv/bin/python face_counter.py /absolute/path/to/analysis_queue/job_42.json
 
-# Server-side ID OCR (EasyOCR + Tesseract hybrid)
+# Server-side ID OCR (Tesseract fallback)
 ./venv/bin/python id_card_ocr.py /absolute/path/to/id_card.jpg spa
 ```
 

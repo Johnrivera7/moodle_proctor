@@ -88,7 +88,6 @@ fi
 "${PYTHON}" -m pip install --upgrade pip
 "${PYTHON}" -m pip install --no-cache-dir -r "${REQ_FILE}"
 "${PYTHON}" -c "import cv2; import numpy; import pytesseract" || true
-"${PYTHON}" -c "import easyocr" || echo "WARNING: easyocr not installed yet (pip install -r requirements.txt)" >&2
 echo "venv ready: ${VENV_DIR}"
 
 if command -v tesseract >/dev/null 2>&1; then
