@@ -1,4 +1,4 @@
-define(["jquery", "core/ajax", "core/notification", "core/str"], function($, Ajax, Notification, Str) {
+define(["jquery", "core/notification"], function($, Notification) {
     "use strict";
 
     var stream = null;
@@ -42,14 +42,14 @@ define(["jquery", "core/ajax", "core/notification", "core/str"], function($, Aja
         canvas.width = video.videoWidth || 1280;
         canvas.height = video.videoHeight || 720;
         canvas.getContext("2d").drawImage(video, 0, 0);
-        return canvas.toDataURL("image/jpeg", 0.88);
+        return canvas.toDataURL("image/jpeg", 0.85);
     }
 
-    function renderRows(container, resp) {
+    function renderRows(container, resp, labels) {
         container.empty();
         var fields = [
             ["rutdisplay", resp.rutdisplay],
-            ["rutvalid", resp.rutvalid ? "1" : ""],
+            ["rutvalid", resp.rutvalid],
             ["apellidos", resp.apellidos],
             ["nombres", resp.nombres],
             ["fullname", resp.fullname],
@@ -61,24 +61,29 @@ define(["jquery", "core/ajax", "core/notification", "core/str"], function($, Aja
             ["fechavenc", resp.fechavenc],
             ["engine", resp.engine]
         ];
-        var labels = container.data("labels") || {};
-        var table = $('<table class="generaltable"><thead><tr><th></th><th></th></tr></thead><tbody></tbody></table>');
+        var table = $('<table class="generaltable"><tbody></tbody></table>');
         fields.forEach(function(pair) {
             var key = pair[0];
             var val = pair[1];
             if (key === "rutvalid") {
-                val = resp.rutvalid ? labels.yes || "Yes" : labels.no || "No";
+                val = resp.rutvalid ? (labels.yes || "Yes") : (labels.no || "No");
+            } else {
+                val = (val || "").toString().trim();
             }
-            val = (val || "").toString().trim();
             if (!val) {
                 return;
             }
             table.find("tbody").append(
-                $("<tr></tr>").append($("<td></td>").text(labels[key] || key))
+                $("<tr></tr>")
+                    .append($("<th scope=\"row\"></th>").text(labels[key] || key))
                     .append($("<td></td>").text(val))
             );
         });
-        container.append(table);
+        if (table.find("tr").length) {
+            container.append(table);
+        } else {
+            container.append($('<p class="text-muted"></p>').text(labels.nofields || ''));
+        }
     }
 
     function updateUsage(box, usage) {
@@ -92,49 +97,79 @@ define(["jquery", "core/ajax", "core/notification", "core/str"], function($, Aja
         );
     }
 
-    function runOcr(dataUrl, strings, resultBox, usageBox, preview) {
-        var btn = $("#proctor-vision-capture");
-        btn.prop("disabled", true);
-        resultBox.addClass("d-none");
+    function setStatus(box, message, type) {
+        box.removeClass("d-none alert-secondary alert-danger alert-success alert-info");
+        box.addClass("alert alert-" + (type || "secondary")).text(message || "");
+    }
 
-        return compressDataUrl(dataUrl, 1600, 0.88).then(function(compressed) {
+    function showError(resultBox, fieldsBox, rawBox, detailLink, message) {
+        resultBox.removeClass("d-none");
+        fieldsBox.html($('<div class="alert alert-danger mb-0"></div>').text(message));
+        rawBox.addClass("d-none").text("");
+        detailLink.addClass("d-none");
+    }
+
+    function postOcr(endpoint, image) {
+        var body = new FormData();
+        body.append("action", "ocr");
+        body.append("sesskey", M.cfg.sesskey);
+        body.append("image", image);
+        return fetch(endpoint, {
+            method: "POST",
+            body: body,
+            credentials: "same-origin"
+        }).then(function(response) {
+            if (!response.ok) {
+                return response.text().then(function(text) {
+                    throw new Error("HTTP " + response.status + (text ? ": " + text.substring(0, 200) : ""));
+                });
+            }
+            return response.json();
+        });
+    }
+
+    function runOcr(dataUrl, strings, labels, resultBox, usageBox, statusBox, preview) {
+        var btn = $("#proctor-vision-capture");
+        var fieldsBox = resultBox.find("[data-role=fields]");
+        var rawBox = resultBox.find("[data-role=raw]");
+        var detailLink = resultBox.find("[data-role=detail]");
+
+        btn.prop("disabled", true);
+        resultBox.removeClass("d-none");
+        fieldsBox.empty();
+        rawBox.addClass("d-none").text("");
+        detailLink.addClass("d-none");
+        setStatus(statusBox, strings.analyzing, "info");
+
+        return compressDataUrl(dataUrl, 1280, 0.82).then(function(compressed) {
             preview.attr("src", compressed).removeClass("d-none");
-            return Ajax.call([{
-                methodname: "local_moodle_proctor_test_vision_ocr",
-                args: {image: compressed}
-            }])[0];
+            return postOcr(strings.endpoint, compressed);
         }).then(function(resp) {
-            updateUsage(usageBox, resp.usage);
+            statusBox.addClass("d-none");
+            updateUsage(usageBox, resp && resp.usage);
+
             if (!resp || !resp.success) {
                 var msg = (resp && resp.error) || strings.failed;
+                showError(resultBox, fieldsBox, rawBox, detailLink, msg);
                 Notification.addNotification({message: msg, type: "error"});
-                if (resp && resp.errorcode === "vision_limit_exceeded") {
-                    resultBox.removeClass("d-none").html(
-                        $('<div class="alert alert-danger"></div>').text(msg)
-                    );
-                }
                 return;
             }
+
             Notification.addNotification({message: strings.ok, type: "success"});
-            resultBox.removeClass("d-none");
-            renderRows(resultBox.find("[data-role=fields]"), resp);
+            renderRows(fieldsBox, resp, labels);
             var raw = (resp.rawtext || "").trim();
             if (raw) {
-                resultBox.find("[data-role=raw]").removeClass("d-none").text(raw);
-            } else {
-                resultBox.find("[data-role=raw]").addClass("d-none");
+                rawBox.removeClass("d-none").text(raw);
             }
             if (resp.logid) {
-                resultBox.find("[data-role=detail]").attr(
-                    "href",
-                    M.cfg.wwwroot + "/local/moodle_proctor/ocr_log.php?id=" + resp.logid
-                ).removeClass("d-none");
+                detailLink.attr("href", M.cfg.wwwroot + "/local/moodle_proctor/ocr_log.php?id=" + resp.logid)
+                    .removeClass("d-none");
             }
         }).catch(function(err) {
-            Notification.addNotification({
-                message: (err && err.message) || strings.failed,
-                type: "error"
-            });
+            statusBox.addClass("d-none");
+            var msg = (err && err.message) || strings.failed;
+            showError(resultBox, fieldsBox, rawBox, detailLink, msg);
+            Notification.addNotification({message: msg, type: "error"});
         }).finally(function() {
             btn.prop("disabled", false);
         });
@@ -168,7 +203,12 @@ define(["jquery", "core/ajax", "core/notification", "core/str"], function($, Aja
         var preview = $("#proctor-vision-preview");
         var resultBox = $("#proctor-vision-result");
         var usageBox = $("#proctor-vision-usage-live");
-        resultBox.find("[data-role=fields]").data("labels", $.extend({yes: strings.yes, no: strings.no}, fieldLabels));
+        var statusBox = $("#proctor-vision-status");
+        var labels = $.extend({
+            yes: strings.yes,
+            no: strings.no,
+            nofields: strings.nofields || ''
+        }, fieldLabels);
 
         $("#proctor-vision-start-cam").on("click", function() {
             startCamera(video).catch(function() {
@@ -185,7 +225,7 @@ define(["jquery", "core/ajax", "core/notification", "core/str"], function($, Aja
                 Notification.addNotification({message: strings.cameraerror, type: "warning"});
                 return;
             }
-            runOcr(captureFromVideo(video), strings, resultBox, usageBox, preview);
+            runOcr(captureFromVideo(video), strings, labels, resultBox, usageBox, statusBox, preview);
         });
 
         $("#proctor-vision-file").on("change", function(e) {
@@ -194,7 +234,9 @@ define(["jquery", "core/ajax", "core/notification", "core/str"], function($, Aja
                 return;
             }
             readFileAsDataUrl(file).then(function(dataUrl) {
-                return runOcr(dataUrl, strings, resultBox, usageBox, preview);
+                return runOcr(dataUrl, strings, labels, resultBox, usageBox, statusBox, preview);
+            }).catch(function() {
+                Notification.addNotification({message: strings.failed, type: "error"});
             });
         });
     }

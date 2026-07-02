@@ -11,6 +11,15 @@ require_capability('local/moodle_proctor:manage', $context);
 
 $action = optional_param('action', '', PARAM_ALPHA);
 
+if ($action === 'ocr') {
+    require_sesskey();
+    $image = required_param('image', PARAM_RAW);
+    $result = \local_moodle_proctor\external\test_vision_ocr::run_test($image);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($result, JSON_UNESCAPED_UNICODE);
+    die;
+}
+
 $PAGE->set_url(new moodle_url('/local/moodle_proctor/vision_test.php'));
 $PAGE->set_context($context);
 $PAGE->set_title(get_string('vision_test_heading', 'local_moodle_proctor'));
@@ -23,6 +32,9 @@ $strings = [
     'cameraerror' => get_string('identity_camera_error', 'local_moodle_proctor'),
     'yes' => get_string('yes'),
     'no' => get_string('no'),
+    'analyzing' => get_string('identity_server_reading', 'local_moodle_proctor'),
+    'endpoint' => (new moodle_url('/local/moodle_proctor/vision_test.php'))->out(false),
+    'nofields' => get_string('vision_test_no_fields', 'local_moodle_proctor'),
 ];
 $PAGE->requires->js_call_amd('local_moodle_proctor/vision_test', 'init', [$strings, $fieldlabels]);
 
@@ -152,6 +164,8 @@ echo html_writer::end_div();
 echo html_writer::end_div();
 
 echo html_writer::div('', 'alert alert-info d-none', ['id' => 'proctor-vision-usage-live']);
+
+echo html_writer::div('', 'alert alert-secondary d-none', ['id' => 'proctor-vision-status']);
 
 echo html_writer::start_div('d-none', ['id' => 'proctor-vision-result']);
 echo html_writer::tag('h4', get_string('vision_test_upload_result', 'local_moodle_proctor'));
