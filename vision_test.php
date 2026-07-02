@@ -216,4 +216,79 @@ echo html_writer::end_div();
 
 echo html_writer::tag('p', get_string('vision_test_help', 'local_moodle_proctor'), ['class' => 'mt-4']);
 
+// --- Facial comparison (2 photos) via Amazon Rekognition. ---
+echo html_writer::tag('hr', '');
+echo $OUTPUT->heading(get_string('facetest_heading', 'local_moodle_proctor'), 4);
+echo html_writer::tag('p', get_string('facetest_desc', 'local_moodle_proctor'));
+
+if (!aws_rekognition::has_credentials()) {
+    echo $OUTPUT->notification(get_string('facetest_not_ready', 'local_moodle_proctor'), 'warning');
+} else {
+    $facestrings = [
+        'needboth' => get_string('facetest_need_both', 'local_moodle_proctor'),
+        'running' => get_string('facetest_running', 'local_moodle_proctor'),
+        'ok' => get_string('facetest_ok', 'local_moodle_proctor'),
+        'similarity' => get_string('facetest_similarity', 'local_moodle_proctor'),
+        'threshold' => get_string('facetest_threshold', 'local_moodle_proctor'),
+        'matched' => get_string('facetest_matched', 'local_moodle_proctor'),
+        'notmatched' => get_string('facetest_notmatched', 'local_moodle_proctor'),
+        'cameraerror' => get_string('identity_camera_error', 'local_moodle_proctor'),
+        'usage' => get_string('rekognition_usage_detail', 'local_moodle_proctor', (object) [
+            'month' => '{month}', 'used' => '{used}', 'limit' => '{limit}',
+            'percent' => '{percent}', 'remaining' => '{remaining}',
+        ]),
+    ];
+    $PAGE->requires->js_call_amd('local_moodle_proctor/face_test', 'init', [$facestrings]);
+
+    $panels = [
+        ['source', get_string('facetest_source_label', 'local_moodle_proctor')],
+        ['target', get_string('facetest_target_label', 'local_moodle_proctor')],
+    ];
+    echo html_writer::start_div('row mb-3');
+    foreach ($panels as $panel) {
+        [$role, $label] = $panel;
+        echo html_writer::start_div('col-md-6');
+        echo html_writer::tag('h5', $label);
+        echo html_writer::tag('video', '', [
+            'class' => 'w-100 border rounded bg-dark',
+            'data-face' => $role . '-video',
+            'playsinline' => 'playsinline',
+            'autoplay' => 'autoplay',
+            'muted' => 'muted',
+        ]);
+        echo html_writer::empty_tag('img', [
+            'class' => 'w-100 border rounded d-none mt-2',
+            'data-face' => $role . '-preview',
+            'alt' => $label,
+        ]);
+        echo html_writer::start_div('mt-2');
+        echo html_writer::tag('button', get_string('facetest_capture', 'local_moodle_proctor'), [
+            'type' => 'button', 'class' => 'btn btn-secondary btn-sm me-1', 'data-face' => $role . '-capture',
+        ]);
+        echo html_writer::end_div();
+        echo html_writer::empty_tag('input', [
+            'type' => 'file', 'accept' => 'image/jpeg,image/png',
+            'class' => 'form-control form-control-sm mt-2', 'data-face' => $role . '-file',
+        ]);
+        echo html_writer::end_div();
+    }
+    echo html_writer::end_div();
+
+    echo html_writer::tag('button', get_string('facetest_compare_button', 'local_moodle_proctor'), [
+        'type' => 'button', 'class' => 'btn btn-primary', 'id' => 'proctor-face-compare',
+    ]);
+
+    echo html_writer::div('', 'alert d-none mt-3', ['id' => 'proctor-face-status']);
+    echo html_writer::div('', 'mt-2 d-none', ['id' => 'proctor-face-result']);
+
+    echo html_writer::div(
+        html_writer::link(
+            new moodle_url('/local/moodle_proctor/face_report.php'),
+            get_string('face_report_title', 'local_moodle_proctor'),
+            ['class' => 'btn btn-outline-secondary btn-sm']
+        ),
+        'mt-3'
+    );
+}
+
 echo $OUTPUT->footer();

@@ -505,3 +505,101 @@ $string['privacy:metadata:snapshot:filepath'] = 'Ruta del archivo de captura';
 $string['privacy:metadata:incident'] = 'Incidencias de proctoring';
 $string['privacy:metadata:incident:type'] = 'Tipo de incidencia';
 $string['privacy:metadata:incident:detail'] = 'Detalle de incidencia';
+
+// Verificación de identidad facial (Amazon Rekognition) — quiz, pruebas e informes.
+$string['settings_requirequizidentity'] = 'Verificar identidad al entrar al cuestionario';
+$string['settings_requirequizidentity_desc'] = 'Al iniciar un cuestionario supervisado, toma una foto del rostro y la compara con la foto de la cédula del enrollment (Amazon Rekognition). Requiere motor facial = Amazon Rekognition. Si no coincide, se registra la incidencia con la foto y el porcentaje de similitud.';
+$string['settings_blockquizidentity'] = 'Bloquear el intento si la identidad no coincide';
+$string['settings_blockquizidentity_desc'] = 'Si se activa, un rostro que no coincide impide continuar el intento (además de registrar la incidencia). Si se desactiva, solo se avisa y se registra, pero se permite continuar.';
+$string['settings_rekognitionmonthlylimit'] = 'Límite mensual Rekognition';
+$string['settings_rekognitionmonthlylimit_desc'] = 'Máximo de comparaciones faciales facturables por mes calendario (tier gratuito ~1.000/mes durante 12 meses). 0 = sin límite.';
+$string['settings_rekognitionalertpercent'] = 'Alertar al llegar a % del límite (Rekognition)';
+$string['settings_rekognitionalertpercent_desc'] = 'Envía un correo al administrador al superar este porcentaje del límite mensual (ej. 90 = alerta en 900 de 1.000).';
+$string['settings_rekognitionalertenabled'] = 'Enviar alertas por correo (Rekognition)';
+$string['settings_rekognitionalertenabled_desc'] = 'Aviso al acercarse al límite y al alcanzarlo. Usa el correo de alertas del plugin o el del administrador.';
+$string['settings_rekognitionkeeplogimages'] = 'Guardar imágenes en informe facial';
+$string['settings_rekognitionkeeplogimages_desc'] = 'Conserva la foto de referencia y la foto en vivo de cada comparación en {storage}/facematch/ para el informe.';
+$string['settings_rekognitionexcludetests'] = 'No contar pruebas admin en el límite (Rekognition)';
+$string['settings_rekognitionexcludetests_desc'] = 'Las pruebas de 2 fotos desde la página de administración no suman al contador mensual.';
+$string['settings_rekognition_status'] = 'Estado Amazon Rekognition';
+
+// Prueba de 2 fotos (página vision_test).
+$string['facetest_button'] = 'Probar comparación facial (2 fotos)';
+$string['facetest_heading'] = 'Comparación facial — Amazon Rekognition';
+$string['facetest_desc'] = 'Capture o suba la foto de la cédula (rostro) y una foto del rostro en vivo. Rekognition devuelve el porcentaje de similitud. Las imágenes se envían a AWS por webservice AJAX (base64).';
+$string['facetest_source_label'] = 'Foto de la cédula (rostro)';
+$string['facetest_target_label'] = 'Foto del rostro en vivo';
+$string['facetest_capture'] = 'Capturar de la cámara';
+$string['facetest_upload'] = 'Subir archivo';
+$string['facetest_compare_button'] = 'Comparar rostros';
+$string['facetest_need_both'] = 'Debe capturar o subir ambas fotos antes de comparar.';
+$string['facetest_result'] = 'Resultado — comparación facial';
+$string['facetest_similarity'] = 'Similitud';
+$string['facetest_threshold'] = 'Umbral configurado';
+$string['facetest_matched'] = 'Coincide (misma persona)';
+$string['facetest_notmatched'] = 'No coincide';
+$string['facetest_running'] = 'Comparando rostros con Amazon Rekognition…';
+$string['facetest_ok'] = 'Comparación completada.';
+$string['facetest_fail'] = 'La comparación falló: {$a}';
+$string['facetest_not_ready'] = 'Configure las credenciales AWS (Amazon Rekognition) antes de probar.';
+
+// Informe facial (admin).
+$string['face_report_title'] = 'Informe comparaciones faciales (Rekognition)';
+$string['face_report_open'] = 'Ver informe facial';
+$string['face_report_usage'] = 'Uso mensual Rekognition';
+$string['rekognition_usage_detail'] = '{$a->month}: {$a->used} / {$a->limit} comparaciones ({$a->percent}%) — restantes: {$a->remaining}';
+$string['face_report_filter_all'] = 'Todas';
+$string['face_report_filter_test'] = 'Solo pruebas admin';
+$string['face_report_filter_enrollment'] = 'Enrollment';
+$string['face_report_filter_quiz'] = 'Ingreso a cuestionario';
+$string['face_report_filter_mismatch'] = 'Solo no coincidencias';
+$string['face_report_col_date'] = 'Fecha';
+$string['face_report_col_user'] = 'Usuario';
+$string['face_report_col_course'] = 'Curso';
+$string['face_report_col_source'] = 'Origen';
+$string['face_report_col_similarity'] = 'Similitud';
+$string['face_report_col_result'] = 'Resultado';
+$string['face_report_col_actions'] = 'Acciones';
+$string['face_report_source_enrollment'] = 'Enrollment';
+$string['face_report_source_facetest'] = 'Prueba admin';
+$string['face_report_source_quiz_entry'] = 'Ingreso a cuestionario';
+$string['face_report_view'] = 'Ver detalle';
+$string['face_report_image_source'] = 'Ver referencia';
+$string['face_report_image_target'] = 'Ver rostro';
+$string['face_report_empty'] = 'No hay comparaciones faciales registradas este mes.';
+$string['face_report_matched'] = 'Coincide';
+$string['face_report_notmatched'] = 'No coincide';
+$string['face_log_title'] = 'Detalle comparación facial';
+$string['face_log_reference'] = 'Foto de referencia (cédula/enrollment)';
+$string['face_log_live'] = 'Foto en vivo';
+$string['rekognition_limit_exceeded'] = 'Se alcanzó el límite mensual de comparaciones faciales de Amazon Rekognition ({$a->used}/{$a->limit}). Contacte al administrador.';
+$string['rekognition_alert_warn_subject'] = 'Alerta: uso elevado de Amazon Rekognition';
+$string['rekognition_alert_warn_body'] = 'El sitio {$a->wwwroot} ha usado {$a->used} de {$a->limit} comparaciones faciales de Rekognition este mes ({$a->percent}%). Revise el informe: {$a->reporturl}';
+$string['rekognition_alert_limit_subject'] = 'Límite mensual Amazon Rekognition alcanzado';
+$string['rekognition_alert_limit_body'] = 'El sitio {$a->wwwroot} alcanzó el límite de {$a->limit} comparaciones faciales de Rekognition este mes (usadas: {$a->used}). Informe: {$a->reporturl}';
+
+// Verificación de identidad al entrar al cuestionario.
+$string['rekognition_quiz_ok'] = 'Identidad verificada ({$a->similarity}% de similitud).';
+$string['rekognition_quiz_mismatch'] = 'El rostro no coincide con la cédula registrada. Se notificó al supervisor.';
+$string['rekognition_quiz_mismatch_detail'] = 'Similitud {$a->similarity}% por debajo del umbral {$a->threshold}%.';
+$string['rekognition_quiz_noface'] = 'No se detectó un rostro claro al ingresar. Ubíquese frente a la cámara con buena luz.';
+$string['rekognition_quiz_noref'] = 'No hay foto de referencia del enrollment para comparar.';
+$string['rekognition_quiz_skipped'] = 'Verificación de identidad omitida (límite mensual alcanzado).';
+$string['rekognition_quiz_blocked'] = 'No se pudo verificar que usted es el estudiante registrado. Contacte al docente.';
+$string['identity_incident_mismatch'] = 'Identidad no coincide al entrar al cuestionario';
+$string['identity_incident_noface'] = 'Sin rostro detectable al entrar al cuestionario';
+
+// Informe del profesor (identidad por curso).
+$string['identity_report_title'] = 'Verificación de identidad de estudiantes';
+$string['identity_report_tab'] = 'Identidad facial';
+$string['identity_report_enroll_heading'] = 'Enrollment (registro con cédula)';
+$string['identity_report_quiz_heading'] = 'Verificaciones al entrar a cuestionarios';
+$string['identity_report_col_quiz'] = 'Cuestionario';
+$string['identity_report_col_when'] = 'Fecha';
+$string['identity_report_col_status'] = 'Estado';
+$string['identity_report_col_score'] = 'Similitud';
+$string['identity_report_enrolled'] = 'Registrado';
+$string['identity_report_notenrolled'] = 'Sin registro';
+$string['identity_report_nostudents'] = 'No hay verificaciones faciales registradas para este curso.';
+$string['identity_report_mismatch_badge'] = 'No coincide';
+$string['identity_report_ok_badge'] = 'Coincide';

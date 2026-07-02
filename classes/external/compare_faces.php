@@ -20,6 +20,8 @@ use external_function_parameters;
 use external_single_structure;
 use external_value;
 use local_moodle_proctor\aws_rekognition;
+use local_moodle_proctor\face_usage_manager;
+use local_moodle_proctor\storage_manager;
 
 /**
  * Server-side facial comparison (ID card face vs. live selfie) via Amazon Rekognition.
@@ -44,6 +46,8 @@ class compare_faces extends external_api {
      * @return array
      */
     public static function execute(int $courseid, string $idimage, string $faceimage): array {
+        global $USER;
+
         @set_time_limit(60);
 
         self::validate_parameters(self::execute_parameters(), compact('courseid', 'idimage', 'faceimage'));
@@ -65,6 +69,12 @@ class compare_faces extends external_api {
             return $out;
         }
 
+        $limitmsg = face_usage_manager::assert_can_use();
+        if ($limitmsg !== '') {
+            $out['error'] = $limitmsg;
+            return $out;
+        }
+
         $source = base64_decode(preg_replace('#^data:image/\w+;base64,#', '', $idimage));
         $target = base64_decode(preg_replace('#^data:image/\w+;base64,#', '', $faceimage));
         if ($source === false || $target === false) {
@@ -72,12 +82,21 @@ class compare_faces extends external_api {
             return $out;
         }
 
-        $result = aws_rekognition::compare_faces($source, $target);
+        $threshold = aws_rekognition::similarity_threshold();
+        $result = aws_rekognition::compare_faces($source, $target, $threshold);
+
+        $logctx = (object) [
+            'userid' => (int) $USER->id,
+            'courseid' => $courseid,
+            'source' => face_usage_manager::SOURCE_ENROLLMENT,
+            'provider' => 'rekognition',
+            'threshold' => $threshold,
+        ];
+        $storage = new storage_manager();
+        face_usage_manager::record($result, $logctx, $storage->is_ready() ? $storage : null, $source, $target);
+
         if (!$result['ok']) {
-            // Treat "no face" as a valid (non-matching) outcome, not a hard error.
-            if (stripos($result['error'], 'no face') !== false
-                || stripos($result['error'], 'InvalidParameterException') !== false
-                || stripos($result['error'], 'detected in the') !== false) {
+            if (self::is_no_face_error($result['error'])) {
                 $out['success'] = true;
                 $out['matched'] = false;
                 $out['similarity'] = 0.0;
@@ -92,6 +111,16 @@ class compare_faces extends external_api {
         $out['matched'] = (bool) $result['matched'];
         $out['similarity'] = (float) $result['similarity'];
         return $out;
+    }
+
+    /**
+     * @param string $error
+     * @return bool
+     */
+    public static function is_no_face_error(string $error): bool {
+        return stripos($error, 'no face') !== false
+            || stripos($error, 'InvalidParameterException') !== false
+            || stripos($error, 'detected in the') !== false;
     }
 
     /**

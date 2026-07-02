@@ -252,6 +252,83 @@ if ($hassiteconfig) {
             PARAM_INT
         ));
 
+        $settings->add(new admin_setting_configcheckbox(
+            'local_moodle_proctor/requirequizidentity',
+            get_string('settings_requirequizidentity', 'local_moodle_proctor'),
+            get_string('settings_requirequizidentity_desc', 'local_moodle_proctor'),
+            1
+        ));
+
+        $settings->add(new admin_setting_configcheckbox(
+            'local_moodle_proctor/blockquizidentity',
+            get_string('settings_blockquizidentity', 'local_moodle_proctor'),
+            get_string('settings_blockquizidentity_desc', 'local_moodle_proctor'),
+            0
+        ));
+
+        $settings->add(new admin_setting_configtext(
+            'local_moodle_proctor/rekognitionmonthlylimit',
+            get_string('settings_rekognitionmonthlylimit', 'local_moodle_proctor'),
+            get_string('settings_rekognitionmonthlylimit_desc', 'local_moodle_proctor'),
+            1000,
+            PARAM_INT
+        ));
+
+        $settings->add(new admin_setting_configtext(
+            'local_moodle_proctor/rekognitionalertpercent',
+            get_string('settings_rekognitionalertpercent', 'local_moodle_proctor'),
+            get_string('settings_rekognitionalertpercent_desc', 'local_moodle_proctor'),
+            90,
+            PARAM_INT
+        ));
+
+        $settings->add(new admin_setting_configcheckbox(
+            'local_moodle_proctor/rekognitionalertenabled',
+            get_string('settings_rekognitionalertenabled', 'local_moodle_proctor'),
+            get_string('settings_rekognitionalertenabled_desc', 'local_moodle_proctor'),
+            1
+        ));
+
+        $settings->add(new admin_setting_configcheckbox(
+            'local_moodle_proctor/rekognitionkeeplogimages',
+            get_string('settings_rekognitionkeeplogimages', 'local_moodle_proctor'),
+            get_string('settings_rekognitionkeeplogimages_desc', 'local_moodle_proctor'),
+            1
+        ));
+
+        $settings->add(new admin_setting_configcheckbox(
+            'local_moodle_proctor/rekognitionexcludetests',
+            get_string('settings_rekognitionexcludetests', 'local_moodle_proctor'),
+            get_string('settings_rekognitionexcludetests_desc', 'local_moodle_proctor'),
+            0
+        ));
+
+        $settings->add(new admin_setting_description(
+            'local_moodle_proctor/rekognition_status',
+            get_string('settings_rekognition_status', 'local_moodle_proctor'),
+            \local_moodle_proctor\aws_rekognition::status()['detail']
+        ));
+
+        $facereporturl = new moodle_url('/local/moodle_proctor/face_report.php');
+        $facesummary = \local_moodle_proctor\face_usage_manager::usage_summary();
+        $settings->add(new admin_setting_description(
+            'local_moodle_proctor/face_report_link',
+            get_string('face_report_title', 'local_moodle_proctor'),
+            html_writer::link(
+                new moodle_url('/local/moodle_proctor/vision_test.php'),
+                get_string('facetest_button', 'local_moodle_proctor'),
+                ['class' => 'btn btn-primary me-2 mb-2']
+            ) .
+            html_writer::link($facereporturl, get_string('face_report_open', 'local_moodle_proctor'), ['class' => 'btn btn-secondary mb-2']) .
+            html_writer::tag('p', get_string('rekognition_usage_detail', 'local_moodle_proctor', (object) [
+                'used' => $facesummary->used,
+                'limit' => $facesummary->limit,
+                'remaining' => $facesummary->remaining ?? '∞',
+                'month' => $facesummary->monthlabel,
+                'percent' => $facesummary->percent,
+            ]), ['class' => 'text-muted small mb-0'])
+        ));
+
         $settings->add(new admin_setting_heading(
             'local_moodle_proctor/googlevision_heading',
             get_string('settings_googlevision_heading', 'local_moodle_proctor'),

@@ -69,3 +69,35 @@
     border-radius: 6px;
     overflow: hidden;
 }
+
+.proctor-identity-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 100000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(15, 23, 42, 0.55);
+}
+
+.proctor-identity-overlay.blocking {
+    background: rgba(15, 23, 42, 0.92);
+}
+
+.proctor-identity-box {
+    max-width: 460px;
+    padding: 24px 28px;
+    border-radius: 10px;
+    background: #1f2937;
+    color: #fff;
+    text-align: center;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
+}
+
+.proctor-identity-message {
+    font-size: 1.05rem;
+    margin-bottom: 18px;
+}
