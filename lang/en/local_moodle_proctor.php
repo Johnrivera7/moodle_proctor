@@ -431,6 +431,8 @@ $string['tesseract_ready'] = 'Tesseract OCR ready ({$a->version}) with Spanish (
 $string['tesseract_nospa'] = 'Tesseract installed but the Spanish language pack is missing. Install: apt install tesseract-ocr-spa';
 $string['tesseract_missing'] = 'Tesseract not found. ID reading will fall back to the browser. For server OCR: apt install tesseract-ocr tesseract-ocr-spa';
 $string['install_check_easyocr'] = 'EasyOCR (deep-learning ID reading)';
+$string['install_check_ocr_engine'] = 'ID card OCR engine';
+$string['install_check_ocr_vision'] = 'Google Cloud Vision active — Python OCR (Tesseract/EasyOCR) is not used.';
 $string['easyocr_ready'] = 'EasyOCR ready in the Python venv (es+en).';
 $string['easyocr_pending'] = 'Pending — installed via pip on first OCR or Test Python (~500 MB, model download on first run).';
 

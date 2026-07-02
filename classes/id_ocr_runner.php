@@ -77,10 +77,12 @@ class id_ocr_runner {
                 }
                 return $fail;
             }
+            // Google Vision is the configured engine: do not spawn the Python
+            // EasyOCR fallback (heavy torch import) when a read fails.
             $log[] = 'google_vision_error: ' . ($vision['error'] ?? 'unknown');
-            $visionerror = $vision['error'] ?? '';
-        } else {
-            $visionerror = '';
+            $fail['error'] = ($vision['error'] ?? '') ?: get_string('identity_data_read_failed', 'local_moodle_proctor');
+            $fail['log'] = implode("\n", $log);
+            return $fail;
         }
 
         if (python_runner::id_ocr_ready()) {
@@ -102,11 +104,8 @@ class id_ocr_runner {
             return $fail;
         }
 
-        if (google_vision_ocr::is_configured()) {
-            $fail['error'] = $visionerror ?: get_string('identity_data_read_failed', 'local_moodle_proctor');
-        } else {
-            $fail['error'] = get_string('idocr_server_unavailable', 'local_moodle_proctor');
-        }
+        // Reached only when Google Vision is not configured and Python is not ready.
+        $fail['error'] = get_string('idocr_server_unavailable', 'local_moodle_proctor');
         $fail['log'] = implode("\n", $log);
         return $fail;
     }
