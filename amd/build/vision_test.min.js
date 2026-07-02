@@ -1,4 +1,4 @@
-define(["jquery", "core/notification"], function($, Notification) {
+define(["jquery", "core/ajax", "core/notification"], function($, Ajax, Notification) {
     "use strict";
 
     var stream = null;
@@ -109,23 +109,11 @@ define(["jquery", "core/notification"], function($, Notification) {
         detailLink.addClass("d-none");
     }
 
-    function postOcr(endpoint, image) {
-        var body = new FormData();
-        body.append("action", "ocr");
-        body.append("sesskey", M.cfg.sesskey);
-        body.append("image", image);
-        return fetch(endpoint, {
-            method: "POST",
-            body: body,
-            credentials: "same-origin"
-        }).then(function(response) {
-            if (!response.ok) {
-                return response.text().then(function(text) {
-                    throw new Error("HTTP " + response.status + (text ? ": " + text.substring(0, 200) : ""));
-                });
-            }
-            return response.json();
-        });
+    function callOcr(image) {
+        return Ajax.call([{
+            methodname: "local_moodle_proctor_test_vision_ocr",
+            args: {image: image}
+        }])[0];
     }
 
     function runOcr(dataUrl, strings, labels, resultBox, usageBox, statusBox, preview) {
@@ -143,7 +131,7 @@ define(["jquery", "core/notification"], function($, Notification) {
 
         return compressDataUrl(dataUrl, 1280, 0.82).then(function(compressed) {
             preview.attr("src", compressed).removeClass("d-none");
-            return postOcr(strings.endpoint, compressed);
+            return callOcr(compressed);
         }).then(function(resp) {
             statusBox.addClass("d-none");
             updateUsage(usageBox, resp && resp.usage);
@@ -167,10 +155,10 @@ define(["jquery", "core/notification"], function($, Notification) {
             }
         }).catch(function(err) {
             statusBox.addClass("d-none");
-            var msg = (err && err.message) || strings.failed;
+            var msg = (err && (err.message || err.error)) || strings.failed;
             showError(resultBox, fieldsBox, rawBox, detailLink, msg);
             Notification.addNotification({message: msg, type: "error"});
-        }).finally(function() {
+        }).always(function() {
             btn.prop("disabled", false);
         });
     }
