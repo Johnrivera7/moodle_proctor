@@ -35,6 +35,8 @@ $strings = [
     'analyzing' => get_string('identity_server_reading', 'local_moodle_proctor'),
     'endpoint' => (new moodle_url('/local/moodle_proctor/vision_test.php'))->out(false),
     'nofields' => get_string('vision_test_no_fields', 'local_moodle_proctor'),
+    'expired' => get_string('vision_test_expired', 'local_moodle_proctor'),
+    'validexpiry' => get_string('vision_test_valid_expiry', 'local_moodle_proctor'),
 ];
 $PAGE->requires->js_call_amd('local_moodle_proctor/vision_test', 'init', [$strings, $fieldlabels]);
 

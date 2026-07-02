@@ -153,6 +153,7 @@ class test_vision_ocr extends external_api {
             'errorcode' => new external_value(PARAM_ALPHANUMEXT, 'Error code'),
             'debugpath' => new external_value(PARAM_TEXT, 'Debug path'),
             'logid' => new external_value(PARAM_INT, 'Log id'),
+            'expired' => new external_value(PARAM_BOOL, 'ID expiry date is in the past'),
             'rawtext' => new external_value(PARAM_RAW, 'Raw OCR text'),
             'usage' => new external_single_structure([
                 'used' => new external_value(PARAM_INT, 'Used this month'),

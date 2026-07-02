@@ -42,6 +42,8 @@ $initconfig = [
     'jsqrbase' => (new moodle_url('/local/moodle_proctor/thirdparty/jsqr/'))->out(false),
     'serverocr' => \local_moodle_proctor\id_ocr_runner::is_ready(),
     'idocrdebug' => !empty($config->idocrdebug),
+    'blockexpiredid' => !empty($config->blockexpiredid),
+    'strexpired' => get_string('identity_id_expired_short', 'local_moodle_proctor'),
 ];
 
 $PAGE->requires->js_call_amd('local_moodle_proctor/identity_verification', 'init', [$initconfig]);

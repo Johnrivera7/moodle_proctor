@@ -163,6 +163,7 @@ class parse_id_card extends external_api {
             'errorcode' => '',
             'debugpath' => '',
             'logid' => 0,
+            'expired' => false,
         ];
     }
 
@@ -171,6 +172,7 @@ class parse_id_card extends external_api {
      * @return array
      */
     public static function map_data(array $data): array {
+        $venents = (int) ($data['fechavenc_ts'] ?? 0);
         return [
             'success' => true,
             'rut' => (string) ($data['rut'] ?? ''),
@@ -190,6 +192,7 @@ class parse_id_card extends external_api {
             'errorcode' => '',
             'debugpath' => '',
             'logid' => 0,
+            'expired' => $venents > 0 && $venents < time(),
         ];
     }
 
@@ -216,6 +219,7 @@ class parse_id_card extends external_api {
             'errorcode' => new external_value(PARAM_ALPHANUMEXT, 'Machine-readable error code'),
             'debugpath' => new external_value(PARAM_TEXT, 'Relative debug folder when debug enabled'),
             'logid' => new external_value(PARAM_INT, 'OCR log record id'),
+            'expired' => new external_value(PARAM_BOOL, 'ID expiry date is in the past'),
         ]);
     }
 }

@@ -73,10 +73,18 @@ define(["jquery", "core/ajax", "core/notification"], function($, Ajax, Notificat
             if (!val) {
                 return;
             }
+            var td = $("<td></td>").text(val);
+            if (key === "fechavenc") {
+                var status = resp.expired ? (labels.expired || "EXPIRED") : (labels.validexpiry || "Valid");
+                td.append(
+                    $("<span></span>").text(" — " + status)
+                        .addClass(resp.expired ? "text-danger fw-bold" : "text-success")
+                );
+            }
             table.find("tbody").append(
                 $("<tr></tr>")
                     .append($("<th scope=\"row\"></th>").text(labels[key] || key))
-                    .append($("<td></td>").text(val))
+                    .append(td)
             );
         });
         if (table.find("tr").length) {
@@ -195,7 +203,9 @@ define(["jquery", "core/ajax", "core/notification"], function($, Ajax, Notificat
         var labels = $.extend({
             yes: strings.yes,
             no: strings.no,
-            nofields: strings.nofields || ''
+            nofields: strings.nofields || '',
+            expired: strings.expired || '',
+            validexpiry: strings.validexpiry || ''
         }, fieldLabels);
 
         $("#proctor-vision-start-cam").on("click", function() {

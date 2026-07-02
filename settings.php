@@ -319,6 +319,13 @@ if ($hassiteconfig) {
         ));
 
         $settings->add(new admin_setting_configcheckbox(
+            'local_moodle_proctor/blockexpiredid',
+            get_string('settings_blockexpiredid', 'local_moodle_proctor'),
+            get_string('settings_blockexpiredid_desc', 'local_moodle_proctor'),
+            1
+        ));
+
+        $settings->add(new admin_setting_configcheckbox(
             'local_moodle_proctor/idocrdebug',
             get_string('settings_idocrdebug', 'local_moodle_proctor'),
             get_string('settings_idocrdebug_desc', 'local_moodle_proctor'),
