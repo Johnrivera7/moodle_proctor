@@ -169,12 +169,24 @@ class google_vision_ocr {
 
         $url = self::api_base_url() . '/v1/images:annotate?key=' . rawurlencode($apikey);
 
+        global $CFG;
+        require_once($CFG->libdir . '/filelib.php');
+
         $curl = new \curl();
         $curl->setHeader(['Content-Type: application/json']);
-        $response = $curl->post($url, json_encode($payload));
+        $response = $curl->post($url, json_encode($payload), [
+            'CURLOPT_TIMEOUT' => self::TIMEOUT,
+            'CURLOPT_CONNECTTIMEOUT' => 10,
+            'CURLOPT_RETURNTRANSFER' => true,
+        ]);
         $info = $curl->get_info();
         $httpcode = (int) ($info['http_code'] ?? 0);
         $fail['httpcode'] = $httpcode;
+
+        if (!empty($curl->error) && ($response === false || $response === '')) {
+            $fail['error'] = self::sanitize_api_error($curl->error, $httpcode);
+            return $fail;
+        }
 
         if ($response === false || $httpcode < 200 || $httpcode >= 300) {
             $fail['error'] = self::sanitize_api_error($response, $httpcode);
