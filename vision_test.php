@@ -4,6 +4,7 @@ require_once(__DIR__ . '/lib.php');
 
 use local_moodle_proctor\google_vision_ocr;
 use local_moodle_proctor\ocr_usage_manager;
+use local_moodle_proctor\aws_rekognition;
 
 require_login();
 $context = context_system::instance();
@@ -62,6 +63,7 @@ $configrows = [
         'month' => $summary->monthlabel,
         'percent' => $summary->percent,
     ])],
+    [get_string('settings_facematchprovider', 'local_moodle_proctor'), aws_rekognition::status()['detail']],
 ];
 foreach ($configrows as $row) {
     $configtable->data[] = $row;
@@ -101,6 +103,37 @@ if ($action === 'ping' && confirm_sesskey()) {
             'error' => $ping['error'],
         ]);
     echo $OUTPUT->notification($msg, $type);
+}
+
+if ($action === 'rekping' && confirm_sesskey()) {
+    echo $OUTPUT->heading(get_string('vision_test_ping_result', 'local_moodle_proctor'), 4);
+    $rek = aws_rekognition::verify_access();
+    $msg = $rek['ok']
+        ? get_string('rekognition_test_ok', 'local_moodle_proctor', (object) [
+            'http' => $rek['httpcode'],
+            'ms' => $rek['latency_ms'],
+            'endpoint' => $rek['endpoint'],
+        ])
+        : get_string('rekognition_test_fail', 'local_moodle_proctor', (object) [
+            'http' => $rek['httpcode'],
+            'error' => $rek['error'],
+        ]);
+    echo $OUTPUT->notification($msg, $rek['ok'] ? 'success' : 'error');
+}
+
+if (aws_rekognition::has_credentials()) {
+    echo html_writer::start_tag('form', [
+        'method' => 'post',
+        'action' => (new moodle_url('/local/moodle_proctor/vision_test.php', ['action' => 'rekping']))->out(false),
+        'class' => 'mb-4',
+    ]);
+    echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
+    echo html_writer::empty_tag('input', [
+        'type' => 'submit',
+        'class' => 'btn btn-outline-primary btn-sm',
+        'value' => get_string('settings_facematchprovider_rekognition', 'local_moodle_proctor'),
+    ]);
+    echo html_writer::end_tag('form');
 }
 
 echo $OUTPUT->heading(get_string('vision_test_actions', 'local_moodle_proctor'), 4);

@@ -16,7 +16,12 @@ define([
         tesseractbase: '',
         jsqrbase: '',
         serverocr: false,
-        idocrdebug: false
+        idocrdebug: false,
+        blockexpiredid: true,
+        strexpired: '',
+        facematchprovider: 'local',
+        facematchthreshold: 55,
+        rekognitionthreshold: 80
     };
     var idImageData = '';
     var faceImageData = '';
@@ -1139,9 +1144,40 @@ define([
         }, 400);
     }
 
+    function localMatchResult() {
+        return computeMatchScore(idImageData, faceImageData).then(function(score) {
+            return {score: score, provider: 'local', threshold: initConfig.facematchthreshold || 55};
+        });
+    }
+
+    function resolveMatchScore() {
+        if (initConfig.facematchprovider !== 'rekognition') {
+            return localMatchResult();
+        }
+        return Ajax.call([{
+            methodname: 'local_moodle_proctor_compare_faces',
+            args: {courseid: initConfig.courseid, idimage: idImageData, faceimage: faceImageData}
+        }])[0].then(function(resp) {
+            if (resp && resp.success) {
+                return {
+                    score: Math.round(resp.similarity),
+                    provider: 'rekognition',
+                    threshold: initConfig.rekognitionthreshold || 80
+                };
+            }
+            return localMatchResult();
+        }).catch(function() {
+            return localMatchResult();
+        });
+    }
+
     function showReview(strings) {
-        computeMatchScore(idImageData, faceImageData).then(function(score) {
+        resolveMatchScore().then(function(res) {
+            var score = res.score;
+            var threshold = res.threshold || 55;
             verifyDetail.matchscore = score;
+            verifyDetail.matchprovider = res.provider;
+            verifyDetail.matchthreshold = threshold;
             verifyDetail.browser = navigator.userAgent;
             verifyDetail.facedetector = hasFaceDetector();
             $('#proctor-preview-id').attr('src', idImageData);
@@ -1159,8 +1195,8 @@ define([
             var msg = strings[10].replace('{$a}', score);
             var resultEl = $('#proctor-match-result');
             resultEl.text(msg);
-            resultEl.toggleClass('text-success', score >= 55);
-            resultEl.toggleClass('text-danger', score < 55);
+            resultEl.toggleClass('text-success', score >= threshold);
+            resultEl.toggleClass('text-danger', score < threshold);
             showStep('review');
         });
     }
