@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """
-Moodle Proctor — server-side Chilean ID card OCR (hybrid).
+Moodle Proctor — server-side Chilean ID card OCR (Tesseract only).
 
 Strategy (most robust first):
-  1. EasyOCR (es+en) — deep learning, best on mobile captures
-  2. Label-based line parsing (APELLIDOS, NOMBRES, …)
-  3. Fixed zone crops + Tesseract (psm 7)
-  4. Regex over full card text for RUN and dates
+  1. Label-based line parsing (APELLIDOS, NOMBRES, …) over Tesseract lines
+  2. Fixed zone crops + Tesseract (psm 7)
+  3. Regex over full card text for RUN and dates
+
+This Python path is only a fallback used when Google Cloud Vision is not
+configured. EasyOCR was removed to avoid the heavy torch dependency.
 
 Optional debug sidecar when PROCTOR_OCR_DEBUG=1 or 4th CLI arg "debug".
 """
@@ -39,83 +41,6 @@ LABEL_WORDS = [
     "IDENTIDAD", "SERVICIO", "REGISTRO", "CIVIL", "NUMERO", "NÚMERO",
 ]
 LABEL_RE = re.compile(r"\b(" + "|".join(LABEL_WORDS) + r")\b", re.IGNORECASE)
-
-_EASYOCR_READER = None
-
-
-def _has_easyocr() -> bool:
-    try:
-        import easyocr  # noqa: F401
-        return True
-    except ImportError:
-        return False
-
-
-def _easyocr_model_dir() -> str:
-    custom = os.environ.get("PROCTOR_EASYOCR_MODELS", "").strip()
-    if custom:
-        path = Path(custom)
-        path.mkdir(parents=True, exist_ok=True)
-        return str(path)
-    return ""
-
-
-def _get_easyocr_reader():
-    global _EASYOCR_READER
-    if _EASYOCR_READER is not None:
-        return _EASYOCR_READER
-    import easyocr
-
-    kwargs = {"gpu": False, "verbose": False}
-    model_dir = _easyocr_model_dir()
-    if model_dir:
-        kwargs["model_storage_directory"] = model_dir
-        kwargs["download_enabled"] = True
-    _EASYOCR_READER = easyocr.Reader(["es", "en"], **kwargs)
-    return _EASYOCR_READER
-
-
-def _easyocr_to_lines(img) -> list[dict]:
-    """Run EasyOCR and group detections into horizontal lines."""
-    if not _has_easyocr():
-        return []
-    reader = _get_easyocr_reader()
-    try:
-        results = reader.readtext(img, paragraph=False, min_size=8, text_threshold=0.5)
-    except Exception:
-        return []
-
-    items = []
-    for bbox, text, conf in results:
-        text = (text or "").strip()
-        if not text or conf < 0.2:
-            continue
-        cy = sum(float(p[1]) for p in bbox) / 4.0
-        cx = sum(float(p[0]) for p in bbox) / 4.0
-        items.append({"text": text, "top": cy, "left": cx, "conf": float(conf)})
-
-    items.sort(key=lambda it: (it["top"], it["left"]))
-    lines: list[dict] = []
-    for item in items:
-        if lines and abs(item["top"] - lines[-1]["top"]) < 22:
-            lines[-1]["text"] = (lines[-1]["text"] + " " + item["text"]).strip()
-        else:
-            lines.append({"text": item["text"], "top": item["top"]})
-    return lines
-
-
-def _merge_line_lists(*sources: list[dict]) -> list[dict]:
-    merged: list[dict] = []
-    seen = set()
-    for source in sources:
-        for ln in source:
-            text = (ln.get("text") or "").strip()
-            if not text or text in seen:
-                continue
-            seen.add(text)
-            merged.append({"text": text, "top": ln.get("top", 0)})
-    merged.sort(key=lambda ln: ln.get("top", 0))
-    return merged
 
 
 def _preprocess(img, scale_min=1800):
@@ -405,19 +330,12 @@ def parse_card(image_path: Path, lang: str = "spa", debug: bool = False) -> dict
         return {"error": "cannot_read_image"}
 
     prepared = _preprocess(img)
-    lines_easy = _easyocr_to_lines(img)
-    lines_tess = _image_to_lines(prepared, lang)
-    lines = _merge_line_lists(lines_easy, lines_tess)
+    lines = _image_to_lines(prepared, lang)
     full_text_parts = [_ocr(prepared, lang, psm=psm) for psm in (6, 3, 4)]
-    full_text_parts.append("\n".join(ln["text"] for ln in lines_easy))
     full_text = "\n".join(p for p in full_text_parts if p)
     label_fields = _parse_from_labels(lines)
     zone_texts = _zone_ocr(img, lang)
     zone_fields = _parse_from_zones(zone_texts)
-
-    label_easy = _parse_from_labels(lines_easy) if lines_easy else {}
-    for key in label_fields:
-        label_fields[key] = _pick(label_easy.get(key, ""), label_fields[key])
 
     apellidos = _pick(label_fields["apellidos"], zone_fields["apellidos"])
     nombres = _pick(label_fields["nombres"], zone_fields["nombres"])
@@ -429,11 +347,7 @@ def parse_card(image_path: Path, lang: str = "spa", debug: bool = False) -> dict
         _extract_rut("\n".join(ln["text"] for ln in lines)),
     )
 
-    engines = []
-    if lines_easy:
-        engines.append("easyocr")
-    engines.append("tesseract")
-    engine = "+".join(engines) + "-hybrid"
+    engine = "tesseract"
 
     result = {
         "rut": rut,
@@ -454,9 +368,7 @@ def parse_card(image_path: Path, lang: str = "spa", debug: bool = False) -> dict
     if debug:
         result["_debug"] = {
             "full_text": full_text[:4000],
-            "lines_easy": [ln["text"] for ln in lines_easy],
-            "lines_tesseract": [ln["text"] for ln in lines_tess],
-            "lines_merged": [ln["text"] for ln in lines],
+            "lines_tesseract": [ln["text"] for ln in lines],
             "zones": zone_texts,
         }
         debug_path = image_path.with_suffix(".ocr.json")
@@ -498,12 +410,11 @@ def main() -> None:
     except ImportError as exc:
         print(f"missing dependency: {exc}", file=sys.stderr)
         sys.exit(3)
-    if not _has_easyocr():
-        try:
-            import pytesseract  # noqa: F401
-        except ImportError as exc:
-            print(f"missing ocr dependency (easyocr or pytesseract): {exc}", file=sys.stderr)
-            sys.exit(3)
+    try:
+        import pytesseract  # noqa: F401
+    except ImportError as exc:
+        print(f"missing ocr dependency (pytesseract): {exc}", file=sys.stderr)
+        sys.exit(3)
 
     try:
         result = parse_card(image_path, lang, debug)
