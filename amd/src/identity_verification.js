@@ -464,6 +464,8 @@ define([
             rut: rut,
             rutdisplay: data.rutdisplay || IdOcr.formatRutDisplay(rut),
             fullname: data.fullname || '',
+            apellidos: data.apellidos || '',
+            nombres: data.nombres || '',
             birthdate: data.birthdate || '',
             nacionalidad: data.nacionalidad || '',
             sexo: data.sexo || '',
