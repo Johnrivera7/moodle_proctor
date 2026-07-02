@@ -153,6 +153,7 @@ $string['identity_zone_fechanac'] = 'Birth date';
 $string['identity_zone_fechaemision'] = 'Issue date';
 $string['identity_zone_fechavenc'] = 'Expiry';
 $string['identity_zone_numdoc'] = 'Doc. number';
+$string['identity_ocr_extra_title'] = 'Additional data read from the ID card';
 $string['identity_ocr_birth_label'] = 'Date of birth';
 $string['identity_data_scan_ready'] = 'Reader ready — align the ID card in the frame';
 $string['identity_zone_name'] = 'Surnames and names';

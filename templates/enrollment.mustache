@@ -73,11 +73,36 @@
                         <label class="form-label" for="proctor-ocr-rut">{{#str}} identity_ocr_rut_label, local_moodle_proctor {{/str}}</label>
                         <input type="text" class="form-control" id="proctor-ocr-rut" placeholder="12.345.678-9" autocomplete="off">
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label" for="proctor-ocr-name">{{#str}} identity_ocr_name_label, local_moodle_proctor {{/str}}</label>
-                        <input type="text" class="form-control" id="proctor-ocr-name" autocomplete="name">
+                    <div class="row g-2 mb-3">
+                        <div class="col-sm-6">
+                            <label class="form-label" for="proctor-ocr-apellidos">{{#str}} identity_zone_apellidos, local_moodle_proctor {{/str}}</label>
+                            <input type="text" class="form-control" id="proctor-ocr-apellidos" autocomplete="family-name">
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label" for="proctor-ocr-nombres">{{#str}} identity_zone_nombres, local_moodle_proctor {{/str}}</label>
+                            <input type="text" class="form-control" id="proctor-ocr-nombres" autocomplete="given-name">
+                        </div>
                     </div>
                     <p id="proctor-ocr-feedback" class="small mb-3"></p>
+                    <div id="proctor-ocr-extra" class="card mb-3 d-none">
+                        <div class="card-body py-2 px-3">
+                            <p class="small text-muted mb-2">{{#str}} identity_ocr_extra_title, local_moodle_proctor {{/str}}</p>
+                            <dl class="row g-1 small mb-0">
+                                <dt class="col-5 text-muted d-none" id="proctor-ocr-birth-dt">{{#str}} identity_zone_fechanac, local_moodle_proctor {{/str}}</dt>
+                                <dd class="col-7 mb-1 d-none" id="proctor-ocr-birth">—</dd>
+                                <dt class="col-5 text-muted d-none" id="proctor-ocr-nac-dt">{{#str}} identity_zone_nacionalidad, local_moodle_proctor {{/str}}</dt>
+                                <dd class="col-7 mb-1 d-none" id="proctor-ocr-nac">—</dd>
+                                <dt class="col-5 text-muted d-none" id="proctor-ocr-sexo-dt">{{#str}} identity_zone_sexo, local_moodle_proctor {{/str}}</dt>
+                                <dd class="col-7 mb-1 d-none" id="proctor-ocr-sexo">—</dd>
+                                <dt class="col-5 text-muted d-none" id="proctor-ocr-numdoc-dt">{{#str}} identity_zone_numdoc, local_moodle_proctor {{/str}}</dt>
+                                <dd class="col-7 mb-1 d-none" id="proctor-ocr-numdoc">—</dd>
+                                <dt class="col-5 text-muted d-none" id="proctor-ocr-emision-dt">{{#str}} identity_zone_fechaemision, local_moodle_proctor {{/str}}</dt>
+                                <dd class="col-7 mb-1 d-none" id="proctor-ocr-emision">—</dd>
+                                <dt class="col-5 text-muted d-none" id="proctor-ocr-venc-dt">{{#str}} identity_zone_fechavenc, local_moodle_proctor {{/str}}</dt>
+                                <dd class="col-7 mb-1 d-none" id="proctor-ocr-venc">—</dd>
+                            </dl>
+                        </div>
+                    </div>
                     <button type="button" class="btn btn-secondary me-2" id="proctor-ocr-back">{{#str}} identity_back, local_moodle_proctor {{/str}}</button>
                     <button type="button" class="btn btn-primary" id="proctor-ocr-continue" disabled>{{#str}} identity_ocr_continue, local_moodle_proctor {{/str}}</button>
                 </div>

@@ -624,9 +624,15 @@ define([
         return IdOcr.normalizeRutInput(inputRut) === IdOcr.normalizeRutInput(initConfig.profilerut);
     }
 
+    function currentOcrFullname() {
+        var apellidos = $('#proctor-ocr-apellidos').val().trim();
+        var nombres = $('#proctor-ocr-nombres').val().trim();
+        return (apellidos + ' ' + nombres).trim();
+    }
+
     function updateOcrValidation(strings) {
         var rut = $('#proctor-ocr-rut').val().trim();
-        var name = $('#proctor-ocr-name').val().trim();
+        var name = currentOcrFullname();
         var valid = IdOcr.validateRut(rut) && name.length >= 3;
         var feedback = $('#proctor-ocr-feedback');
         feedback.removeClass('text-danger text-success text-warning');
@@ -659,6 +665,24 @@ define([
         $('#proctor-live-rut').text(rutText).toggleClass('text-success', !!result.rutvalid);
         $('#proctor-live-name').text(nameText).toggleClass('text-success', nameText.length >= 3);
         $('#proctor-live-birth').text(birthText).toggleClass('text-success', birthText !== '—');
+    }
+
+    function setExtraOcrField(ddId, dtId, value) {
+        var text = value ? String(value).trim() : '';
+        $('#' + ddId).text(text || '—').toggleClass('d-none', !text);
+        $('#' + dtId).toggleClass('d-none', !text);
+        return !!text;
+    }
+
+    function fillExtraOcrFields(result) {
+        var any = false;
+        any = setExtraOcrField('proctor-ocr-birth', 'proctor-ocr-birth-dt', result.birthdate) || any;
+        any = setExtraOcrField('proctor-ocr-nac', 'proctor-ocr-nac-dt', result.nacionalidad) || any;
+        any = setExtraOcrField('proctor-ocr-sexo', 'proctor-ocr-sexo-dt', result.sexo) || any;
+        any = setExtraOcrField('proctor-ocr-numdoc', 'proctor-ocr-numdoc-dt', result.numdoc) || any;
+        any = setExtraOcrField('proctor-ocr-emision', 'proctor-ocr-emision-dt', result.fechaemision) || any;
+        any = setExtraOcrField('proctor-ocr-venc', 'proctor-ocr-venc-dt', result.fechavenc) || any;
+        $('#proctor-ocr-extra').toggleClass('d-none', !any);
     }
 
     function setCameraLoading(active) {
@@ -713,7 +737,15 @@ define([
         $('#proctor-ocr-loading').addClass('d-none');
         $('#proctor-ocr-form').removeClass('d-none');
         $('#proctor-ocr-rut').val(hasRut ? (result.rutdisplay || result.rut) : '');
-        $('#proctor-ocr-name').val(hasName ? result.fullname : '');
+
+        var apellidos = result.apellidos || '';
+        var nombres = result.nombres || '';
+        if (!apellidos && !nombres && hasName) {
+            nombres = result.fullname;
+        }
+        $('#proctor-ocr-apellidos').val(apellidos);
+        $('#proctor-ocr-nombres').val(nombres);
+        fillExtraOcrFields(result);
 
         var hasData = hasRut || hasName;
         $('#proctor-ocr-confirm-help').toggleClass('d-none', !hasData);
@@ -928,12 +960,20 @@ define([
 
     function proceedToLiveness(strings) {
         var rut = $('#proctor-ocr-rut').val().trim();
-        var fullname = $('#proctor-ocr-name').val().trim();
+        var fullname = currentOcrFullname();
         if (!updateOcrValidation(strings)) {
             return;
         }
         verifyDetail.rut = IdOcr.normalizeRutInput(rut);
         verifyDetail.fullname = fullname;
+        verifyDetail.apellidos = $('#proctor-ocr-apellidos').val().trim();
+        verifyDetail.nombres = $('#proctor-ocr-nombres').val().trim();
+        verifyDetail.birthdate = $('#proctor-ocr-birth').text().replace('—', '').trim();
+        verifyDetail.nacionalidad = $('#proctor-ocr-nac').text().replace('—', '').trim();
+        verifyDetail.sexo = $('#proctor-ocr-sexo').text().replace('—', '').trim();
+        verifyDetail.numdoc = $('#proctor-ocr-numdoc').text().replace('—', '').trim();
+        verifyDetail.fechaemision = $('#proctor-ocr-emision').text().replace('—', '').trim();
+        verifyDetail.fechavenc = $('#proctor-ocr-venc').text().replace('—', '').trim();
         verifyDetail.rutvalid = IdOcr.validateRut(verifyDetail.rut);
 
         var faceVideo = document.getElementById('proctor-face-video');
@@ -1138,7 +1178,7 @@ define([
             openIdCamera(strings);
         });
 
-        $('#proctor-ocr-rut, #proctor-ocr-name').on('input', function() {
+        $('#proctor-ocr-rut, #proctor-ocr-apellidos, #proctor-ocr-nombres').on('input', function() {
             updateOcrValidation(strings);
         });
 

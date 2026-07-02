@@ -153,6 +153,7 @@ $string['identity_zone_fechanac'] = 'F. nacimiento';
 $string['identity_zone_fechaemision'] = 'F. emisión';
 $string['identity_zone_fechavenc'] = 'F. vencimiento';
 $string['identity_zone_numdoc'] = 'Nº documento';
+$string['identity_ocr_extra_title'] = 'Datos adicionales leídos de la cédula';
 $string['identity_ocr_birth_label'] = 'Fecha de nacimiento';
 $string['identity_data_scan_ready'] = 'Lector listo — alinee la cédula en el marco';
 $string['identity_zone_name'] = 'Apellidos y nombres';
