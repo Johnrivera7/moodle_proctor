@@ -52,7 +52,7 @@ class parse_id_card extends external_api {
 
         $context = $courseid ? context_course::instance($courseid) : context_system::instance();
         self::validate_context($context);
-        require_capability('local_moodle_proctor:enroll', $context);
+        require_capability('local/moodle_proctor:enroll', $context);
 
         $empty = self::empty_response();
 
