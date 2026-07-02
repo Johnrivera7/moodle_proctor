@@ -155,9 +155,15 @@ class ocr_usage_manager {
             'timecreated' => time(),
         ];
 
-        $id = (int) $DB->insert_record('local_moodle_proctor_ocr_log', $record);
+        $id = 0;
+        try {
+            $id = (int) $DB->insert_record('local_moodle_proctor_ocr_log', $record);
+        } catch (\dml_exception $e) {
+            debugging('OCR log insert failed: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            return 0;
+        }
 
-        if (!empty($config->googlevisionkeeplogimages) && $imagepath !== '' && is_readable($imagepath)) {
+        if ($id && !empty($config->googlevisionkeeplogimages) && $imagepath !== '' && is_readable($imagepath)) {
             $binary = file_get_contents($imagepath);
             if ($binary !== false && strlen($binary) > 100) {
                 $month = userdate(time(), '%Y%m');

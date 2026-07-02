@@ -41,14 +41,23 @@ class test_vision_ocr extends external_api {
      * @return array
      */
     public static function execute(string $image): array {
-        global $USER;
-
-        @set_time_limit(75);
-
         self::validate_parameters(self::execute_parameters(), compact('image'));
         $context = context_system::instance();
         self::validate_context($context);
         require_capability('local/moodle_proctor:manage', $context);
+        return self::run_test($image);
+    }
+
+    /**
+     * Run admin vision OCR test (callable from webservice or vision_test.php).
+     *
+     * @param string $image Base64 data URL or raw base64.
+     * @return array
+     */
+    public static function run_test(string $image): array {
+        global $USER;
+
+        @set_time_limit(75);
 
         $empty = parse_id_card::empty_response();
         $empty['rawtext'] = '';
@@ -62,7 +71,8 @@ class test_vision_ocr extends external_api {
 
         $binary = base64_decode(preg_replace('#^data:image/\w+;base64,#', '', $image));
         if ($binary === false || strlen($binary) < 100) {
-            throw new \invalid_parameter_exception('Invalid image data');
+            $empty['error'] = get_string('vision_test_upload_size', 'local_moodle_proctor');
+            return $empty;
         }
 
         $stamp = time() . '_' . random_int(1000, 9999);
