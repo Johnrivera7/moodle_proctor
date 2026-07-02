@@ -44,6 +44,10 @@ $initconfig = [
     'idocrdebug' => !empty($config->idocrdebug),
     'blockexpiredid' => !empty($config->blockexpiredid),
     'strexpired' => get_string('identity_id_expired_short', 'local_moodle_proctor'),
+    'facematchprovider' => ($config->facematchprovider ?? 'local') === 'rekognition'
+        && \local_moodle_proctor\aws_rekognition::is_configured() ? 'rekognition' : 'local',
+    'facematchthreshold' => (int) ($config->facematchthreshold ?? 55),
+    'rekognitionthreshold' => (int) ($config->rekognitionthreshold ?? 80),
 ];
 
 $PAGE->requires->js_call_amd('local_moodle_proctor/identity_verification', 'init', [$initconfig]);

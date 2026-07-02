@@ -205,6 +205,54 @@ if ($hassiteconfig) {
         ));
 
         $settings->add(new admin_setting_heading(
+            'local_moodle_proctor/facematch_heading',
+            get_string('settings_facematch_heading', 'local_moodle_proctor'),
+            get_string('settings_facematch_heading_desc', 'local_moodle_proctor')
+        ));
+
+        $settings->add(new admin_setting_configselect(
+            'local_moodle_proctor/facematchprovider',
+            get_string('settings_facematchprovider', 'local_moodle_proctor'),
+            get_string('settings_facematchprovider_desc', 'local_moodle_proctor'),
+            'local',
+            [
+                'local' => get_string('settings_facematchprovider_local', 'local_moodle_proctor'),
+                'rekognition' => get_string('settings_facematchprovider_rekognition', 'local_moodle_proctor'),
+            ]
+        ));
+
+        $settings->add(new admin_setting_configtext(
+            'local_moodle_proctor/awsaccesskey',
+            get_string('settings_awsaccesskey', 'local_moodle_proctor'),
+            get_string('settings_awsaccesskey_desc', 'local_moodle_proctor'),
+            '',
+            PARAM_RAW_TRIMMED
+        ));
+
+        $settings->add(new admin_setting_configpasswordunmask(
+            'local_moodle_proctor/awssecretkey',
+            get_string('settings_awssecretkey', 'local_moodle_proctor'),
+            get_string('settings_awssecretkey_desc', 'local_moodle_proctor'),
+            ''
+        ));
+
+        $settings->add(new admin_setting_configtext(
+            'local_moodle_proctor/awsregion',
+            get_string('settings_awsregion', 'local_moodle_proctor'),
+            get_string('settings_awsregion_desc', 'local_moodle_proctor'),
+            'us-east-1',
+            PARAM_RAW_TRIMMED
+        ));
+
+        $settings->add(new admin_setting_configtext(
+            'local_moodle_proctor/rekognitionthreshold',
+            get_string('settings_rekognitionthreshold', 'local_moodle_proctor'),
+            get_string('settings_rekognitionthreshold_desc', 'local_moodle_proctor'),
+            80,
+            PARAM_INT
+        ));
+
+        $settings->add(new admin_setting_heading(
             'local_moodle_proctor/googlevision_heading',
             get_string('settings_googlevision_heading', 'local_moodle_proctor'),
             get_string('settings_googlevision_heading_desc', 'local_moodle_proctor')

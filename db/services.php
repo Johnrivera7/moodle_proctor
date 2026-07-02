@@ -89,4 +89,14 @@ $functions = [
         'loginrequired' => true,
         'capabilities' => 'local/moodle_proctor:manage',
     ],
+    'local_moodle_proctor_compare_faces' => [
+        'classname' => 'local_moodle_proctor\external\compare_faces',
+        'methodname' => 'execute',
+        'classpath' => '',
+        'description' => 'Compare ID card face with live selfie via Amazon Rekognition.',
+        'type' => 'read',
+        'ajax' => true,
+        'loginrequired' => true,
+        'capabilities' => 'local/moodle_proctor:enroll',
+    ],
 ];
