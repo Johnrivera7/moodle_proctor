@@ -44,6 +44,22 @@ class id_card_parser {
         $dates = self::find_dates($fulltext);
         $numdoc = self::pick($label['numdoc'], self::extract_document_number($fulltext));
 
+        $birthdate = self::pick($label['birthdate'], $dates[0] ?? '');
+        $emision = self::pick($label['fechaemision'], $dates[1] ?? '');
+        $venc = self::pick($label['fechavenc'], $dates[2] ?? '');
+        // Guard: the issue and expiry labels often precede both dates, so the
+        // label parser can grab the issue date twice. The expiry is always the
+        // latest distinct date printed on the card.
+        if ($venc === '' || $venc === $emision) {
+            $distinct = array_values(array_unique(array_filter($dates)));
+            foreach (array_reverse($distinct) as $d) {
+                if ($d !== $emision && $d !== $birthdate) {
+                    $venc = $d;
+                    break;
+                }
+            }
+        }
+
         return [
             'rut' => $rut,
             'rutdisplay' => $rut !== '' ? rut_helper::format_display($rut) : '',
@@ -51,12 +67,12 @@ class id_card_parser {
             'apellidos' => $apellidos,
             'nombres' => $nombres,
             'fullname' => $fullname !== '' ? $fullname : trim($nombres),
-            'birthdate' => self::pick($label['birthdate'], $dates[0] ?? ''),
+            'birthdate' => $birthdate,
             'nacionalidad' => $label['nacionalidad'],
             'sexo' => $label['sexo'],
             'numdoc' => $numdoc,
-            'fechaemision' => self::pick($label['fechaemision'], $dates[1] ?? ''),
-            'fechavenc' => self::pick($label['fechavenc'], $dates[2] ?? ''),
+            'fechaemision' => $emision,
+            'fechavenc' => $venc,
         ];
     }
 
@@ -141,8 +157,9 @@ class id_card_parser {
      * @return array<string, string>
      */
     protected static function parse_from_labels(array $lines): array {
-        $apellidos = self::clean_letters(self::value_after($lines, ['APELLIDOS', 'APELLIDO'], 2), 3);
-        $nombres = self::clean_letters(self::value_after($lines, ['NOMBRES', 'NOMBRE'], 2), 4);
+        $names = self::extract_names($lines);
+        $apellidos = $names[0];
+        $nombres = $names[1];
         $natline = self::value_after($lines, ['NACIONALIDAD'], 1);
         $nacionalidad = self::clean_letters($natline, 2);
         $sexo = '';
@@ -171,13 +188,18 @@ class id_card_parser {
                 $numdoc = $dm[0];
             }
         }
-        $emitline = self::value_after($lines, ['EMISION', 'EMISIÓN', 'EMISI'], 1);
+        $emitline = self::value_after($lines, ['EMISION', 'EMISIÓN', 'EMISI'], 3);
         $emitdates = self::find_dates($emitline);
         $fechaemision = $emitdates[0] ?? '';
         $fechavenc = $emitdates[1] ?? '';
-        if ($fechavenc === '') {
-            $vdates = self::find_dates(self::value_after($lines, ['VENCIMIENTO'], 1));
-            $fechavenc = $vdates[0] ?? '';
+        if ($fechavenc === '' || $fechavenc === $fechaemision) {
+            $vdates = self::find_dates(self::value_after($lines, ['VENCIMIENTO'], 3));
+            foreach ($vdates as $d) {
+                if ($d !== $fechaemision) {
+                    $fechavenc = $d;
+                    break;
+                }
+            }
         }
         return [
             'apellidos' => $apellidos,
@@ -188,6 +210,77 @@ class id_card_parser {
             'numdoc' => $numdoc,
             'fechaemision' => $fechaemision,
             'fechavenc' => $fechavenc,
+        ];
+    }
+
+    /**
+     * Extract surnames and given names using their position relative to the
+     * NOMBRES label. On a Chilean ID the surnames are printed above the given
+     * names, so we look upward for surnames and downward for names. This is more
+     * robust than a plain label lookup when OCR drops the APELLIDOS label.
+     *
+     * @param array<int, array{text: string, top: int}> $lines
+     * @return array{0: string, 1: string}
+     */
+    protected static function extract_names(array $lines): array {
+        $count = count($lines);
+        $nomidx = -1;
+        for ($i = 0; $i < $count; $i++) {
+            if (preg_match('/\bNOMBRES?\b/u', mb_strtoupper($lines[$i]['text'], 'UTF-8'))) {
+                $nomidx = $i;
+                break;
+            }
+        }
+
+        if ($nomidx < 0) {
+            // No NOMBRES label: fall back to the legacy label lookup.
+            return [
+                self::clean_letters(self::value_after($lines, ['APELLIDOS', 'APELLIDO'], 2), 3),
+                self::clean_letters(self::value_after($lines, ['NOMBRES', 'NOMBRE'], 2), 4),
+            ];
+        }
+
+        // Given names: inline on the label line, else the lines below it.
+        $inlinenom = self::strip_labels($lines[$nomidx]['text']);
+        $down = [];
+        if (strlen(preg_replace('/[^A-Za-zÁÉÍÓÚÑáéíóúñ]/u', '', $inlinenom)) >= 3) {
+            $down[] = $inlinenom;
+        } else {
+            for ($j = $nomidx + 1; $j < $count && count($down) < 3; $j++) {
+                if (self::is_label_line($lines[$j]['text'])) {
+                    if ($down !== []) {
+                        break;
+                    }
+                    continue;
+                }
+                $down[] = $lines[$j]['text'];
+            }
+        }
+
+        // Surnames: the value line directly above the NOMBRES label (Chilean IDs
+        // print all surnames on a single line under the APELLIDOS label).
+        $up = [];
+        for ($k = $nomidx - 1; $k >= 0 && count($up) < 1; $k--) {
+            if (self::is_label_line($lines[$k]['text'])) {
+                break;
+            }
+            $up[] = $lines[$k]['text'];
+        }
+        $up = array_reverse($up);
+
+        $apellidos = trim(implode(' ', $up));
+        $nombres = trim(implode(' ', $down));
+
+        // If no surname was found above (OCR dropped the APELLIDOS block) but a
+        // block of names was collected below, treat the first line as surnames.
+        if ($apellidos === '' && count($down) >= 2) {
+            $apellidos = $down[0];
+            $nombres = trim(implode(' ', array_slice($down, 1)));
+        }
+
+        return [
+            self::clean_letters($apellidos, 3),
+            self::clean_letters($nombres, 4),
         ];
     }
 
