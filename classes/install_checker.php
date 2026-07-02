@@ -30,10 +30,32 @@ class install_checker {
         $checks[] = self::check_python_script();
         $checks[] = self::check_python_venv();
         $checks[] = self::check_google_vision();
-        $checks[] = self::check_tesseract();
-        $checks[] = self::check_easyocr();
+        // Only probe the Python ID-OCR fallback (Tesseract/EasyOCR) when Google
+        // Vision is not the configured engine. Importing EasyOCR is heavy (loads
+        // torch), so we avoid spawning it on admin pages when Vision handles OCR.
+        if (google_vision_ocr::is_configured()) {
+            $checks[] = self::check_ocr_engine_vision();
+        } else {
+            $checks[] = self::check_tesseract();
+            $checks[] = self::check_easyocr();
+        }
 
         return $checks;
+    }
+
+    /**
+     * Informational entry shown when Google Vision is the active OCR engine and
+     * the Python fallback is intentionally not used.
+     *
+     * @return array{ok: bool, required: bool, label: string, detail: string}
+     */
+    protected static function check_ocr_engine_vision(): array {
+        return [
+            'ok' => true,
+            'required' => false,
+            'label' => get_string('install_check_ocr_engine', 'local_moodle_proctor'),
+            'detail' => get_string('install_check_ocr_vision', 'local_moodle_proctor'),
+        ];
     }
 
     /**
