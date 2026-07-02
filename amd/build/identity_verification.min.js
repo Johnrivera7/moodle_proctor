@@ -472,6 +472,7 @@ define([
             numdoc: data.numdoc || '',
             fechaemision: data.fechaemision || '',
             fechavenc: data.fechavenc || '',
+            expired: !!data.expired,
             rutvalid: !!data.rutvalid || IdOcr.validateRut(rut),
             ocr: {engine: data.engine || 'tesseract-server'}
         };
@@ -649,6 +650,11 @@ define([
         } else {
             feedback.text(strings[12]).addClass('text-success');
         }
+        if (initConfig.blockexpiredid && verifyDetail.expired) {
+            feedback.text(initConfig.strexpired || 'ID expired')
+                .addClass('text-danger').removeClass('text-success text-warning');
+            valid = false;
+        }
         $('#proctor-ocr-continue').prop('disabled', !valid);
         return valid;
     }
@@ -748,6 +754,18 @@ define([
         $('#proctor-ocr-apellidos').val(apellidos);
         $('#proctor-ocr-nombres').val(nombres);
         fillExtraOcrFields(result);
+
+        verifyDetail.expired = !!result.expired;
+        var expiryEl = $('#proctor-ocr-expiry');
+        if (result.expired) {
+            var expmsg = initConfig.strexpired || 'ID expired';
+            if (result.fechavenc) {
+                expmsg += ' — ' + result.fechavenc;
+            }
+            expiryEl.text(expmsg).removeClass('d-none');
+        } else {
+            expiryEl.text('').addClass('d-none');
+        }
 
         var hasData = hasRut || hasName;
         $('#proctor-ocr-confirm-help').toggleClass('d-none', !hasData);

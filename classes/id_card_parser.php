@@ -73,7 +73,44 @@ class id_card_parser {
             'numdoc' => $numdoc,
             'fechaemision' => $emision,
             'fechavenc' => $venc,
+            'fechavenc_ts' => self::parse_card_date($venc),
         ];
+    }
+
+    /**
+     * Parse a Chilean ID date string ("11 AGO 2031" or "11/08/2031") into a Unix
+     * timestamp at midday. Returns 0 when it cannot be parsed.
+     *
+     * @param string $date
+     * @return int
+     */
+    public static function parse_card_date(string $date): int {
+        $date = trim(mb_strtoupper($date, 'UTF-8'));
+        if ($date === '') {
+            return 0;
+        }
+        $months = [
+            'ENE' => 1, 'FEB' => 2, 'MAR' => 3, 'ABR' => 4, 'MAY' => 5, 'JUN' => 6,
+            'JUL' => 7, 'AGO' => 8, 'SEP' => 9, 'OCT' => 10, 'NOV' => 11, 'DIC' => 12,
+        ];
+        if (preg_match('/(\d{1,2})\s*(' . self::MONTHS . ')[A-Z]*\s*(\d{4})/u', $date, $m)) {
+            $mon = $months[$m[2]] ?? 0;
+            if ($mon > 0) {
+                return (int) mktime(12, 0, 0, $mon, (int) $m[1], (int) $m[3]);
+            }
+        }
+        if (preg_match('#(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})#', $date, $m)) {
+            $day = (int) $m[1];
+            $mon = (int) $m[2];
+            $year = (int) $m[3];
+            if ($year < 100) {
+                $year += 2000;
+            }
+            if ($mon >= 1 && $mon <= 12) {
+                return (int) mktime(12, 0, 0, $mon, $day, $year);
+            }
+        }
+        return 0;
     }
 
     /**
