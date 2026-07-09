@@ -8,6 +8,7 @@ define([
     var stream = null;
     var initConfig = {
         courseid: 0,
+        returnurl: '',
         profilerut: '',
         profilerutdisplay: '',
         comparerut: true,
@@ -163,6 +164,10 @@ define([
             return Promise.reject(new Error('no camera'));
         }
         prepareVideoElement(videoEl);
+        var wrap = videoEl ? videoEl.closest('.proctor-camera-wrap') : null;
+        if (wrap) {
+            wrap.classList.toggle('proctor-mirror', facingMode === 'user');
+        }
         return requestCameraWithFallback(facingMode).then(function(s) {
             stream = s;
             videoEl.srcObject = s;
@@ -536,6 +541,9 @@ define([
     function cropFaceFromImage(dataUrl, fallbackRegion) {
         return new Promise(function(resolve) {
             var img = new Image();
+            img.onerror = function() {
+                resolve(document.createElement('canvas'));
+            };
             img.onload = function() {
                 detectFaceInSource(img).then(function(face) {
                     var x, y, w, h;
@@ -565,6 +573,8 @@ define([
                     out.height = 64;
                     out.getContext('2d').drawImage(img, x, y, w, h, 0, 0, 64, 64);
                     resolve(out);
+                }).catch(function() {
+                    resolve(document.createElement('canvas'));
                 });
             };
             img.src = dataUrl;
@@ -1171,33 +1181,69 @@ define([
         });
     }
 
+    function finishReview(strings, res) {
+        var score = res.score;
+        var threshold = res.threshold || 55;
+        verifyDetail.matchscore = score;
+        verifyDetail.matchprovider = res.provider;
+        verifyDetail.matchthreshold = threshold;
+        verifyDetail.browser = navigator.userAgent;
+        verifyDetail.facedetector = hasFaceDetector();
+        $('#proctor-preview-id').attr('src', idImageData);
+        $('#proctor-preview-face').attr('src', faceImageData);
+        $('#proctor-review-rut').text(verifyDetail.rut ? IdOcr.formatRutDisplay(verifyDetail.rut) : '—');
+        $('#proctor-review-name').text(verifyDetail.fullname || '—');
+        if (verifyDetail.qr && verifyDetail.qr.serial) {
+            $('#proctor-review-qr').removeClass('d-none');
+            $('#proctor-review-serial-wrap').removeClass('d-none');
+            $('#proctor-review-serial').text(verifyDetail.qr.serial);
+        } else {
+            $('#proctor-review-qr').addClass('d-none');
+            $('#proctor-review-serial-wrap').addClass('d-none');
+        }
+        var msg = strings[10].replace('{$a}', score);
+        var resultEl = $('#proctor-match-result');
+        resultEl.text(msg);
+        resultEl.toggleClass('text-success', score >= threshold);
+        resultEl.toggleClass('text-danger', score < threshold);
+        showStep('review');
+    }
+
     function showReview(strings) {
-        resolveMatchScore().then(function(res) {
-            var score = res.score;
-            var threshold = res.threshold || 55;
-            verifyDetail.matchscore = score;
-            verifyDetail.matchprovider = res.provider;
-            verifyDetail.matchthreshold = threshold;
-            verifyDetail.browser = navigator.userAgent;
-            verifyDetail.facedetector = hasFaceDetector();
-            $('#proctor-preview-id').attr('src', idImageData);
-            $('#proctor-preview-face').attr('src', faceImageData);
-            $('#proctor-review-rut').text(verifyDetail.rut ? IdOcr.formatRutDisplay(verifyDetail.rut) : '—');
-            $('#proctor-review-name').text(verifyDetail.fullname || '—');
-            if (verifyDetail.qr && verifyDetail.qr.serial) {
-                $('#proctor-review-qr').removeClass('d-none');
-                $('#proctor-review-serial-wrap').removeClass('d-none');
-                $('#proctor-review-serial').text(verifyDetail.qr.serial);
-            } else {
-                $('#proctor-review-qr').addClass('d-none');
-                $('#proctor-review-serial-wrap').addClass('d-none');
+        showStep('review');
+        $('#proctor-match-result').text('…');
+
+        var finished = false;
+        var timeout = window.setTimeout(function() {
+            if (finished) {
+                return;
             }
-            var msg = strings[10].replace('{$a}', score);
-            var resultEl = $('#proctor-match-result');
-            resultEl.text(msg);
-            resultEl.toggleClass('text-success', score >= threshold);
-            resultEl.toggleClass('text-danger', score < threshold);
-            showStep('review');
+            finished = true;
+            finishReview(strings, {
+                score: 0,
+                provider: 'timeout',
+                threshold: initConfig.facematchthreshold || 55
+            });
+        }, 12000);
+
+        resolveMatchScore().then(function(res) {
+            if (finished) {
+                return;
+            }
+            finished = true;
+            window.clearTimeout(timeout);
+            finishReview(strings, res);
+        }).catch(function() {
+            if (finished) {
+                return;
+            }
+            finished = true;
+            window.clearTimeout(timeout);
+            finishReview(strings, {
+                score: 0,
+                provider: 'error',
+                threshold: initConfig.facematchthreshold || 55
+            });
         });
     }
 
@@ -1275,6 +1321,11 @@ define([
                 }
             }])[0].then(function() {
                 showStep('done');
+                if (initConfig.returnurl) {
+                    window.setTimeout(function() {
+                        window.location.href = initConfig.returnurl;
+                    }, 1800);
+                }
             }).catch(function(err) {
                 btn.prop('disabled', false);
                 Notification.addNotification({

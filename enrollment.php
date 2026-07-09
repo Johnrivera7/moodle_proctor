@@ -9,6 +9,7 @@ use local_moodle_proctor\rut_helper;
 require_login();
 
 $courseid = optional_param('courseid', 0, PARAM_INT);
+$returnurl = optional_param('returnurl', '', PARAM_LOCALURL);
 $context = $courseid ? context_course::instance($courseid) : context_system::instance();
 require_capability('local/moodle_proctor:enroll', $context);
 
@@ -16,7 +17,10 @@ if ($courseid) {
     require_course_login($courseid);
 }
 
-$PAGE->set_url(new moodle_url('/local/moodle_proctor/enrollment.php', ['courseid' => $courseid]));
+$PAGE->set_url(new moodle_url('/local/moodle_proctor/enrollment.php', array_filter([
+    'courseid' => $courseid,
+    'returnurl' => $returnurl ?: null,
+])));
 $PAGE->set_context($context);
 $PAGE->set_title(get_string('enrollment_title', 'local_moodle_proctor'));
 $PAGE->set_heading(get_string('enrollment_heading', 'local_moodle_proctor'));
@@ -31,8 +35,17 @@ profile_rut_manager::ensure_field();
 $profilerut = profile_rut_manager::get_user_rut((int) $USER->id);
 $profilerutdisplay = $profilerut !== '' ? rut_helper::format_display($profilerut) : '';
 
+$validatedreturnurl = '';
+if ($returnurl !== '') {
+    $returnurlparsed = new moodle_url($returnurl);
+    if ($returnurlparsed->out(false) !== (new moodle_url('/'))->out(false)) {
+        $validatedreturnurl = $returnurlparsed->out(false);
+    }
+}
+
 $initconfig = [
     'courseid' => $courseid,
+    'returnurl' => $validatedreturnurl,
     'profilerut' => $profilerut,
     'profilerutdisplay' => $profilerutdisplay,
     'comparerut' => !empty($config->comparerutprofile),
@@ -56,6 +69,9 @@ echo $OUTPUT->header();
 
 if ($complete) {
     echo $OUTPUT->notification(get_string('enrollment_complete', 'local_moodle_proctor'), 'success');
+    if ($validatedreturnurl !== '') {
+        echo $OUTPUT->continue_button($validatedreturnurl);
+    }
 }
 
 $data = (object) [
