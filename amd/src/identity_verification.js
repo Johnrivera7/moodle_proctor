@@ -1319,7 +1319,10 @@ define([
                     faceimage: faceImageData,
                     verifydetail: JSON.stringify(verifyDetail)
                 }
-            }])[0].then(function() {
+            }])[0].then(function(resp) {
+                if (!resp || !resp.success || (typeof resp.status !== 'undefined' && resp.status !== 1)) {
+                    throw new Error('Enrollment could not be completed. Please retry the face match step.');
+                }
                 showStep('done');
                 if (initConfig.returnurl) {
                     window.setTimeout(function() {

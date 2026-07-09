@@ -93,7 +93,12 @@ class submit_identity extends external_api {
 
         $matchscore = isset($detail['matchscore']) ? (float) $detail['matchscore'] : 0.0;
         $livenessok = !empty($detail['livenesspassed']);
-        $minscore = (float) get_config('local_moodle_proctor', 'facematchthreshold') ?: 55.0;
+        $provider = $detail['matchprovider'] ?? 'local';
+        if ($provider === 'rekognition') {
+            $minscore = (float) get_config('local_moodle_proctor', 'rekognitionthreshold') ?: 80.0;
+        } else {
+            $minscore = (float) get_config('local_moodle_proctor', 'facematchthreshold') ?: 55.0;
+        }
 
         if (!$livenessok) {
             throw new \moodle_exception('identity_livenessfailed', 'local_moodle_proctor');

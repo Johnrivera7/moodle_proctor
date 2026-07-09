@@ -162,12 +162,19 @@ function local_moodle_proctor_user_requires_enrollment(int $userid, int $coursei
         return false;
     }
 
-    $studentroleid = $DB->get_field('role', 'id', ['shortname' => 'student']);
+    $studentroleid = (int) $DB->get_field('role', 'id', ['shortname' => 'student']);
     if (!$studentroleid) {
-        return true;
+        return is_enrolled($context, $userid);
     }
 
-    return user_has_role_assignment($userid, (int) $studentroleid, $context->id);
+    $roles = get_user_roles($context, $userid, false);
+    foreach ($roles as $role) {
+        if ((int) $role->roleid === $studentroleid) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
