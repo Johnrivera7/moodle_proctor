@@ -141,6 +141,51 @@ function local_moodle_proctor_is_configured(): bool {
 }
 
 /**
+ * Whether the user must complete proctoring enrollment for this course.
+ *
+ * Applies to enrolled users with the student role (including admins who are also students).
+ *
+ * @param int $userid
+ * @param int $courseid
+ * @return bool
+ */
+function local_moodle_proctor_user_requires_enrollment(int $userid, int $courseid): bool {
+    global $DB;
+
+    $config = local_moodle_proctor_get_config();
+    if (empty($config->requireenrollment) || $courseid <= 0 || $userid <= 0) {
+        return false;
+    }
+
+    $context = context_course::instance($courseid);
+    if (!is_enrolled($context, $userid)) {
+        return false;
+    }
+
+    $studentroleid = $DB->get_field('role', 'id', ['shortname' => 'student']);
+    if (!$studentroleid) {
+        return true;
+    }
+
+    return user_has_role_assignment($userid, (int) $studentroleid, $context->id);
+}
+
+/**
+ * Enrollment page URL with optional return URL.
+ *
+ * @param int $courseid
+ * @param moodle_url|null $returnurl
+ * @return moodle_url
+ */
+function local_moodle_proctor_enrollment_url(int $courseid, ?moodle_url $returnurl = null): moodle_url {
+    $params = ['courseid' => $courseid];
+    if ($returnurl !== null) {
+        $params['returnurl'] = $returnurl->out(false);
+    }
+    return new moodle_url('/local/moodle_proctor/enrollment.php', $params);
+}
+
+/**
  * File serving callback for proctoring evidence.
  *
  * @param stdClass $course
