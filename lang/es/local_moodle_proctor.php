@@ -433,6 +433,15 @@ $string['livealert_paste_attempt'] = 'Pegar fue bloqueado. No está permitido pe
 $string['livealert_camera_off'] = 'La webcam no está disponible. Se requiere monitoreo por cámara.';
 $string['livealert_extension_lost'] = 'La extensión de proctoring no responde.';
 $string['livealert_generic'] = 'Se detectó y registró un incidente de proctoring.';
+$string['livealert_fullscreen_exit'] = 'Salió de pantalla completa. El examen queda bloqueado hasta volver a ella.';
+$string['livealert_multiple_displays'] = 'Hay más de una pantalla conectada. Desconecte los monitores extra para continuar.';
+$string['livealert_screen_share_stopped'] = 'Dejó de compartir la pantalla completa. El examen queda bloqueado hasta compartirla de nuevo.';
+$string['livealert_audio_detected'] = 'Se detectó voz o audio alto cerca del micrófono. Este incidente quedó registrado.';
+$string['livealert_ai_tool'] = 'Se cerró una pestaña de una herramienta de IA. No está permitido usarla durante el examen.';
+$string['livealert_keyboard_shortcut'] = 'Ese atajo de teclado está bloqueado durante el examen.';
+$string['identity_local_unavailable'] = 'La verificación local de identidad no está lista (falta el entorno Python).';
+$string['lock_return_fullscreen'] = 'Volver a pantalla completa';
+$string['lock_share_screen'] = 'Compartir la pantalla completa';
 
 $string['queue_alert_subject'] = 'Moodle Proctor: {$a->count} job(s) de análisis estancado(s)';
 $string['queue_alert_body'] = 'La cola de análisis de Moodle Proctor tiene {$a->count} job(s) pendiente(s) por más de {$a->minutes} minutos.
@@ -508,7 +517,7 @@ $string['privacy:metadata:incident:detail'] = 'Detalle de incidencia';
 
 // Verificación de identidad facial (Amazon Rekognition) — quiz, pruebas e informes.
 $string['settings_requirequizidentity'] = 'Verificar identidad al entrar al cuestionario';
-$string['settings_requirequizidentity_desc'] = 'Al iniciar un cuestionario supervisado, toma una foto del rostro y la compara con la foto de la cédula del enrollment (Amazon Rekognition). Requiere motor facial = Amazon Rekognition. Si no coincide, se registra la incidencia con la foto y el porcentaje de similitud.';
+$string['settings_requirequizidentity_desc'] = 'Al iniciar un cuestionario supervisado, y otra vez durante el intento, compara el rostro en vivo con la foto de enrollment. Si el motor es Amazon Rekognition y hay credenciales, usa CompareFaces. Si no, usa OpenCV local (sin costo). Si no coincide, se registra la incidencia.';
 $string['settings_blockquizidentity'] = 'Bloquear el intento si la identidad no coincide';
 $string['settings_blockquizidentity_desc'] = 'Si se activa, un rostro que no coincide impide continuar el intento (además de registrar la incidencia). Si se desactiva, solo se avisa y se registra, pero se permite continuar.';
 $string['settings_rekognitionmonthlylimit'] = 'Límite mensual Rekognition';

@@ -433,6 +433,15 @@ $string['livealert_paste_attempt'] = 'Paste was blocked. Pasting during the exam
 $string['livealert_camera_off'] = 'Webcam is not available. Camera monitoring is required.';
 $string['livealert_extension_lost'] = 'The proctoring browser extension is not responding.';
 $string['livealert_generic'] = 'A proctoring incident was detected and recorded.';
+$string['livealert_fullscreen_exit'] = 'You left fullscreen. The exam stays blocked until you return to it.';
+$string['livealert_multiple_displays'] = 'More than one display is connected. Disconnect extra monitors to continue.';
+$string['livealert_screen_share_stopped'] = 'You stopped sharing the entire screen. The exam stays blocked until you share it again.';
+$string['livealert_audio_detected'] = 'Speech or loud audio was detected near the microphone. This incident was recorded.';
+$string['livealert_ai_tool'] = 'A generative-AI tab was closed. Those tools are not allowed during the exam.';
+$string['livealert_keyboard_shortcut'] = 'That keyboard shortcut is blocked during the exam.';
+$string['identity_local_unavailable'] = 'Local identity verification is not ready (Python environment missing).';
+$string['lock_return_fullscreen'] = 'Return to fullscreen';
+$string['lock_share_screen'] = 'Share the entire screen';
 
 $string['queue_alert_subject'] = 'Moodle Proctor: {$a->count} stalled analysis job(s)';
 $string['queue_alert_body'] = 'The Moodle Proctor analysis queue has {$a->count} job(s) pending for more than {$a->minutes} minutes.
@@ -508,7 +517,7 @@ $string['privacy:metadata:incident:detail'] = 'Incident detail';
 
 // Facial identity verification (Amazon Rekognition) - quiz, tests and reports.
 $string['settings_requirequizidentity'] = 'Verify identity on quiz entry';
-$string['settings_requirequizidentity_desc'] = 'When a proctored quiz starts, capture the face and compare it with the enrollment ID card photo (Amazon Rekognition). Requires face engine = Amazon Rekognition. On mismatch, the incident is logged with the photo and similarity score.';
+$string['settings_requirequizidentity_desc'] = 'When a proctored quiz starts, and again during the attempt, the live face is compared with the enrollment photo. Amazon Rekognition is used when that engine is selected and credentials exist. Otherwise the local OpenCV comparator is used. A mismatch is logged.';
 $string['settings_blockquizidentity'] = 'Block the attempt on identity mismatch';
 $string['settings_blockquizidentity_desc'] = 'If enabled, a non-matching face prevents continuing the attempt (in addition to logging the incident). If disabled, it only warns and logs but allows continuing.';
 $string['settings_rekognitionmonthlylimit'] = 'Rekognition monthly limit';

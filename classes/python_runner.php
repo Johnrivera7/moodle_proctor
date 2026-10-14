@@ -423,6 +423,81 @@ class python_runner {
     }
 
     /**
+     * Compare a live face with an enrollment photo using the local OpenCV script.
+     *
+     * @param string $referencebinary Enrollment JPEG.
+     * @param string $livebinary Live JPEG.
+     * @param int $threshold Score 0–100 below which the face is a mismatch.
+     * @return array{ok: bool, matched: bool, similarity: float, reason: string, error: string}
+     */
+    public static function compare_live_to_reference(string $referencebinary, string $livebinary, int $threshold): array {
+        $fail = [
+            'ok' => false,
+            'matched' => false,
+            'similarity' => 0.0,
+            'reason' => 'error',
+            'error' => '',
+        ];
+
+        if (!self::venv_is_ready()) {
+            $fail['error'] = 'venv';
+            return $fail;
+        }
+
+        $storage = new storage_manager();
+        if (!$storage->is_ready()) {
+            $fail['error'] = 'storage';
+            return $fail;
+        }
+
+        $storage->ensure_directory('identity_checks');
+        $id = random_int(1, 2000000000);
+        $refrel = 'identity_checks/ref_' . $id . '.jpg';
+        $liverel = 'identity_checks/live_' . $id . '.jpg';
+        $jobrel = 'identity_checks/job_' . $id . '.json';
+        $resultrel = 'identity_checks/result_' . $id . '.json';
+
+        if (!$storage->save_file($refrel, $referencebinary) || !$storage->save_file($liverel, $livebinary)) {
+            $fail['error'] = 'write';
+            return $fail;
+        }
+
+        $job = [
+            'snapshotid' => $id,
+            'image' => $storage->absolute_path($liverel),
+            'result' => $storage->absolute_path($resultrel),
+            'reference_image' => $storage->absolute_path($refrel),
+            'match_threshold' => max(1, min(100, $threshold)),
+        ];
+        $storage->save_file($jobrel, json_encode($job));
+
+        $run = self::run_job($storage->absolute_path($jobrel), $storage->get_basepath());
+        $resultpath = $storage->absolute_path($resultrel);
+        $data = [];
+        if (is_file($resultpath)) {
+            $decoded = json_decode((string) file_get_contents($resultpath), true);
+            if (is_array($decoded)) {
+                $data = $decoded;
+            }
+            @unlink($resultpath);
+        }
+        @unlink($storage->absolute_path($refrel));
+        @unlink($storage->absolute_path($liverel));
+
+        $score = isset($data['identity_match_score']) ? (float) $data['identity_match_score'] : 0.0;
+        $reason = (string) ($data['alert_reason'] ?? 'error');
+        $matched = $reason === 'ok' && isset($data['identity_match_score']) && $score >= $threshold;
+
+        return [
+            'ok' => !empty($run['success']) && $data !== [],
+            'matched' => $matched,
+            'similarity' => $score,
+            'reason' => $reason,
+            'error' => (string) ($run['stderr'] ?? ''),
+        ];
+    }
+
+    /**
      * Run face_counter.py for one job file.
      *
      * @param string $jobpath Absolute path to job JSON.

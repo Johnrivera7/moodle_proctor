@@ -22,6 +22,7 @@ use local_moodle_proctor\aws_rekognition;
 use local_moodle_proctor\enrollment_manager;
 use local_moodle_proctor\face_usage_manager;
 use local_moodle_proctor\incident_logger;
+use local_moodle_proctor\python_runner;
 use local_moodle_proctor\session_manager;
 use local_moodle_proctor\storage_manager;
 
@@ -67,15 +68,20 @@ class verify_quiz_identity extends external_api {
         ];
 
         $config = local_moodle_proctor_get_config();
-        // Server-side identity check requires Rekognition; skip silently otherwise.
-        if (empty($config->requirequizidentity) || !aws_rekognition::is_configured()) {
+        if (empty($config->requirequizidentity)) {
             return $out;
         }
+        $userekognition = aws_rekognition::is_configured()
+            && (($config->facematchprovider ?? 'local') === 'rekognition');
         $out['enabled'] = true;
 
-        if (face_usage_manager::assert_can_use() !== '') {
+        if ($userekognition && face_usage_manager::assert_can_use() !== '') {
             // Do not block the student if the monthly quota is exhausted.
             $out['message'] = get_string('rekognition_quiz_skipped', 'local_moodle_proctor');
+            return $out;
+        }
+        if (!$userekognition && !python_runner::venv_is_ready()) {
+            $out['message'] = get_string('identity_local_unavailable', 'local_moodle_proctor');
             return $out;
         }
 
@@ -113,9 +119,10 @@ class verify_quiz_identity extends external_api {
             return $out;
         }
 
-        $threshold = aws_rekognition::similarity_threshold();
+        $threshold = $userekognition
+            ? aws_rekognition::similarity_threshold()
+            : (float) ($config->facematchthreshold ?? 55);
         $out['threshold'] = $threshold;
-        $result = aws_rekognition::compare_faces($refbinary, $target, $threshold);
 
         $session = (new session_manager())->start(
             (int) $USER->id,
@@ -124,24 +131,32 @@ class verify_quiz_identity extends external_api {
             $attemptid
         );
 
-        $logctx = (object) [
-            'userid' => (int) $USER->id,
-            'courseid' => (int) $cm->course,
-            'quizid' => (int) $quiz->id,
-            'attemptid' => $attemptid,
-            'sessionid' => (int) $session->id,
-            'source' => face_usage_manager::SOURCE_QUIZ,
-            'provider' => 'rekognition',
-            'threshold' => $threshold,
-        ];
-        face_usage_manager::record($result, $logctx, $storage, $refbinary, $target);
+        if ($userekognition) {
+            $result = aws_rekognition::compare_faces($refbinary, $target, $threshold);
+            $logctx = (object) [
+                'userid' => (int) $USER->id,
+                'courseid' => (int) $cm->course,
+                'quizid' => (int) $quiz->id,
+                'attemptid' => $attemptid,
+                'sessionid' => (int) $session->id,
+                'source' => face_usage_manager::SOURCE_QUIZ,
+                'provider' => 'rekognition',
+                'threshold' => $threshold,
+            ];
+            face_usage_manager::record($result, $logctx, $storage, $refbinary, $target);
+            $noface = !$result['ok'] && compare_faces::is_no_face_error($result['error']);
+            $matched = !empty($result['ok']) && !empty($result['matched']);
+            $out['similarity'] = (float) ($result['similarity'] ?? 0);
+        } else {
+            $local = python_runner::compare_live_to_reference($refbinary, $target, (int) $threshold);
+            $result = ['ok' => $local['ok']];
+            $noface = !$local['ok'] || $local['reason'] === 'no_face';
+            $matched = !empty($local['matched']);
+            $out['similarity'] = (float) $local['similarity'];
+        }
 
-        $out['checked'] = true;
-
-        $noface = !$result['ok'] && compare_faces::is_no_face_error($result['error']);
-        $matched = !empty($result['ok']) && !empty($result['matched']);
+        $out['checked'] = !empty($result['ok']) || $noface;
         $out['matched'] = $matched;
-        $out['similarity'] = (float) ($result['similarity'] ?? 0);
 
         if (!$matched) {
             $incidents = new incident_logger();

@@ -1,6 +1,6 @@
 # Moodle Proctor — Arquitectura e interconexión
 
-Documento técnico de la suite **Moodle Proctor v1.6.0** (rama `MOODLE_52`, Moodle 5.2+ / PHP 8.5+).
+Documento técnico de la suite **Moodle Proctor v1.6.4** (rama `MOODLE_53`, Moodle 5.3 / PHP 8.3+).
 
 Autor: [John Rivera](https://github.com/Johnrivera7) · [johnriveragonzalez7@gmail.com](mailto:johnriveragonzalez7@gmail.com)
 
@@ -128,13 +128,13 @@ Funciones en `lib.php`:
 ## 4. Plugin núcleo — `local_moodle_proctor`
 
 **Ruta Moodle:** `local/moodle_proctor/`  
-**Versión:** `2026062607` · release `1.6.0-moodle52`
+**Versión:** `2026101400` · release `1.6.4-moodle53`
 
 ### 4.1 Responsabilidades
 
 - Configuración admin (storage, RUT, umbrales, **Google Cloud Vision**, **Amazon Rekognition**, validación cédula vencida, **verificación identidad al entrar al quiz**, límites y alertas Rekognition, Python, consentimiento)
 - Verificación de identidad (cédula chilena + **OCR en servidor vía Google Cloud Vision (PHP)**, fallback Python/Tesseract.js + **match facial local o Rekognition** + liveness + QR dorso)
-- **Verificación facial al ingresar al cuestionario** (Rekognition: cédula enrollment vs. rostro en vivo; registro en `local_moodle_proctor_facematch` + incidencias)
+- **Verificación facial al ingresar y durante el cuestionario** (OpenCV local o Rekognition: cédula enrollment vs. rostro en vivo; registro en `local_moodle_proctor_facematch` + incidencias)
 - Sesiones de proctoring durante intentos de quiz
 - Capturas webcam, incidencias, informes
 - Cola de análisis facial para Python
@@ -270,8 +270,8 @@ Definidos en `db/services.php`:
 ## 5. Bloque — `block_moodle_proctor`
 
 **Ruta Moodle:** `blocks/moodle_proctor/`  
-**Versión:** `2026062607` · release `1.6.0-moodle52`  
-**Depende de:** `local_moodle_proctor >= 2026062607`
+**Versión:** `2026101400` · release `1.6.4-moodle53`  
+**Depende de:** `local_moodle_proctor >= 2026101400`
 
 ### Rol
 
@@ -299,8 +299,8 @@ Ninguna tabla de proctoring. Solo capabilities en `db/access.php` (`block/moodle
 ## 6. Regla quiz — `quizaccess_moodle_proctor`
 
 **Ruta Moodle:** `mod/quiz/accessrule/moodle_proctor/`  
-**Versión:** `2026062607` · release `1.6.0-moodle52`  
-**Depende de:** `local_moodle_proctor >= 2026062607`
+**Versión:** `2026101400` · release `1.6.4-moodle53`  
+**Depende de:** `local_moodle_proctor >= 2026101400`
 
 ### Rol
 
@@ -658,13 +658,14 @@ sequenceDiagram
 
 ---
 
-## 13. Versiones actuales (MOODLE_52)
+## 13. Versiones actuales (MOODLE_53)
 
 | Plugin | Component | Version | Release |
 |--------|-----------|---------|---------|
-| moodle_proctor | local_moodle_proctor | 2026062607 | 1.6.0-moodle52 |
-| moodle_block_proctor | block_moodle_proctor | 2026062607 | 1.6.0-moodle52 |
-| moodle_quizaccess_proctor | quizaccess_moodle_proctor | 2026062607 | 1.6.0-moodle52 |
+| moodle_proctor | local_moodle_proctor | 2026101400 | 1.6.4-moodle53 |
+| moodle_block_proctor | block_moodle_proctor | 2026101400 | 1.6.4-moodle53 |
+| moodle_quizaccess_proctor | quizaccess_moodle_proctor | 2026101400 | 1.6.4-moodle53 |
+| moodle_proctor_extension | — | 1.2.0 | Chrome MV3 (opcional) |
 | moodle_proctor_python | — | — | legacy externo (opcional) |
 
 ---
@@ -706,7 +707,7 @@ sequenceDiagram
 
 ## 15. Resumen ejecutivo
 
-> **Moodle Proctor** es una suite modular: un plugin **local** centraliza BD, storage, webservices e identidad; un **quiz access rule** activa webcam/capturas/incidencias durante exámenes y **verifica identidad al entrar** (Rekognition); un **block** muestra estado y enlaza al enrollment e informes de identidad; **Google Cloud Vision** hace OCR de cédula en PHP; **Amazon Rekognition** compara rostro cédula vs. selfie (enrollment) y al ingresar al quiz, con **informes de uso y comparaciones**; **Python embebido** (v1.5+) o un worker externo opcional procesa cola JSON para contar rostros en el examen. La integración es **PHP function calls + shared filesystem + HTTPS a APIs cloud**, no microservicios HTTP propios.
+> **Moodle Proctor** es una suite modular: un plugin **local** centraliza BD, storage, webservices e identidad; un **quiz access rule** activa webcam, capturas, bloqueo del navegador e identidad al entrar y durante el intento (OpenCV local o Rekognition); un **block** muestra estado y enlaza al enrollment e informes de identidad; **Google Cloud Vision** hace OCR de cédula en PHP (Tesseract es el fallback); **Amazon Rekognition** es opcional para comparar rostro cédula vs. selfie; **Python embebido** procesa la cola y la identidad local. La integración es **PHP function calls + shared filesystem + HTTPS a APIs cloud**, no microservicios HTTP propios.
 
 ---
 
@@ -714,6 +715,6 @@ sequenceDiagram
 
 - [README.md](README.md) — instalación y uso
 - [TESTING.md](TESTING.md) — checklist de pruebas
-- [BRANCHES.md](BRANCHES.md) — ramas MOODLE_45 / MOODLE_52
+- [BRANCHES.md](BRANCHES.md) — ramas MOODLE_45 / MOODLE_50 / MOODLE_52 / MOODLE_53
 - [python/README.md](python/README.md) — Python embebido y seguridad
-- [moodle_proctor_python README](https://github.com/Johnrivera7/moodle_proctor_python/blob/MOODLE_52/README.md) — worker externo legacy
+- [moodle_proctor_python README](https://github.com/Johnrivera7/moodle_proctor_python/blob/MOODLE_53/README.md) — worker externo legacy

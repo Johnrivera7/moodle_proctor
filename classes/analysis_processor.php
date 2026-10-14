@@ -252,7 +252,11 @@ class analysis_processor {
      * @return string
      */
     protected static function severity_for_incident(string $type): string {
-        if (in_array($type, ['tab_hidden', 'copy_attempt', 'paste_attempt', 'camera_off'], true)) {
+        if (in_array($type, [
+            'tab_hidden', 'copy_attempt', 'paste_attempt', 'camera_off',
+            'fullscreen_exit', 'multiple_displays', 'screen_share_stopped',
+            'ai_tool', 'keyboard_shortcut',
+        ], true)) {
             return incident_logger::SEVERITY_CRITICAL;
         }
         return incident_logger::SEVERITY_WARNING;
