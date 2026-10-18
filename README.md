@@ -1,7 +1,7 @@
 # Moodle Proctor
 
 [![Moodle](https://img.shields.io/badge/Moodle-5.3-orange?style=flat-square&logo=moodle)](https://moodle.org)
-[![PHP](https://img.shields.io/badge/PHP-8.3%2B-777BB4?style=flat-square&logo=php&logoColor=white)](https://www.php.net)
+[![PHP](https://img.shields.io/badge/PHP-8.5-777BB4?style=flat-square&logo=php&logoColor=white)](https://www.php.net)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square)](LICENSE)
 [![Branch](https://img.shields.io/badge/Branch-MOODLE__53-green?style=flat-square)](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_53)
 [![Version](https://img.shields.io/badge/Version-1.7.0-informational?style=flat-square)](version.php)
@@ -16,7 +16,7 @@ Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle con **verificaci�
 | **Instalación** | `local/moodle_proctor/` |
 | **Repositorio** | https://github.com/Johnrivera7/moodle_proctor |
 
-> **Rama actual:** `MOODLE_53` — Moodle **5.3** / PHP **8.3+**  
+> **Rama actual:** `MOODLE_53` — Moodle **5.3** / PHP **8.5**  
 > Para Moodle **5.2** use [`MOODLE_52`](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_52). Para Moodle **5.0 / 5.1** use [`MOODLE_50`](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_50). Para Moodle 4.5 use [`MOODLE_45`](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_45).
 
 ---
@@ -155,7 +155,7 @@ flowchart TD
 | Requisito | Obligatorio | Notas |
 |-----------|:-----------:|-------|
 | Moodle 5.3 | ✅ | Rama `MOODLE_53` |
-| PHP 8.3+ + `json`, `fileinfo`, `mbstring`, `curl` | ✅ | Moodle 5.3 exige PHP 8.3 |
+| PHP 8.5 + `json`, `fileinfo`, `mbstring`, `curl` | ✅ | Versión de PHP de la rama `MOODLE_53` |
 | HTTPS | ⚠️ | Webcam y OCR en móvil |
 | Salida HTTPS del servidor | ⚠️ | Hacia `vision.googleapis.com` (OCR) y `rekognition.*.amazonaws.com` (match facial opcional) |
 | Google Cloud Vision API key | ⚠️ | **Recomendado** — OCR cédula en PHP (~1.000 imgs/mes gratis) |
@@ -437,7 +437,7 @@ El job JSON incluye la **ruta absoluta** a la imagen (`image`) y dónde escribir
 | Requisito | Versión | Obligatorio |
 |-----------|---------|:-----------:|
 | Moodle | **5.3** (`2026100500`) | ✅ |
-| PHP | **8.3+** | ✅ |
+| PHP | **8.5** | ✅ |
 | Extensiones PHP | `json`, `fileinfo`, `curl`, `mbstring` | ✅ |
 | Disco compartido / ruta montada | Escritura por usuario web (local, NFS, NAS, etc.) | ✅ |
 | HTTPS | Webcam + OCR en móvil | ⚠️ Fuerte |
@@ -928,7 +928,7 @@ sudo systemctl start moodle-proctor-worker
 
 | Rama | Moodle | PHP | Estado |
 |------|--------|-----|--------|
-| **`MOODLE_53`** | 5.3 | 8.3+ | Activa |
+| **`MOODLE_53`** | 5.3 | 8.5 | Activa (por defecto) |
 | **`MOODLE_52`** | 5.2 | 8.5+ | Activa |
 | **`MOODLE_50`** | 5.0 – 5.1 | 8.2+ | Activa |
 | `MOODLE_45` | 4.5+ | 8.1+ | Mantenimiento |
