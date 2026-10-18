@@ -1,9 +1,18 @@
 <?php
 // This file is part of Moodle - http://moodle.org/
 //
-// @package    local_moodle_proctor
-// @copyright  2026 John Rivera
-// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_moodle_proctor;
 
@@ -13,14 +22,21 @@ require_once(__DIR__ . '/../lib.php');
 
 /**
  * Tracks Google Cloud Vision OCR usage, limits and admin alerts.
+ *
+ * @copyright  2026 John Rivera <https://github.com/Johnrivera7>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class ocr_usage_manager {
-
+    /** @var string OCR call made during enrollment. */
     public const SOURCE_ENROLLMENT = 'enrollment';
+    /** @var string OCR call made from the admin Vision test. */
     public const SOURCE_VISION_TEST = 'vision_test';
+    /** @var string API connectivity check. */
     public const SOURCE_PING = 'ping';
 
     /**
+     * Start of the current month.
+     *
      * @return int Unix timestamp of current month start (site timezone).
      */
     public static function month_start(): int {
@@ -29,6 +45,8 @@ class ocr_usage_manager {
     }
 
     /**
+     * Configured monthly Google Vision call limit (0 = unlimited).
+     *
      * @return int
      */
     public static function monthly_limit(): int {
@@ -37,6 +55,8 @@ class ocr_usage_manager {
     }
 
     /**
+     * Number of calls at which the usage warning alert is sent.
+     *
      * @return int
      */
     public static function alert_threshold(): int {
@@ -50,6 +70,8 @@ class ocr_usage_manager {
     }
 
     /**
+     * Number of billable Google Vision calls made this month.
+     *
      * @param bool $includetests Include admin vision tests.
      * @return int
      */
@@ -65,6 +87,8 @@ class ocr_usage_manager {
     }
 
     /**
+     * Number of Google Vision calls left this month.
+     *
      * @return int
      */
     public static function remaining(): int {
@@ -76,6 +100,8 @@ class ocr_usage_manager {
     }
 
     /**
+     * Whether the monthly Google Vision limit has been reached.
+     *
      * @return bool
      */
     public static function is_limit_reached(): bool {
@@ -87,6 +113,8 @@ class ocr_usage_manager {
     }
 
     /**
+     * Check whether another Google Vision call is allowed this month.
+     *
      * @return string Empty if allowed, else localized error.
      */
     public static function assert_can_use(): string {
@@ -120,13 +148,20 @@ class ocr_usage_manager {
     }
 
     /**
+     * Log a Google Vision OCR call (and optionally its image).
+     *
      * @param array $vision Result from google_vision_ocr.
      * @param \stdClass $ctx userid, courseid, istest, source.
      * @param storage_manager $storage
      * @param string $imagepath Absolute path to source image (optional).
      * @return int Log record id.
      */
-    public static function record_vision_call(array $vision, \stdClass $ctx, storage_manager $storage, string $imagepath = ''): int {
+    public static function record_vision_call(
+        array $vision,
+        \stdClass $ctx,
+        storage_manager $storage,
+        string $imagepath = ''
+    ): int {
         global $DB, $USER;
 
         $config = local_moodle_proctor_get_config();
@@ -183,6 +218,8 @@ class ocr_usage_manager {
     }
 
     /**
+     * Whether a Google Vision call from this source counts towards the monthly limit.
+     *
      * @param string $source
      * @return bool
      */
@@ -236,6 +273,8 @@ class ocr_usage_manager {
     }
 
     /**
+     * Email the usage warning or limit-reached alert to the configured recipient.
+     *
      * @param string $type warn|limit
      * @param int $used
      * @param int $limit
@@ -311,6 +350,8 @@ class ocr_usage_manager {
     }
 
     /**
+     * Turn parsed ID fields into label/value rows for display, skipping empty ones.
+     *
      * @param array $data Parsed ID fields.
      * @return array<int, array{label: string, value: string}>
      */

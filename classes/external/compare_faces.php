@@ -1,9 +1,18 @@
 <?php
 // This file is part of Moodle - http://moodle.org/
 //
-// @package    local_moodle_proctor
-// @copyright  2026 John Rivera
-// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_moodle_proctor\external;
 
@@ -26,10 +35,14 @@ use local_moodle_proctor\storage_manager;
 
 /**
  * Server-side facial comparison (ID card face vs. live selfie) via Amazon Rekognition.
+ *
+ * @copyright  2026 John Rivera <https://github.com/Johnrivera7>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class compare_faces extends external_api {
-
     /**
+     * Describes the parameters for compare_faces.
+     *
      * @return external_function_parameters
      */
     public static function execute_parameters(): external_function_parameters {
@@ -41,6 +54,8 @@ class compare_faces extends external_api {
     }
 
     /**
+     * Compares the ID card face with the live selfie using Amazon Rekognition.
+     *
      * @param int $courseid
      * @param string $idimage
      * @param string $faceimage
@@ -132,14 +147,18 @@ class compare_faces extends external_api {
     public static function recall(int $courseid, string $source, string $target): ?array {
         global $SESSION;
         $cached = $SESSION->local_moodle_proctor_facematch ?? null;
-        if (!is_array($cached) || ($cached['key'] ?? '') !== self::pair_key($courseid, $source, $target)
-                || (int) ($cached['time'] ?? 0) < time() - 1800) {
+        if (
+            !is_array($cached) || ($cached['key'] ?? '') !== self::pair_key($courseid, $source, $target)
+                || (int) ($cached['time'] ?? 0) < time() - 1800
+        ) {
             return null;
         }
         return $cached;
     }
 
     /**
+     * Builds the cache key for a course and image pair.
+     *
      * @param int $courseid
      * @param string $source
      * @param string $target
@@ -150,6 +169,8 @@ class compare_faces extends external_api {
     }
 
     /**
+     * Checks whether a Rekognition error means no face was detected.
+     *
      * @param string $error
      * @return bool
      */
@@ -160,6 +181,8 @@ class compare_faces extends external_api {
     }
 
     /**
+     * Returns description of method result value.
+     *
      * @return external_single_structure
      */
     public static function execute_returns(): external_single_structure {

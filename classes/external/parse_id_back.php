@@ -1,9 +1,18 @@
 <?php
 // This file is part of Moodle - http://moodle.org/
 //
-// @package    local_moodle_proctor
-// @copyright  2026 John Rivera
-// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_moodle_proctor\external;
 
@@ -29,10 +38,14 @@ use local_moodle_proctor\storage_manager;
  *
  * Called in the background after the QR is read, with the same frame. Uses Google Vision
  * only (no slow local fallback) and never stores the image.
+ *
+ * @copyright  2026 John Rivera <https://github.com/Johnrivera7>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class parse_id_back extends external_api {
-
     /**
+     * Describes the parameters for parse_id_back.
+     *
      * @return external_function_parameters
      */
     public static function execute_parameters(): external_function_parameters {
@@ -43,6 +56,8 @@ class parse_id_back extends external_api {
     }
 
     /**
+     * Runs OCR on the back of a Chilean ID card.
+     *
      * @param int $courseid
      * @param string $image
      * @return array
@@ -78,7 +93,9 @@ class parse_id_back extends external_api {
 
         // Count the call against the monthly Vision quota, like the front.
         $logged = $vision;
-        $logged['data'] = $back ? ['fullname' => trim(($back['mrz']['nombres'] ?? '') . ' ' . ($back['mrz']['apellidos'] ?? ''))] : [];
+        $logged['data'] = $back
+            ? ['fullname' => trim(($back['mrz']['nombres'] ?? '') . ' ' . ($back['mrz']['apellidos'] ?? ''))]
+            : [];
         ocr_usage_manager::record_vision_call($logged, (object) [
             'userid' => (int) $USER->id,
             'courseid' => $courseid,
@@ -110,6 +127,8 @@ class parse_id_back extends external_api {
     }
 
     /**
+     * Returns the default (unsuccessful) response structure.
+     *
      * @return array
      */
     public static function empty_response(): array {
@@ -131,6 +150,8 @@ class parse_id_back extends external_api {
     }
 
     /**
+     * Returns description of method result value.
+     *
      * @return external_single_structure
      */
     public static function execute_returns(): external_single_structure {

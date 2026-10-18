@@ -1,0 +1,57 @@
+<?xml version="1.0"?>
+<libraries>
+  <library>
+    <location>thirdparty/html5-qrcode</location>
+    <name>html5-qrcode</name>
+    <description>Camera handling and fallback QR decoding for the back of the ID card.</description>
+    <version>2.3.8</version>
+    <license>Apache</license>
+    <licenseversion>2.0</licenseversion>
+    <repository>https://github.com/mebjas/html5-qrcode</repository>
+  </library>
+  <library>
+    <location>thirdparty/zxing</location>
+    <name>zxing-wasm</name>
+    <description>Fast QR decoding (ZXing C++ compiled to WebAssembly) for the back of the ID card.</description>
+    <version>2.2.1</version>
+    <license>MIT</license>
+    <licenseversion></licenseversion>
+    <repository>https://github.com/Sec-ant/zxing-wasm</repository>
+  </library>
+  <library>
+    <location>thirdparty/mediapipe</location>
+    <name>MediaPipe Tasks Vision (Face Detector, BlazeFace short range)</name>
+    <description>In-browser face detection for the ID photo, the liveness check and the face crop. Locally patched: usage logging disabled and the UMD AMD branch removed (see thirdparty/mediapipe/README.md).</description>
+    <version>1.0.1</version>
+    <license>Apache</license>
+    <licenseversion>2.0</licenseversion>
+    <repository>https://github.com/google-ai-edge/mediapipe</repository>
+  </library>
+  <library>
+    <location>thirdparty/tesseract</location>
+    <name>Tesseract.js</name>
+    <description>Fallback in-browser OCR of the ID card when the server OCR is unavailable (tesseract.js 5.1.1, tesseract.js-core 5.0.0, Spanish traineddata).</description>
+    <version>5.1.1</version>
+    <license>Apache</license>
+    <licenseversion>2.0</licenseversion>
+    <repository>https://github.com/naptha/tesseract.js</repository>
+  </library>
+  <library>
+    <location>python/models/face_detection_yunet_2023mar.onnx</location>
+    <name>YuNet face detector (OpenCV Zoo)</name>
+    <description>Server-side face detection used by python/face_counter.py.</description>
+    <version>2023mar</version>
+    <license>MIT</license>
+    <licenseversion></licenseversion>
+    <repository>https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet</repository>
+  </library>
+  <library>
+    <location>python/models/face_recognition_sface_2021dec.onnx</location>
+    <name>SFace face recognition (OpenCV Zoo)</name>
+    <description>Server-side face recognition (same person check) used by python/face_counter.py.</description>
+    <version>2021dec</version>
+    <license>Apache</license>
+    <licenseversion>2.0</licenseversion>
+    <repository>https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface</repository>
+  </library>
+</libraries>

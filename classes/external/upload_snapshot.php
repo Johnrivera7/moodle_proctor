@@ -1,9 +1,18 @@
 <?php
 // This file is part of Moodle - http://moodle.org/
 //
-// @package    local_moodle_proctor
-// @copyright  2026 John Rivera
-// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_moodle_proctor\external;
 
@@ -24,10 +33,14 @@ use local_moodle_proctor\storage_manager;
 
 /**
  * Upload webcam snapshot webservice.
+ *
+ * @copyright  2026 John Rivera <https://github.com/Johnrivera7>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class upload_snapshot extends external_api {
-
     /**
+     * Describes the parameters for upload_snapshot.
+     *
      * @return external_function_parameters
      */
     public static function execute_parameters(): external_function_parameters {
@@ -35,12 +48,18 @@ class upload_snapshot extends external_api {
             'attemptid' => new external_value(PARAM_INT, 'Quiz attempt id'),
             'image' => new external_value(PARAM_RAW, 'Base64 JPEG image'),
             'cmid' => new external_value(PARAM_INT, 'Course module id'),
-            'purpose' => new external_value(PARAM_ALPHA,
-                'identity = faces + identity check; faces = local face count only (free)', VALUE_DEFAULT, 'identity'),
+            'purpose' => new external_value(
+                PARAM_ALPHA,
+                'identity = faces + identity check; faces = local face count only (free)',
+                VALUE_DEFAULT,
+                'identity'
+            ),
         ]);
     }
 
     /**
+     * Stores a webcam snapshot for a quiz attempt.
+     *
      * @param int $attemptid
      * @param string $image
      * @param int $cmid
@@ -96,13 +115,16 @@ class upload_snapshot extends external_api {
 
         // The frequent "more than one person" check only runs on the free local engine.
         if ($facesonly && !\local_moodle_proctor\face_matcher::local_available()) {
-            return array_merge([
+            return array_merge(
+                [
                 'success' => true,
                 'sessionid' => (int) $session->id,
                 'snapshotid' => 0,
                 'sequence' => 0,
-            ], \local_moodle_proctor\analysis_processor::empty_alert_response(),
-                \local_moodle_proctor\proctor_monitor::empty_status());
+                ],
+                \local_moodle_proctor\analysis_processor::empty_alert_response(),
+                \local_moodle_proctor\proctor_monitor::empty_status()
+            );
         }
 
         $sequence = $sessions->next_sequence((int) $session->id);
@@ -140,6 +162,8 @@ class upload_snapshot extends external_api {
     }
 
     /**
+     * Returns description of method result value.
+     *
      * @return external_single_structure
      */
     public static function execute_returns(): external_single_structure {

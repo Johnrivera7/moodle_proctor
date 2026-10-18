@@ -15,8 +15,10 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         langPath: CDN_BASE
     };
 
-    var DEFAULT_CARD = {x: 0, y: 0, w: 1, h: 1, detected: false};
-
+    /**
+     *
+     * @param {HTMLVideoElement} videoEl
+     */
     function getZonesFromVideo(videoEl) {
         var frameEl = document.querySelector('.proctor-id-frame');
         var cardRect = IdCardDetect.resolveCardRect(videoEl, frameEl);
@@ -26,13 +28,11 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         };
     }
 
-    function zonesForFrameCropImage() {
-        return {
-            cardRect: DEFAULT_CARD,
-            zones: IdCardDetect.layoutZones(DEFAULT_CARD)
-        };
-    }
-
+    /**
+     *
+     * @param {HTMLVideoElement|HTMLCanvasElement|HTMLImageElement} img
+     * @param {Object} zone
+     */
     function mapLayoutOnImage(img, zone) {
         var layout = IdCardDetect.CARD_LAYOUT[zone];
         if (!layout) {
@@ -52,6 +52,10 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
     var workerError = '';
     var progressCallback = null;
 
+    /**
+     *
+     * @param {Object} cfg
+     */
     function configure(cfg) {
         if (!cfg) {
             return;
@@ -66,51 +70,28 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         }
     }
 
+    /**
+     *
+     * @param {string} message
+     */
     function notifyProgress(message) {
         if (progressCallback) {
             progressCallback(message);
         }
     }
 
+    /**
+     *
+     * @param {string} filename
+     */
     function scriptUrl(filename) {
         return moduleConfig.tesseractBase + filename;
     }
 
-    function parseZonePct(el) {
-        return {
-            x: parseFloat(el.style.left) / 100,
-            y: parseFloat(el.style.top) / 100,
-            w: parseFloat(el.style.width) / 100,
-            h: parseFloat(el.style.height) / 100
-        };
-    }
-
-    function parseZoneAbs(el, frameEl) {
-        var frameRect = frameEl.getBoundingClientRect();
-        var zoneRect = el.getBoundingClientRect();
-        if (frameRect.width > 0 && frameRect.height > 0 && zoneRect.width > 0) {
-            return {
-                x: (zoneRect.left - frameRect.left) / frameRect.width,
-                y: (zoneRect.top - frameRect.top) / frameRect.height,
-                w: zoneRect.width / frameRect.width,
-                h: zoneRect.height / frameRect.height
-            };
-        }
-        if (el.style.left) {
-            return parseZonePct(el);
-        }
-        return null;
-    }
-
-    /** @deprecated Legacy DOM zones — use getZonesFromVideo. */
-    function getZonesFromDom(frameEl) {
-        return zonesForFrameCropImage().zones;
-    }
-
-    function zoneRegion(zone) {
-        return zone;
-    }
-
+    /**
+     *
+     * @param {string} src
+     */
     function loadScript(src) {
         return new Promise(function(resolve, reject) {
             var existing = document.querySelector('script[data-proctor-tesseract="' + src + '"]');
@@ -135,6 +116,9 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
                 // Some environments guard window.define.
             }
 
+            /**
+             *
+             */
             function restoreDefine() {
                 if (typeof savedDefine === 'function') {
                     window.define = savedDefine;
@@ -161,6 +145,9 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         });
     }
 
+    /**
+     *
+     */
     function loadTesseract() {
         if (window.Tesseract) {
             return Promise.resolve(window.Tesseract);
@@ -177,6 +164,9 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         return tesseractLoadPromise;
     }
 
+    /**
+     *
+     */
     function getWorker() {
         if (!workerPromise) {
             workerPromise = loadTesseract().then(function(Tesseract) {
@@ -210,6 +200,9 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         return workerPromise;
     }
 
+    /**
+     *
+     */
     function warmup() {
         notifyProgress('starting');
         return getWorker().then(function() {
@@ -221,14 +214,24 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         });
     }
 
+    /**
+     *
+     */
     function isReady() {
         return workerReady;
     }
 
+    /**
+     *
+     */
     function getLastError() {
         return workerError;
     }
 
+    /**
+     *
+     * @param {string} dataUrl
+     */
     function loadImage(dataUrl) {
         return new Promise(function(resolve, reject) {
             var img = new Image();
@@ -240,67 +243,12 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         });
     }
 
-    function getCoverMapping(videoEl) {
-        var rect = videoEl.getBoundingClientRect();
-        var vw = videoEl.videoWidth || 1;
-        var vh = videoEl.videoHeight || 1;
-        var videoAspect = vw / vh;
-        var rectAspect = rect.width / rect.height;
-        var renderW;
-        var renderH;
-        var offsetX;
-        var offsetY;
-
-        if (videoAspect > rectAspect) {
-            renderH = rect.height;
-            renderW = renderH * videoAspect;
-            offsetX = (rect.width - renderW) / 2;
-            offsetY = 0;
-        } else {
-            renderW = rect.width;
-            renderH = renderW / videoAspect;
-            offsetX = 0;
-            offsetY = (rect.height - renderH) / 2;
-        }
-
-        return {renderW: renderW, renderH: renderH, offsetX: offsetX, offsetY: offsetY, rect: rect};
-    }
-
-    function cropVideoZone(videoEl, frameEl, zonePct, scale) {
-        scale = scale || 3;
-        if (!videoEl || !frameEl || !videoEl.videoWidth) {
-            return null;
-        }
-
-        var mapping = getCoverMapping(videoEl);
-        var videoRect = mapping.rect;
-        var frameRect = frameEl.getBoundingClientRect();
-
-        var frameLeft = frameRect.left - videoRect.left - mapping.offsetX;
-        var frameTop = frameRect.top - videoRect.top - mapping.offsetY;
-        var zLeft = frameLeft + zonePct.x * frameRect.width;
-        var zTop = frameTop + zonePct.y * frameRect.height;
-        var zW = zonePct.w * frameRect.width;
-        var zH = zonePct.h * frameRect.height;
-
-        var sx = Math.max(0, (zLeft / mapping.renderW) * videoEl.videoWidth);
-        var sy = Math.max(0, (zTop / mapping.renderH) * videoEl.videoHeight);
-        var sw = Math.max(1, (zW / mapping.renderW) * videoEl.videoWidth);
-        var sh = Math.max(1, (zH / mapping.renderH) * videoEl.videoHeight);
-
-        sw = Math.min(sw, videoEl.videoWidth - sx);
-        sh = Math.min(sh, videoEl.videoHeight - sy);
-
-        var canvas = document.createElement('canvas');
-        canvas.width = Math.round(sw * scale);
-        canvas.height = Math.round(sh * scale);
-        var ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#fff';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
-        return canvas;
-    }
-
+    /**
+     *
+     * @param {HTMLVideoElement|HTMLCanvasElement|HTMLImageElement} img
+     * @param {Object} region
+     * @param {number} scale
+     */
     function cropZone(img, region, scale) {
         scale = scale || 3;
         var canvas = document.createElement('canvas');
@@ -317,6 +265,10 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         return canvas;
     }
 
+    /**
+     *
+     * @param {HTMLCanvasElement} canvas
+     */
     function enhanceForOcr(canvas) {
         var ctx = canvas.getContext('2d');
         var imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
@@ -350,6 +302,10 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         return canvas;
     }
 
+    /**
+     *
+     * @param {HTMLCanvasElement} canvas
+     */
     function enhanceForOcrText(canvas) {
         var ctx = canvas.getContext('2d');
         var imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
@@ -382,6 +338,12 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         return canvas;
     }
 
+    /**
+     *
+     * @param {HTMLCanvasElement} canvas
+     * @param {number} psm
+     * @param {Object} extraParams
+     */
     function recognizeCanvas(canvas, psm, extraParams) {
         extraParams = extraParams || {};
         return getWorker().then(function(worker) {
@@ -397,6 +359,10 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         });
     }
 
+    /**
+     *
+     * @param {string} text
+     */
     function extractRut(text) {
         if (!text) {
             return '';
@@ -420,6 +386,11 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         return '';
     }
 
+    /**
+     *
+     * @param {string} text
+     * @param {Object} labels
+     */
     function stripLabelPrefix(text, labels) {
         if (!text) {
             return '';
@@ -433,6 +404,10 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         return out.trim();
     }
 
+    /**
+     *
+     * @param {string} text
+     */
     function cleanNameLine(text) {
         return stripLabelPrefix(text, [
             'APELLIDOS', 'APELLIDO', 'NOMBRES', 'NOMBRE', 'RUN', 'RUT',
@@ -440,11 +415,15 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         ]).replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ\s]/g, ' ').replace(/\s+/g, ' ').trim();
     }
 
+    /**
+     *
+     * @param {string} name
+     */
     function nameQualityScore(name) {
         if (!name) {
             return 0;
         }
-        if (/NACIONALIDAD|SEXO|CHILENA|DOCUMENTO|EMISI|VENCIMIENTO|\bFECHA\b|\bRUN\b|\bRUT\b|REPUBLICA|CEDULA|IDENTIDAD/i.test(name)) {
+        if (/NACIONALIDAD|SEXO|CHILENA|DOCUMENTO|EMISI|VENCIMIENTO|\bFECHA\b|\bRUN\b|\bRUT\b|REPUBLICA|CEDULA|IDENTIDAD/i.test(name)) { // eslint-disable-line max-len
             return 0;
         }
         var words = name.split(/\s+/).filter(Boolean);
@@ -476,10 +455,18 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         return score;
     }
 
+    /**
+     *
+     * @param {string} name
+     */
     function isPlausibleName(name) {
         return nameQualityScore(name) >= 24;
     }
 
+    /**
+     *
+     * @param {string} text
+     */
     function extractBirthDate(text) {
         if (!text) {
             return '';
@@ -495,27 +482,15 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         return '';
     }
 
-    function extractNameFromChileanId(text) {
-        if (!text) {
-            return '';
-        }
-        var normalized = text.replace(/\r/g, '\n');
-        var apellidos = normalized.match(/APELLIDOS?\s*[:\s]*\n?\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ\s]{2,40})/i);
-        var nombres = normalized.match(/NOMBRES?\s*[:\s]*\n?\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ\s]{2,40})/i);
-        if (nombres && apellidos) {
-            var full = (cleanNameLine(apellidos[1]) + ' ' + cleanNameLine(nombres[1])).replace(/\s+/g, ' ').trim();
-            if (isPlausibleName(full)) {
-                return full;
-            }
-        }
-        return extractName(text);
-    }
-
+    /**
+     *
+     * @param {string} text
+     */
     function extractName(text) {
         if (!text) {
             return '';
         }
-        var skip = /^(APELLIDO|NOMBRE|RUN|RUT|N[°º]|NACIONAL|CHILENA|CHILE|REPUBLICA|CEDULA|IDENTIDAD|SEXO|FECHA|NUMERO|DOCUMENTO|EMISION|VENCIMIENTO)/i;
+        var skip = /^(APELLIDO|NOMBRE|RUN|RUT|N[°º]|NACIONAL|CHILENA|CHILE|REPUBLICA|CEDULA|IDENTIDAD|SEXO|FECHA|NUMERO|DOCUMENTO|EMISION|VENCIMIENTO)/i; // eslint-disable-line max-len
         var lines = text.split('\n');
         var parts = [];
         var i;
@@ -532,14 +507,24 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         return isPlausibleName(joined) ? joined : '';
     }
 
+    /**
+     *
+     * @param {string} text
+     */
     function stripFieldNoise(text) {
         if (!text) {
             return '';
         }
         // Also labels the OCR misread by one letter (AFELLIDOS, NOMBRFS).
-        return text.replace(/\b(NACIONALIDAD|SEXO|CHILENA|CHILE|REPUBLICA|CEDULA|IDENTIDAD|DOCUMENTO|EMISION|VENCIMIENTO|FECHA|NUMERO|N[O0]MBR[EF3]S|A[PFR]ELL[I1]D[O0]S|RUN|RUT)\b/gi, ' ');
+        return text.replace(/\b(NACIONALIDAD|SEXO|CHILENA|CHILE|REPUBLICA|CEDULA|IDENTIDAD|DOCUMENTO|EMISION|VENCIMIENTO|FECHA|NUMERO|N[O0]MBR[EF3]S|A[PFR]ELL[I1]D[O0]S|RUN|RUT)\b/gi, ' '); // eslint-disable-line max-len
     }
 
+    /**
+     *
+     * @param {string} text
+     * @param {Object} labels
+     * @param {number} maxWords
+     */
     function extractFieldValue(text, labels, maxWords) {
         maxWords = maxWords || 4;
         if (!text) {
@@ -549,7 +534,7 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         line = line.split('\n').map(function(row) {
             return cleanNameLine(row);
         }).filter(Boolean)[0] || '';
-        var stop = /^(NACIONALIDAD|SEXO|CHILENA|CHILE|FECHA|NUMERO|DOCUMENTO|EMISION|VENCIMIENTO|N[O0]MBR[EF3]S|A[PFR]ELL[I1]D[O0]S|RUN|RUT|REPUBLICA|CEDULA|IDENTIDAD)/i;
+        var stop = /^(NACIONALIDAD|SEXO|CHILENA|CHILE|FECHA|NUMERO|DOCUMENTO|EMISION|VENCIMIENTO|N[O0]MBR[EF3]S|A[PFR]ELL[I1]D[O0]S|RUN|RUT|REPUBLICA|CEDULA|IDENTIDAD)/i; // eslint-disable-line max-len
         var words = line.split(/\s+/).filter(Boolean);
         var out = [];
         var i;
@@ -568,6 +553,11 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         return out.join(' ').trim();
     }
 
+    /**
+     *
+     * @param {string} apellidosText
+     * @param {string} nombresText
+     */
     function buildFullNameFromFields(apellidosText, nombresText) {
         var ap = extractFieldValue(apellidosText, ['APELLIDOS', 'APELLIDO'], 2);
         var nom = extractFieldValue(nombresText, ['NOMBRES', 'NOMBRE'], 2);
@@ -582,37 +572,10 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         return isPlausibleName(fullname) ? fullname : '';
     }
 
-    function pickBestRut() {
-        var args = arguments;
-        var best = '';
-        var i;
-        for (i = 0; i < args.length; i++) {
-            var rut = extractRut(args[i]);
-            if (rut && validateRut(rut)) {
-                return rut;
-            }
-            if (rut && !best) {
-                best = rut;
-            }
-        }
-        return best;
-    }
-
-    function pickBestName() {
-        var args = arguments;
-        var best = '';
-        var bestScore = 0;
-        var i;
-        for (i = 0; i < args.length; i++) {
-            var score = nameQualityScore(args[i]);
-            if (score > bestScore) {
-                bestScore = score;
-                best = args[i];
-            }
-        }
-        return bestScore > 0 ? best : '';
-    }
-
+    /**
+     *
+     * @param {string} text
+     */
     function extractDocNumber(text) {
         if (!text) {
             return '';
@@ -622,6 +585,10 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         return m ? m[0] : '';
     }
 
+    /**
+     *
+     * @param {string} text
+     */
     function extractSexo(text) {
         if (!text) {
             return '';
@@ -630,6 +597,10 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         return m ? m[1].toUpperCase() : '';
     }
 
+    /**
+     *
+     * @param {string} text
+     */
     function extractNacionalidad(text) {
         if (!text) {
             return '';
@@ -638,6 +609,11 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         return line.replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ]/g, ' ').trim();
     }
 
+    /**
+     *
+     * @param {Object} fields
+     * @param {Object} ocr
+     */
     function buildResult(fields, ocr) {
         var rut = fields.rut || '';
         var fullname = fields.fullname || '';
@@ -656,6 +632,10 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         };
     }
 
+    /**
+     *
+     * @param {string} rut
+     */
     function validateRut(rut) {
         if (!rut) {
             return false;
@@ -688,6 +668,10 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         return check === dv;
     }
 
+    /**
+     *
+     * @param {string} rut
+     */
     function formatRutDisplay(rut) {
         if (!rut || rut.indexOf('-') === -1) {
             var normalized = normalizeRutInput(rut);
@@ -704,6 +688,10 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         return num.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '-' + parts[1];
     }
 
+    /**
+     *
+     * @param {string} rut
+     */
     function normalizeRutInput(rut) {
         if (!rut) {
             return '';
@@ -715,6 +703,10 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         return clean.slice(0, -1) + '-' + clean.slice(-1).toLowerCase();
     }
 
+    /**
+     *
+     * @param {Array} texts
+     */
     function parseOcrTexts(texts) {
         var rut = extractRut(texts.rut);
         var fullname = buildFullNameFromFields(texts.apellidos, texts.nombres);
@@ -731,6 +723,10 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         };
     }
 
+    /**
+     *
+     * @param {Array} canvases
+     */
     function recognizeZonesFromCanvases(canvases) {
         var rutParams = {tessedit_char_whitelist: '0123456789.-kKRUN '};
         var nameParams = {
@@ -763,10 +759,19 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         });
     }
 
+    /**
+     *
+     * @param {Object} partial
+     */
     function mergeOcrPartial(partial) {
         return buildResult(partial, partial.ocr);
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement} videoEl
+     * @param {Object} zonePack
+     */
     function buildCanvasesFromVideo(videoEl, zonePack) {
         var zones = zonePack.zones;
         var out = {};
@@ -785,12 +790,21 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         return out;
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement} videoEl
+     * @param {number} quality
+     */
     function captureFrame(videoEl, quality) {
         var frameEl = document.querySelector('.proctor-id-frame');
         var cardRect = IdCardDetect.resolveCardRect(videoEl, frameEl);
         return IdCardDetect.cropCardFrame(videoEl, cardRect, quality);
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement} videoEl
+     */
     function runOnVideo(videoEl) {
         if (!videoEl || !videoEl.videoWidth) {
             return Promise.reject(new Error('no video frame'));
@@ -805,6 +819,10 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         });
     }
 
+    /**
+     *
+     * @param {string} dataUrl
+     */
     function run(dataUrl) {
         return loadImage(dataUrl).then(function(img) {
             var canvases = {};

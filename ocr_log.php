@@ -1,5 +1,28 @@
 <?php
-require_once(__DIR__ . '/bootstrap.php');
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * ID card OCR log.
+ *
+ * @package    local_moodle_proctor
+ * @copyright  2026 John Rivera <https://github.com/Johnrivera7>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+require_once(__DIR__ . '/../../config.php');
 require_once(__DIR__ . '/lib.php');
 
 use local_moodle_proctor\ocr_usage_manager;
@@ -27,7 +50,7 @@ $meta->data = [
     [get_string('ocr_report_col_type', 'local_moodle_proctor'), !empty($log->istest)
         ? get_string('ocr_report_type_test', 'local_moodle_proctor')
         : get_string('ocr_report_type_enrollment', 'local_moodle_proctor')],
-    [get_string('ocr_report_col_course', 'local_moodle_proctor'), (function() use ($log) {
+    [get_string('ocr_report_col_course', 'local_moodle_proctor'), (function () use ($log) {
         if ((int) $log->courseid <= 0) {
             return '-';
         }
@@ -76,8 +99,12 @@ if (!$log->success && !empty($log->errormsg)) {
     echo $OUTPUT->notification(s($log->errormsg), 'error');
 }
 
-echo html_writer::tag('p',
-    html_writer::link(new moodle_url('/local/moodle_proctor/ocr_report.php'), get_string('ocr_report_title', 'local_moodle_proctor'))
+echo html_writer::tag(
+    'p',
+    html_writer::link(
+        new moodle_url('/local/moodle_proctor/ocr_report.php'),
+        get_string('ocr_report_title', 'local_moodle_proctor')
+    )
 );
 
 echo $OUTPUT->footer();

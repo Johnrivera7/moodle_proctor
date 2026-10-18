@@ -1,9 +1,18 @@
 <?php
 // This file is part of Moodle - http://moodle.org/
 //
-// @package    local_moodle_proctor
-// @copyright  2026 John Rivera
-// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_moodle_proctor;
 
@@ -13,9 +22,11 @@ require_once(__DIR__ . '/../lib.php');
 
 /**
  * Runs embedded Python face_counter.py via proc_open with strict argument validation.
+ *
+ * @copyright  2026 John Rivera <https://github.com/Johnrivera7>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class python_runner {
-
     /** @var int Max seconds for a single ID OCR subprocess. */
     public const ID_OCR_TIMEOUT = 60;
 
@@ -241,7 +252,12 @@ class python_runner {
      * @param bool $debug Write OCR sidecar JSON next to the image.
      * @return array{success: bool, data: array, error: string, stdout: string, stderr: string}
      */
-    public static function run_id_card_ocr(string $imagepath, string $storagebase, string $lang = 'spa', bool $debug = false): array {
+    public static function run_id_card_ocr(
+        string $imagepath,
+        string $storagebase,
+        string $lang = 'spa',
+        bool $debug = false
+    ): array {
         $fail = ['success' => false, 'data' => [], 'error' => '', 'stdout' => '', 'stderr' => ''];
 
         $normimage = self::normalize_path($imagepath);
@@ -581,7 +597,12 @@ class python_runner {
      * @param int $timeout Seconds before kill.
      * @return array{success: bool, exitcode: int, stdout: string, stderr: string}
      */
-    public static function run_process(array $command, string $cwd, int $timeout = self::DEFAULT_TIMEOUT, array $envextra = []): array {
+    public static function run_process(
+        array $command,
+        string $cwd,
+        int $timeout = self::DEFAULT_TIMEOUT,
+        array $envextra = []
+    ): array {
         $descriptors = [
             0 => ['pipe', 'r'],
             1 => ['pipe', 'w'],

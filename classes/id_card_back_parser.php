@@ -29,8 +29,9 @@ namespace local_moodle_proctor;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class id_card_back_parser {
-
     /**
+     * Parse the fields printed on the back of a Chilean ID card.
+     *
      * @param string $text Raw OCR text.
      * @return array{lugarnacimiento: string, profesion: string, mrz: array}
      */
@@ -66,6 +67,8 @@ class id_card_back_parser {
     }
 
     /**
+     * Whether a line looks like a label or an MRZ line rather than a value.
+     *
      * @param string $line
      * @return bool
      */

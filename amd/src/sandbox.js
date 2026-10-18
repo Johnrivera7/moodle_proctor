@@ -8,6 +8,10 @@ define(['core/ajax', 'core/notification'], function(Ajax, Notification) {
     var captureHeight = 480;
     var alertTitle = 'Proctoring alert';
 
+    /**
+     *
+     * @param {string} msg
+     */
     function log(msg) {
         var el = document.getElementById('proctor-sandbox-log');
         if (el) {
@@ -15,6 +19,10 @@ define(['core/ajax', 'core/notification'], function(Ajax, Notification) {
         }
     }
 
+    /**
+     *
+     * @param {string} facesjson
+     */
     function parseFaces(facesjson) {
         try {
             var faces = JSON.parse(facesjson || '[]');
@@ -24,6 +32,9 @@ define(['core/ajax', 'core/notification'], function(Ajax, Notification) {
         }
     }
 
+    /**
+     *
+     */
     function removeExistingAlert() {
         var existing = document.getElementById('proctor-live-alert-banner');
         if (existing) {
@@ -31,6 +42,11 @@ define(['core/ajax', 'core/notification'], function(Ajax, Notification) {
         }
     }
 
+    /**
+     *
+     * @param {Object} response
+     * @param {string} thumbDataUrl
+     */
     function showLiveAlert(response, thumbDataUrl) {
         if (!response) {
             return;
@@ -101,6 +117,9 @@ define(['core/ajax', 'core/notification'], function(Ajax, Notification) {
         document.body.appendChild(wrapper);
     }
 
+    /**
+     *
+     */
     function captureFrame() {
         var video = document.getElementById('proctor-sandbox-video');
         if (!video || !stream) {
@@ -115,6 +134,9 @@ define(['core/ajax', 'core/notification'], function(Ajax, Notification) {
         return canvas.toDataURL('image/jpeg', 0.85);
     }
 
+    /**
+     *
+     */
     function analyzeCapture() {
         var image = captureFrame();
         if (!image) {
@@ -144,6 +166,12 @@ define(['core/ajax', 'core/notification'], function(Ajax, Notification) {
         });
     }
 
+    /**
+     *
+     * @param {string} type
+     * @param {string} message
+     * @param {string} severity
+     */
     function simulateIncident(type, message, severity) {
         showLiveAlert({
             livealert: true,
@@ -155,6 +183,9 @@ define(['core/ajax', 'core/notification'], function(Ajax, Notification) {
         log('Simulated: ' + type);
     }
 
+    /**
+     *
+     */
     function startWebcam() {
         if (!navigator.mediaDevices) {
             Notification.addNotification({message: 'Webcam not supported', type: 'error'});

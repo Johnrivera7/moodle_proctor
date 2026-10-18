@@ -1,10 +1,10 @@
-# Moodle Proctor
+# <img src="docs/chile.svg" height="22" alt="Bandera de Chile"> Proctor Chile
 
 [![Moodle](https://img.shields.io/badge/Moodle-5.3-orange?style=flat-square&logo=moodle)](https://moodle.org)
 [![PHP](https://img.shields.io/badge/PHP-8.5-777BB4?style=flat-square&logo=php&logoColor=white)](https://www.php.net)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square)](LICENSE)
 [![Branch](https://img.shields.io/badge/Branch-MOODLE__53-green?style=flat-square)](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_53)
-[![Version](https://img.shields.io/badge/Version-1.7.0-informational?style=flat-square)](version.php)
+[![Version](https://img.shields.io/badge/Version-1.8.0-informational?style=flat-square)](version.php)
 
 Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle con **verificación de identidad en el navegador** (cédula chilena por ambos lados + prueba de vida con giro de cabeza), **OCR de cédula vía Google Cloud Vision** (frente y dorso, con fallback Tesseract), **reconocimiento facial real** (motor local OpenCV YuNet + SFace incluido, **Amazon Rekognition** o modo **mixto**), **verificación periódica de identidad y detección de otra persona durante el cuestionario**, **infracciones de integridad académica** con evidencia, **bloqueo del intento en el servidor** hasta que el docente conceda otra oportunidad, **notificaciones por mensaje de Moodle y correo**, **reglas configurables por cuestionario**, bloqueo del navegador, informes, almacenamiento en disco compartido y extensión Chromium.
 
@@ -21,19 +21,26 @@ Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle con **verificaci�
 
 ---
 
-## Suite Moodle Proctor (rama MOODLE_53 — versión **1.7.0**)
+## Suite Proctor Chile (rama MOODLE_53 — versión **1.8.0**)
 
 | | Repositorio | Plugin | Versión | Ruta Moodle |
 |---|-------------|--------|---------|-------------|
-| 🧠 | [**moodle_proctor**](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_53) | `local_moodle_proctor` | **1.7.0** | `local/moodle_proctor/` |
-| 📝 | [**moodle_quizaccess_proctor**](https://github.com/Johnrivera7/moodle_quizaccess_proctor/tree/MOODLE_53) | `quizaccess_moodle_proctor` | **1.7.0** | `mod/quiz/accessrule/moodle_proctor/` |
-| 🧩 | [**moodle_block_proctor**](https://github.com/Johnrivera7/moodle_block_proctor/tree/MOODLE_53) | `block_moodle_proctor` | **1.7.0** | `blocks/moodle_proctor/` |
+| 🧠 | [**moodle_proctor**](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_53) | `local_moodle_proctor` | **1.8.0** | `local/moodle_proctor/` |
+| 📝 | [**moodle_quizaccess_proctor**](https://github.com/Johnrivera7/moodle_quizaccess_proctor/tree/MOODLE_53) | `quizaccess_moodle_proctor` | **1.8.0** | `mod/quiz/accessrule/moodle_proctor/` |
+| 🧩 | [**moodle_block_proctor**](https://github.com/Johnrivera7/moodle_block_proctor/tree/MOODLE_53) | `block_moodle_proctor` | **1.8.0** | `blocks/moodle_proctor/` |
 | 🐍 | [**moodle_proctor_python**](https://github.com/Johnrivera7/moodle_proctor_python/tree/MOODLE_53) | Worker OpenCV legacy | opcional | Solo si desactiva Python embebido |
 | 🌐 | [**moodle_proctor_extension**](https://github.com/Johnrivera7/moodle_proctor_extension/tree/MOODLE_53) | Extensión Chrome MV3 | **1.3.0** | Navegador |
 
 > Instalar **local → quizaccess → block** (obligatorios). Python embebido viene **dentro de moodle_proctor** desde v1.5 — no hace falta clonar moodle_proctor_python salvo modo legacy. La extensión Chromium sigue siendo opcional.
 
 ---
+
+## Novedades en 1.8.0
+
+- **Nuevo nombre visible: Proctor Chile** 🇨🇱 (los componentes técnicos `local_moodle_proctor`, `quizaccess_moodle_proctor` y `block_moodle_proctor` no cambian; actualizar es transparente).
+- **Listo para el directorio de plugins de Moodle:** `thirdpartylibs.xml`, módulos AMD compilados con grunt (ESLint sin errores), código PHP sin errores ni advertencias de `moodle-cs`.
+- Eliminadas librerías sin uso (jsQR, zxing.min.js) y código muerto; zxing-wasm y MediaPipe se cargan con un loader ES module.
+- Las páginas cargan `config.php` directamente (se elimina `bootstrap.php`).
 
 ## Novedades en 1.7.0
 
@@ -168,9 +175,9 @@ flowchart TD
 
 ### Qué crea el plugin al instalar / actualizar
 
-Al ejecutar **Notificaciones** (upgrade) o al abrir **Ajustes → Moodle Proctor**:
+Al ejecutar **Notificaciones** (upgrade) o al abrir **Ajustes → Proctor Chile**:
 
-1. **Campo RUT en perfil** — si ya existe un campo `rut` (u otro con "rut" en el nombre), **no se duplica** y los ajustes muestran *"El campo ya existe"*. Si no hay ninguno y *Crear campo RUT* está activo, se crea en la categoría *Moodle Proctor*.
+1. **Campo RUT en perfil** — si ya existe un campo `rut` (u otro con "rut" en el nombre), **no se duplica** y los ajustes muestran *"El campo ya existe"*. Si no hay ninguno y *Crear campo RUT* está activo, se crea en la categoría *Proctor Chile*.
 2. **Carpetas de storage** — `enrollments/`, `sessions/`, `analysis_queue/`, etc.
 3. **worker.json** — en `/var/lib/moodle_proctor/worker.json` (modo legacy Python).
 4. **venv Python** — solo para **análisis facial del examen** (`{storage}/python_venv/`), no para OCR de cédula si usa Google Vision.
@@ -183,7 +190,7 @@ Al ejecutar **Notificaciones** (upgrade) o al abrir **Ajustes → Moodle Proctor
 ### 1 · Checklist tras instalar
 
 1. **Administración → Notificaciones** (upgrade sin errores).
-2. **Plugins locales → Moodle Proctor** — revisar checklist (PHP, storage, **Google Cloud Vision**, Python opcional).
+2. **Plugins locales → Proctor Chile** — revisar checklist (PHP, storage, **Google Cloud Vision**, Python opcional).
 3. Confirmar **Estado campo RUT**: creado o *ya existía*.
 4. **Storage path** escribible (dev: `/tmp/moodle_proctor`).
 
@@ -214,9 +221,9 @@ Los docentes/gestores tienen capacidad `local/moodle_proctor:enroll` y pueden pr
 
 ### 4 · Prueba completa con quiz
 
-1. Añadir bloque **Moodle Proctor** al curso.
+1. Añadir bloque **Proctor Chile** al curso.
 2. Estudiante (o usted) completa enrollment del paso 3.
-3. Crear cuestionario → regla **Moodle Proctor** activada.
+3. Crear cuestionario → regla **Proctor Chile** activada.
 4. Intentar quiz con webcam → **verificación de identidad al entrar** (OpenCV local o Rekognition) + pantalla completa + pantalla compartida + alertas live + informes.
 
 Ver checklist detallado: [TESTING.md](TESTING.md).
@@ -505,7 +512,7 @@ git clone -b MOODLE_53 https://github.com/Johnrivera7/moodle_block_proctor.git m
 
 ### 5 · Configurar almacenamiento y RUT
 
-**Administración → Plugins locales → Moodle Proctor**
+**Administración → Plugins locales → Proctor Chile**
 
 | Ajuste | Ejemplo |
 |--------|---------|
@@ -553,7 +560,7 @@ El plugin **crea la subcarpeta del sitio** automáticamente y genera **`/var/lib
 
 ```mermaid
 flowchart TD
-    A[Admin: storage + Google Vision + Rekognition + RUT] --> B[Docente: bloque Moodle Proctor en curso]
+    A[Admin: storage + Google Vision + Rekognition + RUT] --> B[Docente: bloque Proctor Chile en curso]
     B --> C[Estudiante: captura cédula en marco]
     C --> C1[OCR Google Cloud Vision PHP]
     C1 --> C1a{¿Vencida?}
@@ -624,7 +631,7 @@ Lectura de la cédula en **PHP puro** vía [Cloud Vision API](https://cloud.goog
    - **Restricciones de aplicación** → direcciones IP del servidor Moodle (salida HTTPS).
 
 6. **Configurar en Moodle**  
-   - *Administración → Plugins → Moodle Proctor → Verificación de identidad*  
+   - *Administración → Plugins → Proctor Chile → Verificación de identidad*  
    - Marque **Usar Google Cloud Vision para leer la cédula**  
    - Pegue la **Clave API**  
    - Región: **Global** (o EU/US si aplica)  
@@ -747,7 +754,7 @@ No hace falta «activar» Rekognition por separado: basta con permisos IAM y la 
 
 #### 4. Configurar en Moodle
 
-**Administración → Plugins → Moodle Proctor → Comparación facial:**
+**Administración → Plugins → Proctor Chile → Comparación facial:**
 
 | Ajuste | Valor |
 |--------|-------|

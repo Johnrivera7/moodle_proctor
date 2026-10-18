@@ -1,4 +1,19 @@
 <?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
 defined('MOODLE_INTERNAL') || die();
 
 /**
@@ -57,10 +72,10 @@ if ($hassiteconfig) {
     );
 
     $settings->add(new admin_setting_heading(
-            'local_moodle_proctor/install_heading',
-            get_string('settings_install', 'local_moodle_proctor'),
-            get_string('settings_install_desc', 'local_moodle_proctor')
-        ));
+        'local_moodle_proctor/install_heading',
+        get_string('settings_install', 'local_moodle_proctor'),
+        get_string('settings_install_desc', 'local_moodle_proctor')
+    ));
 
         $settings->add(new admin_setting_description(
             'local_moodle_proctor/install_status',
@@ -378,7 +393,11 @@ if ($hassiteconfig) {
                 get_string('facetest_button', 'local_moodle_proctor'),
                 ['class' => 'btn btn-primary me-2 mb-2']
             ) .
-            html_writer::link($facereporturl, get_string('face_report_open', 'local_moodle_proctor'), ['class' => 'btn btn-secondary mb-2']) .
+            html_writer::link(
+                $facereporturl,
+                get_string('face_report_open', 'local_moodle_proctor'),
+                ['class' => 'btn btn-secondary mb-2']
+            ) .
             html_writer::tag('p', get_string('rekognition_usage_detail', 'local_moodle_proctor', (object) [
                 'used' => $facesummary->used,
                 'limit' => $facesummary->limit,
@@ -448,7 +467,11 @@ if ($hassiteconfig) {
         $settings->add(new admin_setting_description(
             'local_moodle_proctor/ocr_report_link',
             get_string('ocr_report_title', 'local_moodle_proctor'),
-            html_writer::link($ocrreporturl, get_string('ocr_report_open', 'local_moodle_proctor'), ['class' => 'btn btn-secondary mb-2']) .
+            html_writer::link(
+                $ocrreporturl,
+                get_string('ocr_report_open', 'local_moodle_proctor'),
+                ['class' => 'btn btn-secondary mb-2']
+            ) .
             html_writer::tag('p', get_string('ocr_report_usage_detail', 'local_moodle_proctor', (object) [
                 'used' => $summary->used,
                 'limit' => $summary->limit,

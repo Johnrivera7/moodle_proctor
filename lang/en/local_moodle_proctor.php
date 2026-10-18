@@ -1,10 +1,33 @@
 <?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Strings for component 'local_moodle_proctor', language 'en'.
+ *
+ * @package    local_moodle_proctor
+ * @copyright  2026 John Rivera <https://github.com/Johnrivera7>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
 // English language strings.
 
 defined('MOODLE_INTERNAL') || die();
 
-$string['pluginname'] = 'Moodle Proctor';
-$string['privacy:metadata'] = 'The Moodle Proctor plugin stores proctoring enrollment, session, snapshot and incident data.';
+$string['pluginname'] = 'Proctor Chile';
+$string['privacy:metadata'] = 'The Proctor Chile plugin stores proctoring enrollment, session, snapshot and incident data.';
 
 $string['reportsmenu'] = 'Proctoring reports';
 $string['settings_storage'] = 'Storage';
@@ -283,7 +306,7 @@ $string['settings_author_html'] = '<div style="background:linear-gradient(135deg
 $string['settings_rut_heading'] = 'RUT user profile field';
 $string['settings_rut_heading_desc'] = 'Integration with Moodle custom profile fields. If a RUT field already exists on the site, it is reused automatically.';
 $string['settings_createrutfield'] = 'Create RUT field if missing';
-$string['settings_createrutfield_desc'] = 'Creates a custom profile field with configurable shortname (default <code>rut</code>) in the Moodle Proctor category.';
+$string['settings_createrutfield_desc'] = 'Creates a custom profile field with configurable shortname (default <code>rut</code>) in the Proctor Chile category.';
 $string['settings_rutprofileshortname'] = 'RUT field shortname';
 $string['settings_rutprofileshortname_desc'] = 'Profile field shortname. If missing, any field whose name or shortname contains "rut" is used.';
 $string['settings_requirerutprofile'] = 'Require RUT in user profile';
@@ -297,9 +320,9 @@ $string['settings_rutfield_found'] = 'Field already exists (not duplicated): <st
 $string['settings_rutfield_created'] = 'RUT field created: <strong>{$a->name}</strong> (<code>{$a->shortname}</code>). Manage at <a href="{$a->url}">User profile fields</a>.';
 $string['settings_rutfield_willcreate'] = 'No RUT field detected. It will be created when saving settings or upgrading the plugin.';
 $string['settings_rutfield_missing'] = 'No RUT field and automatic creation is disabled.';
-$string['profile_category'] = 'Moodle Proctor';
+$string['profile_category'] = 'Proctor Chile';
 $string['profile_field_rut'] = 'RUT';
-$string['profile_field_rut_desc'] = 'Chilean RUT (format 12345678-9). Used by Moodle Proctor for identity verification.';
+$string['profile_field_rut_desc'] = 'Chilean RUT (format 12345678-9). Used by Proctor Chile for identity verification.';
 $string['enrollment_heading'] = 'Identity verification for proctoring';
 $string['enrollment_pending'] = 'Verification pending: ID scan and face check required.';
 $string['settings_capture'] = 'Webcam capture';
@@ -481,13 +504,13 @@ $string['identity_local_unavailable'] = 'Local identity verification is not read
 $string['lock_return_fullscreen'] = 'Return to fullscreen';
 $string['lock_share_screen'] = 'Share the entire screen';
 
-$string['queue_alert_subject'] = 'Moodle Proctor: {$a->count} stalled analysis job(s)';
-$string['queue_alert_body'] = 'The Moodle Proctor analysis queue has {$a->count} job(s) pending for more than {$a->minutes} minutes.
+$string['queue_alert_subject'] = 'Proctor Chile: {$a->count} stalled analysis job(s)';
+$string['queue_alert_body'] = 'The Proctor Chile analysis queue has {$a->count} job(s) pending for more than {$a->minutes} minutes.
 
 Oldest pending job: {$a->oldest}
 Site: {$a->wwwroot}
 
-Check Moodle cron, PHP proc_open, and embedded Python status under Site administration → Plugins → Local plugins → Moodle Proctor.';
+Check Moodle cron, PHP proc_open, and embedded Python status under Site administration → Plugins → Local plugins → Proctor Chile.';
 
 $string['settings_install'] = 'Installation requirements';
 $string['settings_install_desc'] = 'Checked when you open this page. Python and proc_open are required only for automatic face analysis (embedded worker).';
@@ -664,11 +687,11 @@ $string['settings_enrollmentvalidity_never'] = 'Never expires';
 $string['settings_violation_heading'] = 'Academic integrity violations';
 $string['settings_violation_heading_desc'] = 'What happens when a quiz capture shows more than one face, someone other than the enrolled student, or nobody in front of the camera. Each violation keeps the photo as evidence and stays in the history.';
 $string['settings_violationaction'] = 'Action on a violation';
-$string['settings_violationaction_desc'] = 'Default for camera violations (more than one person or someone else) in quizzes that have not set their own rules. Each quiz sets it in its "Proctoring (Moodle Proctor)" section.';
+$string['settings_violationaction_desc'] = 'Default for camera violations (more than one person or someone else) in quizzes that have not set their own rules. Each quiz sets it in its "Proctoring (Proctor Chile)" section.';
 $string['settings_violationaction_block'] = 'Block the attempt until a teacher releases it';
 $string['settings_violationaction_notify'] = 'Record and notify only';
 $string['settings_nofacetolerance'] = 'Consecutive captures without a face before a violation';
-$string['settings_nofacetolerance_desc'] = 'Default number of consecutive captures with nobody in front of the camera before a violation. Each quiz can change it in its "Proctoring (Moodle Proctor)" section.';
+$string['settings_nofacetolerance_desc'] = 'Default number of consecutive captures with nobody in front of the camera before a violation. Each quiz can change it in its "Proctoring (Proctor Chile)" section.';
 $string['settings_notifyviolations'] = 'Notify violations';
 $string['settings_notifyviolations_desc'] = 'Sends a Moodle message and an email to the course teachers and the student when a violation happens, and to the student when a teacher gives another chance. Each user can adjust their notification preferences.';
 $string['violation_reason_multiple_faces'] = 'More than one person in front of the camera';

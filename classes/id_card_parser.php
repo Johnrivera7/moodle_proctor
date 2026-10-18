@@ -1,19 +1,28 @@
 <?php
 // This file is part of Moodle - http://moodle.org/
 //
-// @package    local_moodle_proctor
-// @copyright  2026 John Rivera
-// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_moodle_proctor;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Parse Chilean ID card OCR plain text into structured fields.
+ *
+ * @copyright  2026 John Rivera <https://github.com/Johnrivera7>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class id_card_parser {
-
     /** @var string */
     protected const MONTHS = 'ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|OCT|NOV|DIC';
 
@@ -114,6 +123,8 @@ class id_card_parser {
     }
 
     /**
+     * Split OCR text into non-empty lines with a synthetic vertical position.
+     *
      * @param string $text
      * @return array<int, array{text: string, top: int}>
      */
@@ -166,6 +177,8 @@ class id_card_parser {
     }
 
     /**
+     * Whether candidate digits can be the document number (right length and not the RUT).
+     *
      * @param string $cand Candidate digits.
      * @param string $rutnum RUT digits (verifier included).
      * @return bool
@@ -182,6 +195,8 @@ class id_card_parser {
     }
 
     /**
+     * Find the first RUT in a text and return it as digits-verifier.
+     *
      * @param string $text
      * @return string
      */
@@ -206,6 +221,8 @@ class id_card_parser {
     }
 
     /**
+     * Find the dates in a text (textual month or numeric format).
+     *
      * @param string $text
      * @return string[]
      */
@@ -223,6 +240,8 @@ class id_card_parser {
     }
 
     /**
+     * Parse the front ID card fields using the printed labels as anchors.
+     *
      * @param array<int, array{text: string, top: int}> $lines
      * @return array<string, string>
      */
@@ -360,6 +379,8 @@ class id_card_parser {
     }
 
     /**
+     * Value for a label: text on the label line, or else the following non-label lines.
+     *
      * @param array<int, array{text: string, top: int}> $lines
      * @param string[] $labels
      * @param int $maxlines
@@ -401,6 +422,8 @@ class id_card_parser {
     }
 
     /**
+     * Whether a line contains only labels (fewer than two letters once labels are removed).
+     *
      * @param string $text
      * @return bool
      */
@@ -480,6 +503,8 @@ class id_card_parser {
     }
 
     /**
+     * Remove known card labels (including slightly misread ones) from a text.
+     *
      * @param string $text
      * @return string
      */
@@ -496,6 +521,8 @@ class id_card_parser {
     }
 
     /**
+     * Keep only the first words of at least two letters, uppercased, with labels removed.
+     *
      * @param string $text
      * @param int $maxwords
      * @return string
@@ -511,6 +538,8 @@ class id_card_parser {
     }
 
     /**
+     * Return the first non-empty value.
+     *
      * @param string ...$values
      * @return string
      */

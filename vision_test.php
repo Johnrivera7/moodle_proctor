@@ -1,5 +1,28 @@
 <?php
-require_once(__DIR__ . '/bootstrap.php');
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Google Cloud Vision OCR test page.
+ *
+ * @package    local_moodle_proctor
+ * @copyright  2026 John Rivera <https://github.com/Johnrivera7>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+require_once(__DIR__ . '/../../config.php');
 require_once(__DIR__ . '/lib.php');
 
 use local_moodle_proctor\google_vision_ocr;
@@ -53,16 +76,22 @@ echo $OUTPUT->heading(get_string('vision_test_config', 'local_moodle_proctor'), 
 $configtable = new html_table();
 $configtable->attributes['class'] = 'generaltable w-auto';
 $configrows = [
-    [get_string('settings_enablegooglevision', 'local_moodle_proctor'), !empty($config->enablegooglevision) ? get_string('yes') : get_string('no')],
+    [
+        get_string('settings_enablegooglevision', 'local_moodle_proctor'),
+        !empty($config->enablegooglevision) ? get_string('yes') : get_string('no'),
+    ],
     [get_string('settings_googlevisionregion', 'local_moodle_proctor'), google_vision_ocr::api_base_url()],
     [get_string('vision_test_key_hint', 'local_moodle_proctor'), s($keyhint)],
-    [get_string('ocr_report_usage', 'local_moodle_proctor'), get_string('ocr_report_usage_detail', 'local_moodle_proctor', (object) [
-        'used' => $summary->used,
-        'limit' => $summary->limit,
-        'remaining' => $summary->remaining ?? '∞',
-        'month' => $summary->monthlabel,
-        'percent' => $summary->percent,
-    ])],
+    [
+        get_string('ocr_report_usage', 'local_moodle_proctor'),
+        get_string('ocr_report_usage_detail', 'local_moodle_proctor', (object) [
+            'used' => $summary->used,
+            'limit' => $summary->limit,
+            'remaining' => $summary->remaining ?? '∞',
+            'month' => $summary->monthlabel,
+            'percent' => $summary->percent,
+        ]),
+    ],
     [get_string('settings_facematchprovider', 'local_moodle_proctor'), aws_rekognition::status()['detail']],
 ];
 foreach ($configrows as $row) {
@@ -216,7 +245,7 @@ echo html_writer::end_div();
 
 echo html_writer::tag('p', get_string('vision_test_help', 'local_moodle_proctor'), ['class' => 'mt-4']);
 
-// --- Facial comparison (2 photos) via Amazon Rekognition. ---
+// Facial comparison (2 photos) via Amazon Rekognition.
 echo html_writer::tag('hr', '');
 echo $OUTPUT->heading(get_string('facetest_heading', 'local_moodle_proctor'), 4);
 echo html_writer::tag('p', get_string('facetest_desc', 'local_moodle_proctor'));

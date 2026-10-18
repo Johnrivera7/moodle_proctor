@@ -1,9 +1,18 @@
 <?php
 // This file is part of Moodle - http://moodle.org/
 //
-// @package    local_moodle_proctor
-// @copyright  2026 John Rivera
-// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_moodle_proctor\task;
 
@@ -15,13 +24,23 @@ use local_moodle_proctor\storage_manager;
 
 /**
  * Deletes old snapshot files based on retention policy.
+ *
+ * @copyright  2026 John Rivera <https://github.com/Johnrivera7>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class cleanup_old_files extends \core\task\scheduled_task {
-
+    /**
+     * Task name shown in the admin UI.
+     *
+     * @return string
+     */
     public function get_name(): string {
         return get_string('task_cleanup', 'local_moodle_proctor');
     }
 
+    /**
+     * Delete snapshots, sessions and incidents older than the retention period.
+     */
     public function execute(): void {
         global $DB;
 

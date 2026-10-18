@@ -1,9 +1,18 @@
 <?php
 // This file is part of Moodle - http://moodle.org/
 //
-// @package    local_moodle_proctor
-// @copyright  2026 John Rivera
-// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_moodle_proctor;
 
@@ -13,13 +22,19 @@ require_once(__DIR__ . '/../lib.php');
 
 /**
  * Proctoring session lifecycle.
+ *
+ * @copyright  2026 John Rivera <https://github.com/Johnrivera7>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class session_manager {
-
+    /** @var string Session in progress. */
     public const STATUS_ACTIVE = 'active';
+    /** @var string Session finished. */
     public const STATUS_FINISHED = 'finished';
 
     /**
+     * Fetch a session by id.
+     *
      * @param int $id
      * @return \stdClass|null
      */
@@ -29,6 +44,8 @@ class session_manager {
     }
 
     /**
+     * Fetch the session of a quiz attempt.
+     *
      * @param int $attemptid
      * @return \stdClass|null
      */
@@ -72,6 +89,8 @@ class session_manager {
     }
 
     /**
+     * Next snapshot sequence number for a session.
+     *
      * @param int $sessionid
      * @return int next snapshot sequence number
      */
@@ -85,6 +104,8 @@ class session_manager {
     }
 
     /**
+     * Record a snapshot and optionally queue it for Python analysis.
+     *
      * @param int $sessionid
      * @param string $filepath
      * @param int $sequence
@@ -143,6 +164,8 @@ class session_manager {
     }
 
     /**
+     * Mark the session of a quiz attempt as finished.
+     *
      * @param int $attemptid
      */
     public static function finish_by_attempt(int $attemptid): void {
@@ -158,6 +181,8 @@ class session_manager {
     }
 
     /**
+     * Update the session last-activity time.
+     *
      * @param int $sessionid
      */
     public function touch_heartbeat(int $sessionid): void {

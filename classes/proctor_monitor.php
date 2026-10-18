@@ -30,7 +30,6 @@ require_once(__DIR__ . '/../lib.php');
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class proctor_monitor {
-
     /**
      * Can snapshots be analysed synchronously (otherwise they go to the Python queue)?
      *
@@ -123,8 +122,10 @@ class proctor_monitor {
         if ($reason !== 'ok' && $reason !== 'no_face') {
             $violation = quiz_rules::evaluate_total($session) ?? $violation;
         }
-        if ($violation && ((int) $violation->status === violation_manager::STATUS_BLOCKED
-                || violation_manager::get_block((int) $session->attemptid))) {
+        if (
+            $violation && ((int) $violation->status === violation_manager::STATUS_BLOCKED
+                || violation_manager::get_block((int) $session->attemptid))
+        ) {
             $out['blocked'] = true;
             $out['blockmessage'] = violation_manager::block_message($violation);
         }
@@ -189,8 +190,13 @@ class proctor_monitor {
      * @param array $detail
      * @return \stdClass|null Violation, if one was recorded.
      */
-    protected static function apply_rule(\stdClass $session, string $reason, int $snapshotid, string $binary,
-            array $detail): ?\stdClass {
+    protected static function apply_rule(
+        \stdClass $session,
+        string $reason,
+        int $snapshotid,
+        string $binary,
+        array $detail
+    ): ?\stdClass {
         global $DB;
         if (!in_array($reason, ['multiple_faces', 'identity_mismatch', 'no_face'], true)) {
             return null;
@@ -212,8 +218,14 @@ class proctor_monitor {
      */
     protected static function consecutive_no_face(\stdClass $session): int {
         global $DB;
-        $recent = $DB->get_records('local_moodle_proctor_snapshot', ['sessionid' => (int) $session->id, 'analyzed' => 1],
-            'sequence DESC', 'id, facecount', 0, 100);
+        $recent = $DB->get_records(
+            'local_moodle_proctor_snapshot',
+            ['sessionid' => (int) $session->id, 'analyzed' => 1],
+            'sequence DESC',
+            'id, facecount',
+            0,
+            100
+        );
         $count = 0;
         foreach ($recent as $s) {
             if ((int) $s->facecount !== 0) {

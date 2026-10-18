@@ -30,7 +30,6 @@ require_once(__DIR__ . '/../lib.php');
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class quiz_rules {
-
     /** @var string Only keep it in the incident log. */
     public const ACTION_LOG = 'log';
     /** @var string Record a violation and notify staff and the student; the attempt continues. */
@@ -150,8 +149,11 @@ class quiz_rules {
             [$insql, $params] = $DB->get_in_or_equal(self::RULE_INCIDENTS[$key], SQL_PARAMS_NAMED);
             $params['sessionid'] = (int) $session->id;
             $params['info'] = incident_logger::SEVERITY_INFO;
-            $count = $DB->count_records_select('local_moodle_proctor_incident',
-                "sessionid = :sessionid AND severity <> :info AND type $insql", $params);
+            $count = $DB->count_records_select(
+                'local_moodle_proctor_incident',
+                "sessionid = :sessionid AND severity <> :info AND type $insql",
+                $params
+            );
             $violation = self::apply($session, $key, $rules[$key], $count, ['incident' => $type, 'count' => $count]);
         }
 
@@ -169,8 +171,10 @@ class quiz_rules {
     public static function evaluate_total(\stdClass $session, ?array $rules = null): ?\stdClass {
         global $DB;
         $rules = $rules ?? self::for_quiz((int) $session->quizid);
-        $total = $DB->count_records('local_moodle_proctor_incident',
-            ['sessionid' => (int) $session->id, 'severity' => incident_logger::SEVERITY_CRITICAL]);
+        $total = $DB->count_records(
+            'local_moodle_proctor_incident',
+            ['sessionid' => (int) $session->id, 'severity' => incident_logger::SEVERITY_CRITICAL]
+        );
         return self::apply($session, 'incident_total', $rules['incident_total'], $total, ['count' => $total]);
     }
 
@@ -187,8 +191,15 @@ class quiz_rules {
      * @param string $evidence
      * @return \stdClass|null
      */
-    public static function apply(\stdClass $session, string $key, array $rule, int $count, array $detail,
-            int $snapshotid = 0, string $evidence = ''): ?\stdClass {
+    public static function apply(
+        \stdClass $session,
+        string $key,
+        array $rule,
+        int $count,
+        array $detail,
+        int $snapshotid = 0,
+        string $evidence = ''
+    ): ?\stdClass {
         $after = max(1, (int) $rule['after']);
         if ($rule['action'] === self::ACTION_LOG || $count < $after || $count % $after !== 0) {
             return null;
@@ -209,8 +220,14 @@ class quiz_rules {
      */
     protected static function latest_snapshot(\stdClass $session): array {
         global $DB;
-        $snaps = $DB->get_records('local_moodle_proctor_snapshot', ['sessionid' => (int) $session->id],
-            'sequence DESC', 'id, filepath', 0, 1);
+        $snaps = $DB->get_records(
+            'local_moodle_proctor_snapshot',
+            ['sessionid' => (int) $session->id],
+            'sequence DESC',
+            'id, filepath',
+            0,
+            1
+        );
         $snap = $snaps ? reset($snaps) : null;
         if (!$snap) {
             return [0, ''];

@@ -36,7 +36,6 @@ use local_moodle_proctor\external\compare_faces;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class face_matcher {
-
     /** @var string */
     public const ENGINE_LOCAL = 'local';
     /** @var string */
@@ -56,6 +55,8 @@ class face_matcher {
     }
 
     /**
+     * Whether the local Python face engine is ready to use.
+     *
      * @return bool
      */
     public static function local_available(): bool {
@@ -139,6 +140,8 @@ class face_matcher {
     }
 
     /**
+     * Default face comparison result with every field unset.
+     *
      * @return array
      */
     protected static function empty_result(): array {

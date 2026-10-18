@@ -27,6 +27,10 @@ define([], function() {
         'fechanac', 'numdoc', 'fechaemision', 'fechavenc'
     ];
 
+    /**
+     *
+     * @param {HTMLVideoElement} videoEl
+     */
     function getCoverMapping(videoEl) {
         var rect = videoEl.getBoundingClientRect();
         var vw = videoEl.videoWidth || 1;
@@ -53,6 +57,10 @@ define([], function() {
         return {renderW: renderW, renderH: renderH, offsetX: offsetX, offsetY: offsetY, rect: rect};
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement} videoEl
+     */
     function detectCardRect(videoEl) {
         if (!videoEl || !videoEl.videoWidth) {
             return null;
@@ -129,6 +137,11 @@ define([], function() {
         };
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement} videoEl
+     * @param {HTMLElement} frameEl
+     */
     function fallbackFrameRect(videoEl, frameEl) {
         if (!frameEl || !videoEl.videoWidth) {
             return {x: 0.03, y: 0.10, w: 0.94, h: 0.78, detected: false};
@@ -149,6 +162,11 @@ define([], function() {
         };
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement} videoEl
+     * @param {HTMLElement} frameEl
+     */
     function resolveCardRect(videoEl, frameEl) {
         var frame = fallbackFrameRect(videoEl, frameEl);
         var detected = detectCardRect(videoEl);
@@ -166,6 +184,10 @@ define([], function() {
         return detected;
     }
 
+    /**
+     *
+     * @param {Object} cardRect
+     */
     function layoutZones(cardRect) {
         var zones = {};
         var key;
@@ -187,6 +209,12 @@ define([], function() {
         return zones;
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement} videoEl
+     * @param {Object} region
+     * @param {number} scale
+     */
     function cropVideoRegion(videoEl, region, scale) {
         scale = scale || 4;
         if (!videoEl || !videoEl.videoWidth || !region) {
@@ -211,6 +239,12 @@ define([], function() {
         return canvas;
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement} videoEl
+     * @param {HTMLElement} frameEl
+     * @param {number} quality
+     */
     function captureWhiteFrame(videoEl, frameEl, quality) {
         quality = quality || 0.95;
         if (!videoEl || !videoEl.videoWidth) {
@@ -229,6 +263,8 @@ define([], function() {
      * Analyse the white guide frame: brightness, card fill, sharpness.
      * Used for auto-capture and user hints (light, distance, blur).
      *
+     * @param {HTMLVideoElement} videoEl
+     * @param {HTMLElement} frameEl
      * @returns {{ready: boolean, hint: string, brightness: number, lightRatio: number, sharpness: number}}
      */
     function analyzeFrameQuality(videoEl, frameEl) {
@@ -337,6 +373,12 @@ define([], function() {
         };
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement} videoEl
+     * @param {Object} cardRect
+     * @param {number} quality
+     */
     function cropCardFrame(videoEl, cardRect, quality) {
         quality = quality || 0.92;
         var canvas = cropVideoRegion(videoEl, cardRect, 2);
@@ -346,6 +388,11 @@ define([], function() {
         return canvas.toDataURL('image/jpeg', quality);
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement} videoEl
+     * @param {HTMLElement} overlayEl
+     */
     function renderGuides(videoEl, overlayEl) {
         if (!overlayEl || !videoEl) {
             return null;

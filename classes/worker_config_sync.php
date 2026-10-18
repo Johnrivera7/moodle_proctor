@@ -1,9 +1,18 @@
 <?php
 // This file is part of Moodle - http://moodle.org/
 //
-// @package    local_moodle_proctor
-// @copyright  2026 John Rivera
-// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_moodle_proctor;
 
@@ -13,12 +22,17 @@ require_once(__DIR__ . '/../lib.php');
 
 /**
  * Escribe la ruta de almacenamiento resuelta para que el worker Python la lea sin configuración duplicada.
+ *
+ * @copyright  2026 John Rivera <https://github.com/Johnrivera7>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class worker_config_sync {
-
+    /** @var string Default path of the worker.json file. */
     public const DEFAULT_CONFIG_PATH = '/var/lib/moodle_proctor/worker.json';
 
     /**
+     * Path of the worker.json file shared with the Python worker.
+     *
      * @return string
      */
     public static function config_file_path(): string {
@@ -30,6 +44,8 @@ class worker_config_sync {
     }
 
     /**
+     * Write the resolved storage path to worker.json.
+     *
      * @return array{ok: bool, path: string, message: string, storage: string}
      */
     public static function sync(): array {
@@ -91,6 +107,8 @@ class worker_config_sync {
     }
 
     /**
+     * Result of syncing worker.json, for the admin settings page.
+     *
      * @return string HTML for admin settings page.
      */
     public static function status_html(): string {

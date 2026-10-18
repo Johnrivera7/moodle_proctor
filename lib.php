@@ -1,11 +1,18 @@
 <?php
 // This file is part of Moodle - http://moodle.org/
 //
-// @package    local_moodle_proctor
-// @copyright  2026 John Rivera <https://github.com/Johnrivera7>
-// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
-
-defined('MOODLE_INTERNAL') || die();
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 use local_moodle_proctor\enrollment_manager;
 use local_moodle_proctor\incident_logger;
@@ -16,6 +23,8 @@ use local_moodle_proctor\storage_manager;
  * Returns plugin config with defaults.
  *
  * @return stdClass
+ * @copyright  2026 John Rivera <https://github.com/Johnrivera7>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 /**
  * Default storage path template for single-server installs (under Moodle dataroot).
@@ -39,6 +48,14 @@ function local_moodle_proctor_get_storage_template(): string {
     return (string) $template;
 }
 
+/**
+ * Resolve the storage path template into an absolute path.
+ *
+ * Replaces the {dataroot}, {moodlehost} and {wwwroot} placeholders.
+ *
+ * @param string|null $template Path template, or null to use the configured one.
+ * @return string
+ */
 function local_moodle_proctor_resolve_storage_path(?string $template = null): string {
     global $CFG;
 
@@ -67,6 +84,11 @@ function local_moodle_proctor_resolve_storage_path(?string $template = null): st
     );
 }
 
+/**
+ * Get the plugin configuration merged with default values.
+ *
+ * @return stdClass
+ */
 function local_moodle_proctor_get_config(): stdClass {
     $defaults = (object) [
         'storagepath' => '{dataroot}/proctor',
@@ -301,15 +323,17 @@ function local_moodle_proctor_extend_settings_navigation(settings_navigation $se
 function local_moodle_proctor_extend_quiz_navigation(settings_navigation $settingsnav, context $context): void {
     global $DB;
     $page = $settingsnav->get_page();
-    // moodle_page::$cm is a magic property: empty() on it is always true, so read it first.
+    // The moodle_page::$cm is a magic property: empty() on it is always true, so read it first.
     $cm = $page->cm;
     if (!$cm || $cm->modname !== 'quiz' || !has_capability('local/moodle_proctor:viewreports', $context)) {
         return;
     }
     $quizid = (int) $cm->instance;
     $dbman = $DB->get_manager();
-    if (!$dbman->table_exists('quizaccess_moodle_proctor')
-            || !$DB->record_exists('quizaccess_moodle_proctor', ['quizid' => $quizid, 'proctoringrequired' => 1])) {
+    if (
+        !$dbman->table_exists('quizaccess_moodle_proctor')
+            || !$DB->record_exists('quizaccess_moodle_proctor', ['quizid' => $quizid, 'proctoringrequired' => 1])
+    ) {
         return;
     }
     $modulenode = $settingsnav->find('modulesettings', navigation_node::TYPE_SETTING);
@@ -318,7 +342,8 @@ function local_moodle_proctor_extend_quiz_navigation(settings_navigation $settin
     }
     $blocked = $DB->count_records_sql(
         'SELECT COUNT(DISTINCT attemptid) FROM {local_moodle_proctor_violation} WHERE quizid = ? AND status = ?',
-        [$quizid, \local_moodle_proctor\violation_manager::STATUS_BLOCKED]);
+        [$quizid, \local_moodle_proctor\violation_manager::STATUS_BLOCKED]
+    );
     $text = get_string('quiz_tab', 'local_moodle_proctor')
         . ($blocked ? ' (' . get_string('quiz_tab_blocked', 'local_moodle_proctor', $blocked) . ')' : '');
     $url = new moodle_url('/local/moodle_proctor/violations.php', ['courseid' => (int) $page->course->id, 'quizid' => $quizid]);

@@ -25,21 +25,49 @@ define([], function() {
     var activeElementId = '';
     var onDecodedCb = null;
 
+    /**
+     *
+     * @param {Object} cfg
+     */
     function configure(cfg) {
         if (cfg && cfg.html5QrBase) {
             moduleConfig.html5QrBase = String(cfg.html5QrBase).replace(/\/?$/, '/');
-        } else if (cfg && cfg.jsqrBase) {
-            // Backward compatible: derive sibling folder from old jsqr path.
-            var base = String(cfg.jsqrBase).replace(/\/?$/, '/');
-            moduleConfig.html5QrBase = base.indexOf('/jsqr/') !== -1
-                ? base.replace('/jsqr/', '/html5-qrcode/')
-                : new URL('../html5-qrcode/', base).href;
         }
         if (cfg && cfg.zxingBase) {
             moduleConfig.zxingBase = String(cfg.zxingBase).replace(/\/?$/, '/');
         } else if (moduleConfig.html5QrBase) {
             moduleConfig.zxingBase = new URL('../zxing/', moduleConfig.html5QrBase).href;
         }
+    }
+
+    /**
+     * Load an ES module through a tiny loader (thirdparty/.../loader.mjs) that puts it on window.
+     * AMD modules cannot use import(), so a module script does it for us.
+     *
+     * @param {string} src Loader URL.
+     * @param {string} globalName Property the loader sets on window.
+     * @return {Promise<Object>}
+     */
+    function loadEsModule(src, globalName) {
+        if (window[globalName]) {
+            return Promise.resolve(window[globalName]);
+        }
+        return new Promise(function(resolve, reject) {
+            var script = document.createElement('script');
+            script.type = 'module';
+            script.src = src;
+            script.onload = function() {
+                if (window[globalName]) {
+                    resolve(window[globalName]);
+                } else {
+                    reject(new Error(globalName + ' missing'));
+                }
+            };
+            script.onerror = function() {
+                reject(new Error('Failed to load ' + src));
+            };
+            document.head.appendChild(script);
+        });
     }
 
     /**
@@ -53,7 +81,7 @@ define([], function() {
                 return Promise.resolve(null);
             }
             var base = moduleConfig.zxingBase;
-            zxingPromise = import(base + 'es/reader/index.js').then(function(Z) {
+            zxingPromise = loadEsModule(base + 'loader.mjs', 'MoodleProctorZXing').then(function(Z) {
                 Z.prepareZXingModule({
                     overrides: {
                         locateFile: function(file) {
@@ -183,6 +211,9 @@ define([], function() {
             });
         }
         var i = 0;
+        /**
+         *
+         */
         function next() {
             if (i >= variants.length) {
                 return Promise.resolve(null);
@@ -196,10 +227,16 @@ define([], function() {
         return next();
     }
 
+    /**
+     *
+     */
     function scriptUrl() {
         return moduleConfig.html5QrBase + 'html5-qrcode.min.js';
     }
 
+    /**
+     *
+     */
     function loadLibrary() {
         if (window.Html5Qrcode) {
             return Promise.resolve(window.Html5Qrcode);
@@ -232,6 +269,10 @@ define([], function() {
         return loadPromise;
     }
 
+    /**
+     *
+     * @param {Object} data
+     */
     function parseSidivPayload(data) {
         if (!data) {
             return null;
@@ -273,6 +314,10 @@ define([], function() {
         };
     }
 
+    /**
+     *
+     * @param {Function} run
+     */
     function normalizeRun(run) {
         if (!run) {
             return '';
@@ -284,6 +329,10 @@ define([], function() {
         return clean.slice(0, -1) + '-' + clean.slice(-1).toLowerCase();
     }
 
+    /**
+     *
+     * @param {Function} run
+     */
     function isValidRun(run) {
         var normalized = normalizeRun(run);
         if (!normalized) {
@@ -307,6 +356,10 @@ define([], function() {
         return check === dv;
     }
 
+    /**
+     *
+     * @param {string} elementId
+     */
     function captureReaderFrame(elementId) {
         var root = document.getElementById(elementId);
         var video = root ? root.querySelector('video') : null;
@@ -324,6 +377,10 @@ define([], function() {
         return canvas.toDataURL('image/jpeg', 0.85);
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement} video
+     */
     function videoToJpegBlob(video) {
         return new Promise(function(resolve, reject) {
             if (!video || !video.videoWidth) {
@@ -349,6 +406,11 @@ define([], function() {
         });
     }
 
+    /**
+     *
+     * @param {string} elementId
+     * @param {string} facing
+     */
     function markQrMirror(elementId, facing) {
         var root = document.getElementById(elementId);
         var wrap = root ? root.closest('.proctor-camera-wrap') : null;
@@ -362,6 +424,10 @@ define([], function() {
         wrap.classList.toggle('proctor-mirror', mirror);
     }
 
+    /**
+     *
+     * @param {string} decodedText
+     */
     function emitDecoded(decodedText) {
         if (!scanning || !onDecodedCb) {
             return;
@@ -374,6 +440,9 @@ define([], function() {
         onDecodedCb({invalid: true, raw: decodedText}, {raw: decodedText});
     }
 
+    /**
+     *
+     */
     function stopStillLoop() {
         if (stillTimer) {
             clearInterval(stillTimer);
@@ -386,6 +455,7 @@ define([], function() {
      * Automatic decode loop: grab full-resolution frames from the live video and decode them
      * with the fast engines (plus a centre crop). Falls back to the slower html5-qrcode file
      * scan when neither BarcodeDetector nor zxing-wasm is available.
+     * @param {string} elementId
      */
     function startStillLoop(elementId) {
         stopStillLoop();
@@ -401,6 +471,10 @@ define([], function() {
         });
     }
 
+    /**
+     *
+     * @param {string} elementId
+     */
     function startFastLoop(elementId) {
         var stats = {frames: 0, hits: 0, ms: 0, since: Date.now()};
         var debug = !!(window.M && window.M.cfg && window.M.cfg.developerdebug);
@@ -434,7 +508,7 @@ define([], function() {
                         decoded: stats.hits,
                         avgms: stats.frames ? Math.round(stats.ms / stats.frames) : 0,
                         sharpness: Math.round(measureSharpness(elementId)),
-                        engines: {zxing: !!zxingPromise, native: typeof window.BarcodeDetector === 'function'}
+                        engines: {zxing: !!zxingPromise, "native": typeof window.BarcodeDetector === 'function'}
                     }));
                     stats = {frames: 0, hits: 0, ms: 0, since: Date.now()};
                 }
@@ -442,6 +516,10 @@ define([], function() {
         }, 150);
     }
 
+    /**
+     *
+     * @param {string} elementId
+     */
     function startJpegLoop(elementId) {
         stillTimer = setInterval(function() {
             if (!scanning || stillBusy) {
@@ -549,6 +627,10 @@ define([], function() {
 
     var BLUR_THRESHOLD = 120;
 
+    /**
+     *
+     * @param {Object} lastMissAtRef
+     */
     function bindScannerCallbacks(lastMissAtRef) {
         return {
             success: function(decodedText) {
@@ -605,6 +687,10 @@ define([], function() {
             onDecodedCb = onDecoded;
 
             // No qrbox: scan the full frame. Our CSS scan-line is only visual.
+            /**
+             *
+             * @param {string} facing
+             */
             function scanConfig(facing) {
                 // Low fps: the fast loop in startStillLoop does most of the decoding.
                 return {
@@ -646,6 +732,9 @@ define([], function() {
         });
     }
 
+    /**
+     *
+     */
     function stopScanner() {
         stopStillLoop();
         onDecodedCb = null;
@@ -672,6 +761,9 @@ define([], function() {
         });
     }
 
+    /**
+     *
+     */
     function prepare() {
         loadZxing();
         loadNativeDetector();
@@ -706,6 +798,10 @@ define([], function() {
         });
     }
 
+    /**
+     *
+     * @param {File} file
+     */
     function scanFileHtml5(file) {
         return loadLibrary().then(function(Html5Qrcode) {
             var formats = window.Html5QrcodeSupportedFormats
@@ -737,6 +833,10 @@ define([], function() {
         });
     }
 
+    /**
+     *
+     * @param {HTMLCanvasElement} canvas
+     */
     function detectNative(canvas) {
         if (typeof window.BarcodeDetector !== 'function' || !canvas) {
             return Promise.resolve(null);
@@ -757,6 +857,10 @@ define([], function() {
         });
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement} video
+     */
     function canvasFromVideo(video) {
         var canvas = document.createElement('canvas');
         canvas.width = video.videoWidth;
@@ -766,6 +870,12 @@ define([], function() {
         return canvas;
     }
 
+    /**
+     *
+     * @param {HTMLCanvasElement} canvas
+     * @param {string} name
+     * @param {number} quality
+     */
     function canvasToFile(canvas, name, quality) {
         return new Promise(function(resolve, reject) {
             canvas.toBlob(function(blob) {
@@ -778,6 +888,11 @@ define([], function() {
         });
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement|HTMLCanvasElement|HTMLImageElement} source
+     * @param {number} scale
+     */
     function scaleCanvas(source, scale) {
         var canvas = document.createElement('canvas');
         canvas.width = Math.round(source.width * scale);
@@ -789,6 +904,12 @@ define([], function() {
         return canvas;
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement|HTMLCanvasElement|HTMLImageElement} source
+     * @param {number} contrast
+     * @param {number} brightness
+     */
     function contrastCanvas(source, contrast, brightness) {
         var canvas = document.createElement('canvas');
         canvas.width = source.width;
@@ -809,6 +930,10 @@ define([], function() {
         return canvas;
     }
 
+    /**
+     *
+     * @param {HTMLCanvasElement} canvas
+     */
     function decodeCanvasVariants(canvas) {
         var variants = [
             canvas,
@@ -819,6 +944,9 @@ define([], function() {
         ];
         var i = 0;
 
+        /**
+         *
+         */
         function next() {
             if (i >= variants.length) {
                 return Promise.resolve(null);

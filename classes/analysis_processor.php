@@ -1,9 +1,18 @@
 <?php
 // This file is part of Moodle - http://moodle.org/
 //
-// @package    local_moodle_proctor
-// @copyright  2026 John Rivera
-// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_moodle_proctor;
 
@@ -13,9 +22,11 @@ require_once(__DIR__ . '/../lib.php');
 
 /**
  * Runs face analysis immediately (with cron fallback) and builds live student alerts.
+ *
+ * @copyright  2026 John Rivera <https://github.com/Johnrivera7>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class analysis_processor {
-
     /**
      * Try immediate Python analysis after snapshot upload; cron processes leftovers.
      *
@@ -218,6 +229,8 @@ class analysis_processor {
     }
 
     /**
+     * Default live-alert response used when there is nothing to report.
+     *
      * @return array
      */
     public static function empty_alert_response(): array {
@@ -234,6 +247,8 @@ class analysis_processor {
     }
 
     /**
+     * Map a Python alert reason to an incident severity.
+     *
      * @param string $reason Alert reason from Python.
      * @return string
      */
@@ -248,15 +263,19 @@ class analysis_processor {
     }
 
     /**
+     * Map a client-side incident type to an incident severity.
+     *
      * @param string $type Incident type.
      * @return string
      */
     protected static function severity_for_incident(string $type): string {
-        if (in_array($type, [
+        if (
+            in_array($type, [
             'tab_hidden', 'copy_attempt', 'paste_attempt', 'camera_off',
             'fullscreen_exit', 'multiple_displays', 'screen_share_stopped',
             'ai_tool', 'keyboard_shortcut',
-        ], true)) {
+            ], true)
+        ) {
             return incident_logger::SEVERITY_CRITICAL;
         }
         return incident_logger::SEVERITY_WARNING;

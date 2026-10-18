@@ -1,9 +1,18 @@
 <?php
 // This file is part of Moodle - http://moodle.org/
 //
-// @package    local_moodle_proctor
-// @copyright  2026 John Rivera
-// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_moodle_proctor;
 
@@ -15,9 +24,10 @@ require_once(__DIR__ . '/../lib.php');
  * Google Cloud Vision API — DOCUMENT_TEXT_DETECTION for Chilean ID cards.
  *
  * @see https://cloud.google.com/vision/docs/ocr
+ * @copyright  2026 John Rivera <https://github.com/Johnrivera7>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class google_vision_ocr {
-
     /** @var int Request timeout seconds. */
     public const TIMEOUT = 45;
 
@@ -32,6 +42,8 @@ class google_vision_ocr {
     }
 
     /**
+     * Configured Google Vision API key (trimmed).
+     *
      * @return string
      */
     public static function api_key(): string {
@@ -40,6 +52,8 @@ class google_vision_ocr {
     }
 
     /**
+     * Google Vision API base URL for the configured region.
+     *
      * @return string API base URL without trailing slash.
      */
     public static function api_base_url(): string {
@@ -134,6 +148,8 @@ class google_vision_ocr {
     }
 
     /**
+     * Run Google Vision text detection on an image and parse the ID card fields.
+     *
      * @param string $binary Raw image bytes.
      * @param bool $requiretext When false, HTTP 2xx without text counts as success (API ping).
      * @return array{success: bool, data: array, error: string, rawtext: string, httpcode: int}
@@ -235,6 +251,8 @@ class google_vision_ocr {
     }
 
     /**
+     * Extract the detected text from a Vision API response.
+     *
      * @param array $json Decoded Vision API response.
      * @return string
      */
@@ -256,6 +274,8 @@ class google_vision_ocr {
     }
 
     /**
+     * Build a short error message from a failed Vision API response.
+     *
      * @param string|false $response
      * @param int $httpcode
      * @return string

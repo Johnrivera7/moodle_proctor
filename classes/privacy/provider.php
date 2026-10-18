@@ -1,13 +1,20 @@
 <?php
 // This file is part of Moodle - http://moodle.org/
 //
-// @package    local_moodle_proctor
-// @copyright  2026 John Rivera
-// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_moodle_proctor\privacy;
-
-defined('MOODLE_INTERNAL') || die();
 
 use context;
 use core_privacy\local\metadata\collection;
@@ -21,12 +28,20 @@ use local_moodle_proctor\storage_manager;
 
 /**
  * Privacy provider.
+ *
+ * @copyright  2026 John Rivera <https://github.com/Johnrivera7>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class provider implements
     \core_privacy\local\metadata\provider,
-    \core_privacy\local\request\plugin\provider,
-    \core_privacy\local\request\core_userlist_provider {
-
+    \core_privacy\local\request\core_userlist_provider,
+    \core_privacy\local\request\plugin\provider {
+    /**
+     * Describe the personal data stored by the plugin.
+     *
+     * @param collection $collection Collection to add the metadata to.
+     * @return collection
+     */
     public static function get_metadata(collection $collection): collection {
         $collection->add_database_table('local_moodle_proctor_enroll', [
             'userid' => 'privacy:metadata:enroll:userid',
@@ -78,6 +93,12 @@ class provider implements
         'local_moodle_proctor_ocr_log',
     ];
 
+    /**
+     * Course contexts in which the user has proctoring data.
+     *
+     * @param int $userid
+     * @return contextlist
+     */
     public static function get_contexts_for_userid(int $userid): contextlist {
         $contextlist = new contextlist();
         foreach (self::USER_COURSE_TABLES as $table) {
@@ -90,6 +111,11 @@ class provider implements
         return $contextlist;
     }
 
+    /**
+     * Export the user sessions, enrollments and violations in the approved course contexts.
+     *
+     * @param approved_contextlist $contextlist
+     */
     public static function export_user_data(approved_contextlist $contextlist): void {
         global $DB;
         $userid = $contextlist->get_user()->id;
@@ -160,6 +186,11 @@ class provider implements
         $DB->delete_records('local_moodle_proctor_ocr_log', $conditions);
     }
 
+    /**
+     * Delete all proctoring data in a course context.
+     *
+     * @param context $context
+     */
     public static function delete_data_for_all_users_in_context(context $context): void {
         if ($context->contextlevel !== CONTEXT_COURSE) {
             return;
@@ -167,6 +198,11 @@ class provider implements
         self::delete_where(['courseid' => $context->instanceid]);
     }
 
+    /**
+     * Delete the user proctoring data in the approved course contexts.
+     *
+     * @param approved_contextlist $contextlist
+     */
     public static function delete_data_for_user(approved_contextlist $contextlist): void {
         $userid = $contextlist->get_user()->id;
         foreach ($contextlist->get_contexts() as $context) {
@@ -177,17 +213,30 @@ class provider implements
         }
     }
 
+    /**
+     * Add the users with proctoring data in a course context.
+     *
+     * @param userlist $userlist
+     */
     public static function get_users_in_context(userlist $userlist): void {
         $context = $userlist->get_context();
         if ($context->contextlevel !== CONTEXT_COURSE) {
             return;
         }
         foreach (self::USER_COURSE_TABLES as $table) {
-            $userlist->add_from_sql('userid', "SELECT userid FROM {" . $table . "} WHERE courseid = :courseid",
-                ['courseid' => $context->instanceid]);
+            $userlist->add_from_sql(
+                'userid',
+                "SELECT userid FROM {" . $table . "} WHERE courseid = :courseid",
+                ['courseid' => $context->instanceid]
+            );
         }
     }
 
+    /**
+     * Delete proctoring data of the approved users in a course context.
+     *
+     * @param approved_userlist $userlist
+     */
     public static function delete_data_for_users(approved_userlist $userlist): void {
         $context = $userlist->get_context();
         if ($context->contextlevel !== CONTEXT_COURSE) {

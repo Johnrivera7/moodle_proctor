@@ -16,7 +16,6 @@ define([
         syncrut: true,
         requirerut: true,
         tesseractbase: '',
-        jsqrbase: '',
         html5qrbase: '',
         serverocr: false,
         idocrdebug: false,
@@ -61,6 +60,10 @@ define([
         {key: 'turn', minRatio: 0.15, maxRatio: 0.55, turn: true}
     ];
 
+    /**
+     *
+     * @param {Array} keys
+     */
     function getStrings(keys) {
         var requests = keys.map(function(key) {
             return {key: key, component: 'local_moodle_proctor'};
@@ -68,11 +71,18 @@ define([
         return Str.get_strings(requests);
     }
 
+    /**
+     *
+     * @param {string} name
+     */
     function showStep(name) {
         $('.proctor-step').addClass('d-none');
         $('.proctor-step[data-step="' + name + '"]').removeClass('d-none');
     }
 
+    /**
+     *
+     */
     function stopCamera() {
         stopLiveIdScan();
         stopGuideLoop();
@@ -89,6 +99,9 @@ define([
         }
     }
 
+    /**
+     *
+     */
     function ensureMediaDevices() {
         if (!navigator.mediaDevices) {
             navigator.mediaDevices = {};
@@ -105,11 +118,18 @@ define([
         }
     }
 
+    /**
+     *
+     */
     function isCameraSupported() {
         ensureMediaDevices();
         return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement} videoEl
+     */
     function prepareVideoElement(videoEl) {
         if (!videoEl) {
             return;
@@ -120,6 +140,11 @@ define([
         videoEl.autoplay = true;
     }
 
+    /**
+     *
+     * @param {string} facingMode
+     * @param {boolean} highRes
+     */
     function buildVideoConstraints(facingMode, highRes) {
         var video = {
             width: {ideal: highRes ? 1920 : 1280},
@@ -135,6 +160,11 @@ define([
         return {video: video, audio: false};
     }
 
+    /**
+     *
+     * @param {string} facingMode
+     * @param {boolean} highRes
+     */
     function requestCameraWithFallback(facingMode, highRes) {
         ensureMediaDevices();
         var attempts = [
@@ -142,6 +172,10 @@ define([
             buildVideoConstraints('user', highRes),
             {video: true, audio: false}
         ];
+        /**
+         *
+         * @param {number} index
+         */
         function tryNext(index) {
             if (index >= attempts.length) {
                 return Promise.reject(new Error('no camera'));
@@ -157,6 +191,12 @@ define([
         return tryNext(0);
     }
 
+    /**
+     *
+     * @param {Object} strings
+     * @param {Error} err
+     * @param {string} fallbackStep
+     */
     function showCameraError(strings, err, fallbackStep) {
         stopCamera();
         if (fallbackStep) {
@@ -174,6 +214,12 @@ define([
         });
     }
 
+    /**
+     *
+     * @param {HTMLElement} wrap
+     * @param {MediaStream} mediaStream
+     * @param {string} requestedFacing
+     */
     function mirrorFromStream(wrap, mediaStream, requestedFacing) {
         if (!wrap) {
             return;
@@ -228,6 +274,11 @@ define([
             return playPromise;
         });
     }
+    /**
+     *
+     * @param {Object} strings
+     * @param {string} hint
+     */
     function frameHintText(strings, hint) {
         var map = {
             dark: strings[40],
@@ -242,6 +293,11 @@ define([
         return map[hint] || strings[39];
     }
 
+    /**
+     *
+     * @param {Object} strings
+     * @param {number} quality
+     */
     function updateFrameFeedback(strings, quality) {
         var wrap = $('#proctor-id-camera-wrap');
         var status = $('#proctor-live-status');
@@ -268,6 +324,11 @@ define([
         }
     }
 
+    /**
+     *
+     * @param {Object} primary
+     * @param {Object} secondary
+     */
     function mergeOcrResults(primary, secondary) {
         if (!secondary) {
             return primary;
@@ -306,10 +367,19 @@ define([
         return out;
     }
 
+    /**
+     *
+     * @param {Object} result
+     */
     function needsClientOcrFallback(result) {
         return !result.fullname || !result.birthdate || !result.rut;
     }
 
+    /**
+     *
+     * @param {Object} result
+     * @param {string} dataUrl
+     */
     function refineWithClientOcr(result, dataUrl) {
         if (!initConfig.tesseractbase || !needsClientOcrFallback(result)) {
             return Promise.resolve(result);
@@ -324,6 +394,9 @@ define([
         });
     }
 
+    /**
+     *
+     */
     function stopGuideLoop() {
         if (guideTimer) {
             clearInterval(guideTimer);
@@ -331,6 +404,10 @@ define([
         }
     }
 
+    /**
+     *
+     * @param {Object} strings
+     */
     function startGuideLoop(strings) {
         stopGuideLoop();
         autoCaptureCount = 0;
@@ -340,6 +417,9 @@ define([
         lastIdPhoto = null;
         var video = document.getElementById('proctor-id-video');
         var overlay = document.getElementById('proctor-id-guides-dynamic');
+        /**
+         *
+         */
         function tick() {
             if (!video || !video.videoWidth || !overlay) {
                 return;
@@ -354,6 +434,10 @@ define([
         guideTimer = window.setInterval(tick, GUIDE_TICK_MS);
     }
 
+    /**
+     *
+     * @param {Object} strings
+     */
     function triggerAutoCapture(strings) {
         verifyDetail.idphotodetected = idPhotoSeenAt > 0;
         autoCaptureDone = true;
@@ -442,6 +526,10 @@ define([
         return out;
     }
 
+    /**
+     *
+     * @param {Object} strings
+     */
     function maybeAutoCapture(strings) {
         var video = document.getElementById('proctor-id-video');
         var frameEl = document.querySelector('.proctor-id-frame');
@@ -484,6 +572,9 @@ define([
         }
     }
 
+    /**
+     *
+     */
     function stopQrScan() {
         $('.proctor-qr-camera-wrap').removeClass('proctor-qr-searching');
         qrScanBusy = false;
@@ -494,6 +585,10 @@ define([
         return IdQr.stopScanner();
     }
 
+    /**
+     *
+     * @param {Object} qrRun
+     */
     function rutMatchesQrProfile(qrRun) {
         var normalized = IdQr.normalizeRun(qrRun);
         if (!normalized) {
@@ -517,6 +612,11 @@ define([
         $('#proctor-qr-status').text(message).addClass('text-danger').removeClass('text-success text-warning');
     }
 
+    /**
+     *
+     * @param {Object} strings
+     * @param {Object} parsed
+     */
     function acceptQrResult(strings, parsed) {
         var rut = IdQr.normalizeRun(parsed.run);
         if (!IdOcr.validateRut(rut)) {
@@ -569,6 +669,10 @@ define([
         return true;
     }
 
+    /**
+     *
+     * @param {Object} strings
+     */
     function openQrScanner(strings) {
         showStep('idqr');
         stopCamera();
@@ -607,6 +711,10 @@ define([
         });
     }
 
+    /**
+     *
+     * @param {Object} strings
+     */
     function ensureOcrWarmup(strings) {
         if (IdOcr.isReady()) {
             return Promise.resolve(true);
@@ -622,6 +730,10 @@ define([
         });
     }
 
+    /**
+     *
+     * @param {Object} strings
+     */
     function openIdCamera(strings) {
         showStep('idcard');
         resetLiveReadout();
@@ -664,6 +776,10 @@ define([
         });
     }
 
+    /**
+     *
+     * @param {Object} data
+     */
     function buildResultFromServer(data) {
         var rut = data.rut || '';
         return {
@@ -684,6 +800,10 @@ define([
         };
     }
 
+    /**
+     *
+     * @param {string} dataUrl
+     */
     function parseIdCardOnServer(dataUrl) {
         return Ajax.call([{
             methodname: 'local_moodle_proctor_parse_id_card',
@@ -701,6 +821,11 @@ define([
         });
     }
 
+    /**
+     *
+     * @param {Object} strings
+     * @param {string} fallbackStep
+     */
     function openFaceCamera(strings, fallbackStep) {
         showStep('liveness');
         var video = document.getElementById('proctor-face-video');
@@ -710,6 +835,10 @@ define([
         });
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement} videoEl
+     */
     function captureVideoFrame(videoEl) {
         var canvas = document.createElement('canvas');
         canvas.width = videoEl.videoWidth || 640;
@@ -718,10 +847,17 @@ define([
         return canvas.toDataURL('image/jpeg', 0.88);
     }
 
+    /**
+     *
+     */
     function hasFaceDetector() {
         return typeof window.FaceDetector !== 'undefined';
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement|HTMLCanvasElement|HTMLImageElement} source
+     */
     function detectFaceInSource(source) {
         if (FaceDetect.isReady()) {
             var faces = FaceDetect.detectSync(source);
@@ -732,7 +868,7 @@ define([
         if (!hasFaceDetector()) {
             return Promise.resolve(null);
         }
-        var detector = new FaceDetector({maxDetectedFaces: 1, fastMode: true});
+        var detector = new window.FaceDetector({maxDetectedFaces: 1, fastMode: true});
         return detector.detect(source).then(function(faces) {
             return faces && faces.length ? faces[0] : null;
         }).catch(function() {
@@ -740,6 +876,11 @@ define([
         });
     }
 
+    /**
+     *
+     * @param {string} dataUrl
+     * @param {Object} fallbackRegion
+     */
     function cropFaceFromImage(dataUrl, fallbackRegion) {
         return new Promise(function(resolve) {
             var img = new Image();
@@ -783,6 +924,10 @@ define([
         });
     }
 
+    /**
+     *
+     * @param {HTMLCanvasElement} canvas
+     */
     function grayscaleVector(canvas) {
         var ctx = canvas.getContext('2d');
         var data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
@@ -793,6 +938,11 @@ define([
         return vec;
     }
 
+    /**
+     *
+     * @param {Object} a
+     * @param {Object} b
+     */
     function compareVectors(a, b) {
         var meanA = 0;
         var meanB = 0;
@@ -820,6 +970,11 @@ define([
         return Math.max(0, Math.min(100, Math.round((corr + 1) * 50)));
     }
 
+    /**
+     *
+     * @param {Object} idData
+     * @param {Object} faceData
+     */
     function computeMatchScore(idData, faceData) {
         var idRegion = {x: 0.10, y: 0.22, w: 0.30, h: 0.55};
         return Promise.all([
@@ -830,6 +985,11 @@ define([
         });
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement} videoEl
+     * @param {Object} face
+     */
     function faceRatio(videoEl, face) {
         if (!face || !face.boundingBox || !videoEl.videoWidth) {
             return 0;
@@ -840,6 +1000,8 @@ define([
     /**
      * Compare the detected face with the on-screen oval.
      * object-fit:cover crops the video, and the user camera is mirrored.
+     * @param {HTMLVideoElement} videoEl
+     * @param {Object} face
      */
     function faceAgainstOval(videoEl, face) {
         if (!face || !face.boundingBox || !videoEl.videoWidth || !videoEl.clientWidth) {
@@ -875,6 +1037,10 @@ define([
         };
     }
 
+    /**
+     *
+     * @param {Object} state
+     */
     function setFaceGuide(state) {
         var wrap = document.querySelector('.proctor-step[data-step="liveness"] .proctor-camera-wrap');
         if (!wrap) {
@@ -886,6 +1052,10 @@ define([
         }
     }
 
+    /**
+     *
+     * @param {string} inputRut
+     */
     function rutMatchesProfile(inputRut) {
         if (!initConfig.comparerut || !initConfig.profilerut) {
             return true;
@@ -893,12 +1063,19 @@ define([
         return IdOcr.normalizeRutInput(inputRut) === IdOcr.normalizeRutInput(initConfig.profilerut);
     }
 
+    /**
+     *
+     */
     function currentOcrFullname() {
         var apellidos = $('#proctor-ocr-apellidos').val().trim();
         var nombres = $('#proctor-ocr-nombres').val().trim();
         return (nombres + ' ' + apellidos).trim();
     }
 
+    /**
+     *
+     * @param {Object} strings
+     */
     function updateOcrValidation(strings) {
         var rut = $('#proctor-ocr-rut').val().trim();
         var name = currentOcrFullname();
@@ -925,6 +1102,9 @@ define([
         return valid;
     }
 
+    /**
+     *
+     */
     function resetLiveReadout() {
         $('#proctor-live-rut').text('—').removeClass('text-success');
         $('#proctor-live-name').text('—').removeClass('text-success');
@@ -945,6 +1125,10 @@ define([
         return result.fullname || '';
     }
 
+    /**
+     *
+     * @param {Object} result
+     */
     function updateLiveReadout(result) {
         var rutText = result.rutdisplay || result.rut || '—';
         var nameText = displayName(result) || '—';
@@ -954,6 +1138,12 @@ define([
         $('#proctor-live-birth').text(birthText).toggleClass('text-success', birthText !== '—');
     }
 
+    /**
+     *
+     * @param {string} ddId
+     * @param {string} dtId
+     * @param {string} value
+     */
     function setExtraOcrField(ddId, dtId, value) {
         var text = value ? String(value).trim() : '';
         $('#' + ddId).text(text || '—').toggleClass('d-none', !text);
@@ -961,6 +1151,10 @@ define([
         return !!text;
     }
 
+    /**
+     *
+     * @param {Object} result
+     */
     function fillExtraOcrFields(result) {
         var any = false;
         any = setExtraOcrField('proctor-ocr-birth', 'proctor-ocr-birth-dt', result.birthdate) || any;
@@ -972,11 +1166,18 @@ define([
         $('#proctor-ocr-extra').toggleClass('d-none', !any);
     }
 
+    /**
+     *
+     * @param {boolean} active
+     */
     function setCameraLoading(active) {
         $('#proctor-camera-loading').toggleClass('d-none', !active);
         $('#proctor-id-capture').prop('disabled', active);
     }
 
+    /**
+     *
+     */
     function stopLiveIdScan() {
         if (liveScanTimer) {
             clearInterval(liveScanTimer);
@@ -986,6 +1187,11 @@ define([
         $('#proctor-id-camera-wrap').removeClass('proctor-scanning proctor-scan-success proctor-scan-partial');
     }
 
+    /**
+     *
+     * @param {Object} state
+     * @param {Object} strings
+     */
     function setIdScanUi(state, strings) {
         var hint = $('#proctor-id-hint');
         var wrap = $('#proctor-id-camera-wrap');
@@ -1004,6 +1210,12 @@ define([
         }
     }
 
+    /**
+     *
+     * @param {Object} strings
+     * @param {Object} result
+     * @param {boolean} autoContinue
+     */
     function applyOcrResult(strings, result, autoContinue) {
         var hasRut = !!(result.rut && String(result.rut).trim());
         var hasName = !!(result.fullname && String(result.fullname).trim().length >= 3);
@@ -1069,17 +1281,17 @@ define([
         }
     }
 
-    function readIdImage(strings, dataUrl, autoContinue) {
-        return IdOcr.run(dataUrl).then(function(result) {
-            applyOcrResult(strings, result, autoContinue);
-            return result;
-        });
-    }
-
+    /**
+     *
+     * @param {Object} strings
+     */
     function startLiveIdScan(strings) {
         stopLiveIdScan();
         var video = document.getElementById('proctor-id-video');
 
+        /**
+         *
+         */
         function showWaitingForReader() {
             if (liveScanBusy) {
                 return;
@@ -1089,6 +1301,9 @@ define([
                 .addClass('text-primary').removeClass('text-warning text-success');
         }
 
+        /**
+         *
+         */
         function scanOnce() {
             if (!video.videoWidth) {
                 return;
@@ -1158,6 +1373,10 @@ define([
         liveScanTimer = window.setInterval(scanOnce, LIVE_SCAN_INTERVAL);
     }
 
+    /**
+     *
+     * @param {Object} strings
+     */
     function captureIdAndServerOcr(strings) {
         stopLiveIdScan();
         var video = document.getElementById('proctor-id-video');
@@ -1207,6 +1426,10 @@ define([
         });
     }
 
+    /**
+     *
+     * @param {Object} strings
+     */
     function captureIdAndOcr(strings) {
         if (initConfig.serverocr) {
             captureIdAndServerOcr(strings);
@@ -1217,6 +1440,10 @@ define([
         setCameraLoading(true);
         setIdScanUi('scanning', strings);
 
+        /**
+         *
+         * @param {Object} result
+         */
         function finishCapture(result) {
             idImageData = IdOcr.captureFrame(video) || captureVideoFrame(video);
             stopCamera();
@@ -1257,6 +1484,10 @@ define([
         });
     }
 
+    /**
+     *
+     * @param {Object} strings
+     */
     function proceedToLiveness(strings) {
         var rut = $('#proctor-ocr-rut').val().trim();
         var fullname = currentOcrFullname();
@@ -1283,6 +1514,12 @@ define([
         });
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement} videoEl
+     * @param {Object} strings
+     * @param {Function} onComplete
+     */
     function runLivenessManual(videoEl, strings, onComplete) {
         var stepIndex = 0;
         var progressEl = $('#proctor-liveness-progress');
@@ -1292,6 +1529,10 @@ define([
         verifyDetail.livenesssteps = [];
         verifyDetail.livenessmode = 'manual';
 
+        /**
+         *
+         * @param {string} key
+         */
         function stepLabel(key) {
             switch (key) {
                 case 'center': return strings[0];
@@ -1302,6 +1543,9 @@ define([
             }
         }
 
+        /**
+         *
+         */
         function advance() {
             if (stepIndex >= LIVENESS_STEPS.length) {
                 verifyDetail.livenesspassed = true;
@@ -1324,6 +1568,12 @@ define([
         setTimeout(advance, 2800);
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement} videoEl
+     * @param {Object} strings
+     * @param {Function} onComplete
+     */
     function runLiveness(videoEl, strings, onComplete) {
         if (FaceDetect.isReady()) {
             runLivenessMediaPipe(videoEl, strings, onComplete);
@@ -1380,6 +1630,10 @@ define([
         verifyDetail.livenesssteps = [];
         livenessPhotos = {};
 
+        /**
+         *
+         * @param {string} key
+         */
         function label(key) {
             switch (key) {
                 case 'center': return strings[0];
@@ -1390,12 +1644,18 @@ define([
             }
         }
 
+        /**
+         *
+         */
         function showStepUi() {
             instructionEl.text(label(STEPS[stepIndex]));
             progressEl.css('width', Math.round((stepIndex / STEPS.length) * 100) + '%')
                 .attr('aria-valuenow', Math.round((stepIndex / STEPS.length) * 100));
         }
 
+        /**
+         *
+         */
         function restart() {
             stepIndex = 0;
             hits = 0;
@@ -1405,10 +1665,19 @@ define([
             showStepUi();
         }
 
+        /**
+         *
+         * @param {string} step
+         * @param {Object} face
+         */
         function keepStepPhoto(step, face) {
             livenessPhotos[step] = FaceDetect.cropFace(videoEl, face, 320).toDataURL('image/jpeg', 0.85);
         }
 
+        /**
+         *
+         * @param {Object} face
+         */
         function finish(face) {
             window.clearInterval(livenessTimer);
             livenessTimer = null;
@@ -1501,6 +1770,12 @@ define([
         }, 100);
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement} videoEl
+     * @param {Object} strings
+     * @param {Function} onComplete
+     */
     function runLivenessLegacy(videoEl, strings, onComplete) {
         if (!hasFaceDetector()) {
             runLivenessManual(videoEl, strings, onComplete);
@@ -1515,10 +1790,18 @@ define([
         verifyDetail.livenesspassed = false;
         verifyDetail.livenesssteps = [];
 
+        /**
+         *
+         * @param {number} pct
+         */
         function setProgress(pct) {
             progressEl.css('width', pct + '%').attr('aria-valuenow', pct);
         }
 
+        /**
+         *
+         * @param {Object} step
+         */
         function stepLabel(step) {
             switch (step.key) {
                 case 'center': return strings[0];
@@ -1529,6 +1812,9 @@ define([
             }
         }
 
+        /**
+         *
+         */
         function nextStep() {
             if (stepIndex >= LIVENESS_STEPS.length) {
                 verifyDetail.livenesspassed = true;
@@ -1642,12 +1928,18 @@ define([
         }, 400);
     }
 
+    /**
+     *
+     */
     function localMatchResult() {
         return computeMatchScore(idImageData, faceImageData).then(function(score) {
             return {score: score, provider: 'local', threshold: initConfig.facematchthreshold || 36};
         });
     }
 
+    /**
+     *
+     */
     function resolveMatchScore() {
         if (!initConfig.servermatch) {
             return localMatchResult();
@@ -1683,6 +1975,11 @@ define([
         }
         $('#proctor-review-qr').removeClass('d-none');
 
+        /**
+         *
+         * @param {HTMLElement} el
+         * @param {Array} matches
+         */
         function setCheck(el, matches) {
             el.removeClass('text-success text-danger');
             if (matches === null) {
@@ -1764,6 +2061,11 @@ define([
         return (day < 10 ? '0' : '') + day + '-' + (mon < 10 ? '0' : '') + mon + '-' + year;
     }
 
+    /**
+     *
+     * @param {string} id
+     * @param {string} value
+     */
     function setReviewField(id, value) {
         $('#' + id).text(value ? String(value) : '—');
     }
@@ -1901,6 +2203,11 @@ define([
         $('#proctor-review-submit').prop('disabled', active);
     }
 
+    /**
+     *
+     * @param {Object} strings
+     * @param {Object} res
+     */
     function finishReview(strings, res) {
         var score = res.score;
         var threshold = res.threshold || 55;
@@ -1916,6 +2223,10 @@ define([
         resultEl.toggleClass('text-danger', score < threshold);
     }
 
+    /**
+     *
+     * @param {Object} strings
+     */
     function showReview(strings) {
         backOcrStrings = strings;
         // Data is already known: show it right away; only the face match is awaited.
@@ -1961,6 +2272,10 @@ define([
         });
     }
 
+    /**
+     *
+     * @param {Object} strings
+     */
     function bindEvents(strings) {
         $('#proctor-consent-check').on('change', function() {
             $('#proctor-start-btn').prop('disabled', !this.checked);
@@ -2020,7 +2335,9 @@ define([
                 return;
             }
             btn.prop('disabled', true);
-            $('#proctor-qr-status').text(strings[51] || strings[36]).removeClass('text-success text-danger').addClass('text-warning');
+            $('#proctor-qr-status').text(strings[51] || strings[36])
+                .removeClass('text-success text-danger')
+                .addClass('text-warning');
             IdQr.captureAndDecode('proctor-html5-qr-reader').then(function(parsed) {
                 if (parsed && parsed.run) {
                     if (!acceptQrResult(strings, parsed)) {
@@ -2030,10 +2347,14 @@ define([
                     return;
                 }
                 btn.prop('disabled', false);
-                $('#proctor-qr-status').text(strings[50] || strings[38]).addClass('text-danger').removeClass('text-success text-warning');
+                $('#proctor-qr-status').text(strings[50] || strings[38])
+                    .addClass('text-danger')
+                    .removeClass('text-success text-warning');
             }).catch(function() {
                 btn.prop('disabled', false);
-                $('#proctor-qr-status').text(strings[50] || strings[38]).addClass('text-danger').removeClass('text-success text-warning');
+                $('#proctor-qr-status').text(strings[50] || strings[38])
+                    .addClass('text-danger')
+                    .removeClass('text-success text-warning');
             });
         });
 
@@ -2044,15 +2365,21 @@ define([
             if (!file) {
                 return;
             }
-            $('#proctor-qr-status').text(strings[51] || strings[36]).removeClass('text-success text-danger').addClass('text-warning');
+            $('#proctor-qr-status').text(strings[51] || strings[36])
+                .removeClass('text-success text-danger')
+                .addClass('text-warning');
             IdQr.scanFile(file).then(function(parsed) {
                 if (parsed && parsed.run) {
                     acceptQrResult(strings, parsed);
                     return;
                 }
-                $('#proctor-qr-status').text(strings[50] || strings[38]).addClass('text-danger').removeClass('text-success text-warning');
+                $('#proctor-qr-status').text(strings[50] || strings[38])
+                    .addClass('text-danger')
+                    .removeClass('text-success text-warning');
             }).catch(function() {
-                $('#proctor-qr-status').text(strings[50] || strings[38]).addClass('text-danger').removeClass('text-success text-warning');
+                $('#proctor-qr-status').text(strings[50] || strings[38])
+                    .addClass('text-danger')
+                    .removeClass('text-success text-warning');
             });
         });
 
@@ -2112,7 +2439,6 @@ define([
                 }
             }
             IdQr.configure({
-                jsqrBase: initConfig.jsqrbase || '',
                 html5QrBase: initConfig.html5qrbase || '',
                 zxingBase: initConfig.zxingbase || ''
             });

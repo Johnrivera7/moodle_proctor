@@ -1,9 +1,18 @@
 <?php
 // This file is part of Moodle - http://moodle.org/
 //
-// @package    local_moodle_proctor
-// @copyright  2026 John Rivera
-// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_moodle_proctor;
 
@@ -18,9 +27,10 @@ require_once(__DIR__ . '/../lib.php');
  * score (0-100). Free tier: 1000 images/month for the first 12 months.
  *
  * @see https://docs.aws.amazon.com/rekognition/latest/APIReference/API_CompareFaces.html
+ * @copyright  2026 John Rivera <https://github.com/Johnrivera7>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class aws_rekognition {
-
     /** @var int Request timeout seconds. */
     public const TIMEOUT = 30;
 
@@ -50,6 +60,8 @@ class aws_rekognition {
     }
 
     /**
+     * Configured AWS access key id (trimmed).
+     *
      * @return string
      */
     public static function access_key(): string {
@@ -58,6 +70,8 @@ class aws_rekognition {
     }
 
     /**
+     * Configured AWS secret access key (trimmed).
+     *
      * @return string
      */
     public static function secret_key(): string {
@@ -66,6 +80,8 @@ class aws_rekognition {
     }
 
     /**
+     * Configured AWS region, defaulting to us-east-1.
+     *
      * @return string
      */
     public static function region(): string {
@@ -86,6 +102,8 @@ class aws_rekognition {
     }
 
     /**
+     * Rekognition endpoint host for the configured region.
+     *
      * @return string Rekognition regional endpoint host.
      */
     public static function host(): string {
@@ -318,9 +336,11 @@ class aws_rekognition {
         }
 
         // A parameter error about missing faces still proves auth + endpoint work.
-        if (stripos($ref['error'], 'InvalidParameterException') !== false
+        if (
+            stripos($ref['error'], 'InvalidParameterException') !== false
             || stripos($ref['error'], 'no face') !== false
-            || stripos($ref['error'], 'detected in the image') !== false) {
+            || stripos($ref['error'], 'detected in the image') !== false
+        ) {
             $out['ok'] = true;
             $out['error'] = '';
             return $out;

@@ -1,9 +1,18 @@
 <?php
 // This file is part of Moodle - http://moodle.org/
 //
-// @package    local_moodle_proctor
-// @copyright  2026 John Rivera
-// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_moodle_proctor\external;
 
@@ -29,10 +38,14 @@ use local_moodle_proctor\storage_manager;
 
 /**
  * Submit identity verification enrollment (ID card + live face).
+ *
+ * @copyright  2026 John Rivera <https://github.com/Johnrivera7>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class submit_identity extends external_api {
-
     /**
+     * Describes the parameters for submit_identity.
+     *
      * @return external_function_parameters
      */
     public static function execute_parameters(): external_function_parameters {
@@ -42,12 +55,18 @@ class submit_identity extends external_api {
             'idimage' => new external_value(PARAM_RAW, 'Base64 JPEG of Chilean ID card'),
             'faceimage' => new external_value(PARAM_RAW, 'Base64 JPEG of live face reference'),
             'verifydetail' => new external_value(PARAM_RAW, 'JSON verification metadata from browser'),
-            'livenessimages' => new external_value(PARAM_RAW,
-                'JSON object step => base64 JPEG of the face at each liveness step', VALUE_DEFAULT, ''),
+            'livenessimages' => new external_value(
+                PARAM_RAW,
+                'JSON object step => base64 JPEG of the face at each liveness step',
+                VALUE_DEFAULT,
+                ''
+            ),
         ]);
     }
 
     /**
+     * Submits the identity verification enrollment (ID card and live face).
+     *
      * @param int $courseid
      * @param bool $consent
      * @param string $idimage
@@ -137,10 +156,15 @@ class submit_identity extends external_api {
                     if (!isset($livenessimages[$step])) {
                         continue;
                     }
-                    $same = python_runner::compare_live_to_reference($facebinary, $livenessimages[$step],
-                        (int) round(face_matcher::local_threshold()));
-                    if (!empty($same['ok']) && (int) $same['facecount'] === 1
-                            && (float) $same['similarity'] < face_matcher::local_threshold()) {
+                    $same = python_runner::compare_live_to_reference(
+                        $facebinary,
+                        $livenessimages[$step],
+                        (int) round(face_matcher::local_threshold())
+                    );
+                    if (
+                        !empty($same['ok']) && (int) $same['facecount'] === 1
+                            && (float) $same['similarity'] < face_matcher::local_threshold()
+                    ) {
                         throw new \moodle_exception('identity_livenessfailed', 'local_moodle_proctor');
                     }
                 }
@@ -217,6 +241,8 @@ class submit_identity extends external_api {
     }
 
     /**
+     * Decodes a base64 image or data URL into binary data.
+     *
      * @param string $image
      * @return string|null
      */
@@ -254,6 +280,8 @@ class submit_identity extends external_api {
     }
 
     /**
+     * Returns description of method result value.
+     *
      * @return external_single_structure
      */
     public static function execute_returns(): external_single_structure {

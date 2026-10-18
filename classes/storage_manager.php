@@ -1,9 +1,18 @@
 <?php
 // This file is part of Moodle - http://moodle.org/
 //
-// @package    local_moodle_proctor
-// @copyright  2026 John Rivera
-// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_moodle_proctor;
 
@@ -13,12 +22,17 @@ require_once(__DIR__ . '/../lib.php');
 
 /**
  * Manages file storage on a shared or local writable disk path.
+ *
+ * @copyright  2026 John Rivera <https://github.com/Johnrivera7>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class storage_manager {
-
     /** @var string */
     protected $basepath;
 
+    /**
+     * Read the configured storage base path.
+     */
     public function __construct() {
         $config = local_moodle_proctor_get_config();
         $this->basepath = rtrim((string) $config->storagepath, '/\\');
@@ -42,6 +56,8 @@ class storage_manager {
     }
 
     /**
+     * Whether the storage directory exists (or can be created) and is writable.
+     *
      * @return bool
      */
     public function is_ready(): bool {
@@ -55,6 +71,8 @@ class storage_manager {
     }
 
     /**
+     * Absolute storage base path.
+     *
      * @return string
      */
     public function get_basepath(): string {
@@ -97,6 +115,8 @@ class storage_manager {
     }
 
     /**
+     * Absolute path of a storage-relative path (parent references removed).
+     *
      * @param string $relative
      * @return string absolute path
      */
@@ -106,6 +126,8 @@ class storage_manager {
     }
 
     /**
+     * Create a storage directory if missing and protect it from web access.
+     *
      * @param string $dir relative directory
      */
     public function ensure_directory(string $dir): void {
@@ -152,6 +174,8 @@ class storage_manager {
     }
 
     /**
+     * Read a stored file.
+     *
      * @param string $relativepath
      * @return string|null
      */
@@ -164,6 +188,8 @@ class storage_manager {
     }
 
     /**
+     * Delete a stored file.
+     *
      * @param string $relativepath
      * @return bool
      */
@@ -187,6 +213,8 @@ class storage_manager {
     }
 
     /**
+     * Build relative path for the enrollment ID card photo.
+     *
      * @param int $userid
      * @param int $courseid
      * @return string

@@ -1,9 +1,18 @@
 <?php
 // This file is part of Moodle - http://moodle.org/
 //
-// @package    local_moodle_proctor
-// @copyright  2026 John Rivera
-// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_moodle_proctor\external;
 
@@ -24,10 +33,14 @@ use local_moodle_proctor\session_manager;
 
 /**
  * Log incident webservice.
+ *
+ * @copyright  2026 John Rivera <https://github.com/Johnrivera7>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class log_incident extends external_api {
-
     /**
+     * Describes the parameters for log_incident.
+     *
      * @return external_function_parameters
      */
     public static function execute_parameters(): external_function_parameters {
@@ -41,6 +54,8 @@ class log_incident extends external_api {
     }
 
     /**
+     * Logs a proctoring incident for the given session.
+     *
      * @param int $sessionid
      * @param string $type
      * @param string $severity
@@ -84,8 +99,10 @@ class log_incident extends external_api {
         // A blocked attempt stays blocked; nothing more to evaluate.
         $block = \local_moodle_proctor\violation_manager::get_block((int) $session->attemptid);
         if ($block) {
-            return array_merge(['success' => true, 'incidentid' => 0],
-                \local_moodle_proctor\proctor_monitor::blocked_status($block));
+            return array_merge(
+                ['success' => true, 'incidentid' => 0],
+                \local_moodle_proctor\proctor_monitor::blocked_status($block)
+            );
         }
 
         $logger = new incident_logger();
@@ -108,6 +125,8 @@ class log_incident extends external_api {
     }
 
     /**
+     * Returns description of method result value.
+     *
      * @return external_single_structure
      */
     public static function execute_returns(): external_single_structure {

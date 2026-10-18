@@ -5,6 +5,9 @@ define(['jquery'], function($) {
     var video = null;
     var stream = null;
 
+    /**
+     *
+     */
     function startCamera() {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
             return;
@@ -22,6 +25,9 @@ define(['jquery'], function($) {
             });
     }
 
+    /**
+     *
+     */
     function capturePhoto() {
         if (!video) {
             return;

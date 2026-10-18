@@ -1,5 +1,28 @@
 <?php
-require_once(__DIR__ . '/bootstrap.php');
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * List of student identity enrollments.
+ *
+ * @package    local_moodle_proctor
+ * @copyright  2026 John Rivera <https://github.com/Johnrivera7>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+require_once(__DIR__ . '/../../config.php');
 
 use local_moodle_proctor\enrollment_manager;
 use local_moodle_proctor\rut_helper;
@@ -24,20 +47,41 @@ echo $OUTPUT->header();
 $reportsurl = new moodle_url('/local/moodle_proctor/reports.php', ['courseid' => $courseid]);
 $enrollmentsurl = new moodle_url('/local/moodle_proctor/enrollments.php', ['courseid' => $courseid]);
 echo html_writer::start_div('mb-3');
-echo html_writer::link($reportsurl, get_string('reports_tab_sessions', 'local_moodle_proctor'), ['class' => 'btn btn-outline-secondary me-2']);
-echo html_writer::link($enrollmentsurl, get_string('reports_tab_enrollments', 'local_moodle_proctor'), ['class' => 'btn btn-secondary me-2']);
-echo html_writer::link(new moodle_url('/local/moodle_proctor/identity_report.php', ['courseid' => $courseid]),
-    get_string('identity_report_tab', 'local_moodle_proctor'), ['class' => 'btn btn-outline-secondary me-2']);
+echo html_writer::link(
+    $reportsurl,
+    get_string('reports_tab_sessions', 'local_moodle_proctor'),
+    ['class' => 'btn btn-outline-secondary me-2']
+);
+echo html_writer::link(
+    $enrollmentsurl,
+    get_string('reports_tab_enrollments', 'local_moodle_proctor'),
+    ['class' => 'btn btn-secondary me-2']
+);
+echo html_writer::link(
+    new moodle_url('/local/moodle_proctor/identity_report.php', ['courseid' => $courseid]),
+    get_string('identity_report_tab', 'local_moodle_proctor'),
+    ['class' => 'btn btn-outline-secondary me-2']
+);
 echo html_writer::end_div();
 
 echo html_writer::start_tag('form', ['method' => 'get', 'class' => 'mb-3 row g-2 align-items-end']);
 echo html_writer::start_div('col-auto');
 echo html_writer::label(get_string('reports_filter_course', 'local_moodle_proctor'), 'courseid', false, ['class' => 'form-label']);
 $courses = $DB->get_records_menu('course', null, 'fullname ASC', 'id, fullname');
-echo html_writer::select($courses, 'courseid', $courseid, [0 => get_string('reports_all_courses', 'local_moodle_proctor')], ['class' => 'form-select', 'id' => 'courseid']);
+echo html_writer::select(
+    $courses,
+    'courseid',
+    $courseid,
+    [0 => get_string('reports_all_courses', 'local_moodle_proctor')],
+    ['class' => 'form-select', 'id' => 'courseid']
+);
 echo html_writer::end_div();
 echo html_writer::start_div('col-auto');
-echo html_writer::empty_tag('input', ['type' => 'submit', 'value' => get_string('reports_filter_apply', 'local_moodle_proctor'), 'class' => 'btn btn-primary']);
+echo html_writer::empty_tag('input', [
+    'type' => 'submit',
+    'value' => get_string('reports_filter_apply', 'local_moodle_proctor'),
+    'class' => 'btn btn-primary',
+]);
 echo html_writer::end_div();
 echo html_writer::end_tag('form');
 
@@ -111,7 +155,11 @@ foreach ($rows as $row) {
     }
     if ($liveness !== '') {
         $photos .= html_writer::div(
-            html_writer::tag('small', get_string('identity_review_liveness', 'local_moodle_proctor'), ['class' => 'text-muted d-block']) .
+            html_writer::tag(
+                'small',
+                get_string('identity_review_liveness', 'local_moodle_proctor'),
+                ['class' => 'text-muted d-block']
+            ) .
             $liveness,
             'mt-1'
         );
@@ -138,14 +186,20 @@ foreach ($rows as $row) {
     $carddata = '';
     foreach ($fields as $key => $value) {
         if ((string) $value !== '') {
-            $carddata .= html_writer::tag('dt', get_string($key, 'local_moodle_proctor'), ['class' => 'col-5 fw-normal text-muted']) .
+            $carddata .= html_writer::tag(
+                'dt',
+                get_string($key, 'local_moodle_proctor'),
+                ['class' => 'col-5 fw-normal text-muted']
+            ) .
                 html_writer::tag('dd', s((string) $value), ['class' => 'col-7 mb-0']);
         }
     }
     if ($carddata !== '') {
-        $carddata = html_writer::tag('details',
+        $carddata = html_writer::tag(
+            'details',
             html_writer::tag('summary', get_string('identity_review_front_heading', 'local_moodle_proctor'), ['class' => 'small']) .
-            html_writer::tag('dl', $carddata, ['class' => 'row small mb-0 mt-1']));
+            html_writer::tag('dl', $carddata, ['class' => 'row small mb-0 mt-1'])
+        );
     }
 
     $rutdisplay = $row->idrut !== '' ? rut_helper::format_display($row->idrut) : '—';

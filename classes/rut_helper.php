@@ -1,20 +1,31 @@
 <?php
 // This file is part of Moodle - http://moodle.org/
 //
-// @package    local_moodle_proctor
-// @copyright  2026 John Rivera
-// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_moodle_proctor;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Utilidades RUT chileno (validación módulo 11).
+ *
+ * @copyright  2026 John Rivera <https://github.com/Johnrivera7>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class rut_helper {
-
     /**
+     * Split a RUT into its number and verifier digit.
+     *
      * @param string $raw
      * @return array{num:int,dv:string}|null
      */
@@ -32,6 +43,8 @@ class rut_helper {
     }
 
     /**
+     * Normalise a RUT to digits-verifier without dots.
+     *
      * @param string $raw
      * @return string Formato 12345678-9
      */
@@ -44,6 +57,8 @@ class rut_helper {
     }
 
     /**
+     * Format a RUT for display with thousands dots.
+     *
      * @param string $raw
      * @return string Formato 12.345.678-9
      */

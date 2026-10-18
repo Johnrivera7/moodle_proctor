@@ -19,6 +19,10 @@ define([], function() {
             var install = document.querySelector('[data-proctor-extension-install]');
             var found = false;
 
+            /**
+             *
+             * @param {boolean} detected
+             */
             function show(detected) {
                 text.textContent = box.getAttribute(detected ? 'data-detected' : 'data-missing');
                 dot.className = detected ? 'text-success' : 'text-warning';

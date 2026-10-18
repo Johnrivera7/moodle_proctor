@@ -5,6 +5,10 @@ define(["jquery", "core/ajax", "core/notification"], function($, Ajax, Notificat
     var streams = {source: null, target: null};
     var images = {source: null, target: null};
 
+    /**
+     *
+     * @param {File} file
+     */
     function readFileAsDataUrl(file) {
         return new Promise(function(resolve, reject) {
             var reader = new FileReader();
@@ -16,6 +20,12 @@ define(["jquery", "core/ajax", "core/notification"], function($, Ajax, Notificat
         });
     }
 
+    /**
+     *
+     * @param {string} dataUrl
+     * @param {number} maxEdge
+     * @param {number} quality
+     */
     function compressDataUrl(dataUrl, maxEdge, quality) {
         return new Promise(function(resolve) {
             var img = new Image();
@@ -37,6 +47,10 @@ define(["jquery", "core/ajax", "core/notification"], function($, Ajax, Notificat
         });
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement} video
+     */
     function captureFromVideo(video) {
         var canvas = document.createElement("canvas");
         canvas.width = video.videoWidth || 1280;
@@ -45,6 +59,10 @@ define(["jquery", "core/ajax", "core/notification"], function($, Ajax, Notificat
         return canvas.toDataURL("image/jpeg", 0.85);
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement} video
+     */
     function startCamera(video) {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
             return Promise.reject(new Error("no camera"));
@@ -60,12 +78,24 @@ define(["jquery", "core/ajax", "core/notification"], function($, Ajax, Notificat
         });
     }
 
+    /**
+     *
+     * @param {HTMLElement} box
+     * @param {string} message
+     * @param {string} type
+     */
     function setStatus(box, message, type) {
         box.removeClass("d-none alert-secondary alert-danger alert-success alert-info");
         box.addClass("alert alert-" + (type || "secondary")).text(message || "");
     }
 
-    function store(role, dataUrl, strings) {
+    /**
+     *
+     * @param {string} role
+     * @param {string} dataUrl
+     * @return {Promise}
+     */
+    function store(role, dataUrl) {
         return compressDataUrl(dataUrl, 1024, 0.82).then(function(compressed) {
             images[role] = compressed;
             $("[data-face=" + role + "-preview]").attr("src", compressed).removeClass("d-none");
@@ -73,6 +103,12 @@ define(["jquery", "core/ajax", "core/notification"], function($, Ajax, Notificat
         });
     }
 
+    /**
+     *
+     * @param {HTMLElement} resultBox
+     * @param {Object} resp
+     * @param {Object} strings
+     */
     function renderResult(resultBox, resp, strings) {
         resultBox.removeClass("d-none").empty();
         var sim = (resp.similarity || 0).toFixed(2);
@@ -97,6 +133,12 @@ define(["jquery", "core/ajax", "core/notification"], function($, Ajax, Notificat
         resultBox.append(table);
     }
 
+    /**
+     *
+     * @param {Object} strings
+     * @param {HTMLElement} resultBox
+     * @param {HTMLElement} statusBox
+     */
     function compare(strings, resultBox, statusBox) {
         var btn = $("#proctor-face-compare");
         if (!images.source || !images.target) {
@@ -141,6 +183,11 @@ define(["jquery", "core/ajax", "core/notification"], function($, Ajax, Notificat
         });
     }
 
+    /**
+     *
+     * @param {string} role
+     * @param {Object} strings
+     */
     function wirePanel(role, strings) {
         var video = document.querySelector("[data-face=" + role + "-video]");
 
@@ -156,7 +203,7 @@ define(["jquery", "core/ajax", "core/notification"], function($, Ajax, Notificat
                 Notification.addNotification({message: strings.cameraerror, type: "warning"});
                 return;
             }
-            store(role, captureFromVideo(video), strings);
+            store(role, captureFromVideo(video));
         });
 
         $("[data-face=" + role + "-file]").on("change", function(e) {
@@ -165,11 +212,15 @@ define(["jquery", "core/ajax", "core/notification"], function($, Ajax, Notificat
                 return;
             }
             readFileAsDataUrl(file).then(function(dataUrl) {
-                return store(role, dataUrl, strings);
+                return store(role, dataUrl);
             });
         });
     }
 
+    /**
+     *
+     * @param {Object} strings
+     */
     function init(strings) {
         var resultBox = $("#proctor-face-result");
         var statusBox = $("#proctor-face-status");

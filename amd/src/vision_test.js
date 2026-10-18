@@ -3,6 +3,10 @@ define(["jquery", "core/ajax", "core/notification"], function($, Ajax, Notificat
 
     var stream = null;
 
+    /**
+     *
+     * @param {File} file
+     */
     function readFileAsDataUrl(file) {
         return new Promise(function(resolve, reject) {
             var reader = new FileReader();
@@ -14,6 +18,12 @@ define(["jquery", "core/ajax", "core/notification"], function($, Ajax, Notificat
         });
     }
 
+    /**
+     *
+     * @param {string} dataUrl
+     * @param {number} maxEdge
+     * @param {number} quality
+     */
     function compressDataUrl(dataUrl, maxEdge, quality) {
         return new Promise(function(resolve) {
             var img = new Image();
@@ -37,6 +47,10 @@ define(["jquery", "core/ajax", "core/notification"], function($, Ajax, Notificat
         });
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement} video
+     */
     function captureFromVideo(video) {
         var canvas = document.createElement("canvas");
         canvas.width = video.videoWidth || 1280;
@@ -45,6 +59,12 @@ define(["jquery", "core/ajax", "core/notification"], function($, Ajax, Notificat
         return canvas.toDataURL("image/jpeg", 0.85);
     }
 
+    /**
+     *
+     * @param {HTMLElement} container
+     * @param {Object} resp
+     * @param {Object} labels
+     */
     function renderRows(container, resp, labels) {
         container.empty();
         var fields = [
@@ -94,6 +114,11 @@ define(["jquery", "core/ajax", "core/notification"], function($, Ajax, Notificat
         }
     }
 
+    /**
+     *
+     * @param {HTMLElement} box
+     * @param {Object} usage
+     */
     function updateUsage(box, usage) {
         if (!usage) {
             return;
@@ -105,11 +130,25 @@ define(["jquery", "core/ajax", "core/notification"], function($, Ajax, Notificat
         );
     }
 
+    /**
+     *
+     * @param {HTMLElement} box
+     * @param {string} message
+     * @param {string} type
+     */
     function setStatus(box, message, type) {
         box.removeClass("d-none alert-secondary alert-danger alert-success alert-info");
         box.addClass("alert alert-" + (type || "secondary")).text(message || "");
     }
 
+    /**
+     *
+     * @param {HTMLElement} resultBox
+     * @param {HTMLElement} fieldsBox
+     * @param {HTMLElement} rawBox
+     * @param {HTMLElement} detailLink
+     * @param {string} message
+     */
     function showError(resultBox, fieldsBox, rawBox, detailLink, message) {
         resultBox.removeClass("d-none");
         fieldsBox.html($('<div class="alert alert-danger mb-0"></div>').text(message));
@@ -117,6 +156,10 @@ define(["jquery", "core/ajax", "core/notification"], function($, Ajax, Notificat
         detailLink.addClass("d-none");
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement|HTMLCanvasElement|HTMLImageElement} image
+     */
     function callOcr(image) {
         return Ajax.call([{
             methodname: "local_moodle_proctor_test_vision_ocr",
@@ -124,6 +167,16 @@ define(["jquery", "core/ajax", "core/notification"], function($, Ajax, Notificat
         }])[0];
     }
 
+    /**
+     *
+     * @param {string} dataUrl
+     * @param {Object} strings
+     * @param {Object} labels
+     * @param {HTMLElement} resultBox
+     * @param {HTMLElement} usageBox
+     * @param {HTMLElement} statusBox
+     * @param {HTMLElement} preview
+     */
     function runOcr(dataUrl, strings, labels, resultBox, usageBox, statusBox, preview) {
         var btn = $("#proctor-vision-capture");
         var fieldsBox = resultBox.find("[data-role=fields]");
@@ -171,6 +224,10 @@ define(["jquery", "core/ajax", "core/notification"], function($, Ajax, Notificat
         });
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement} video
+     */
     function startCamera(video) {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
             return Promise.reject(new Error("no camera"));
@@ -185,6 +242,9 @@ define(["jquery", "core/ajax", "core/notification"], function($, Ajax, Notificat
         });
     }
 
+    /**
+     *
+     */
     function stopCamera() {
         if (stream) {
             stream.getTracks().forEach(function(t) {
@@ -194,6 +254,11 @@ define(["jquery", "core/ajax", "core/notification"], function($, Ajax, Notificat
         }
     }
 
+    /**
+     *
+     * @param {Object} strings
+     * @param {Object} fieldLabels
+     */
     function init(strings, fieldLabels) {
         var video = document.getElementById("proctor-vision-video");
         var preview = $("#proctor-vision-preview");

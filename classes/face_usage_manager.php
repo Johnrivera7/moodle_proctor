@@ -1,9 +1,18 @@
 <?php
 // This file is part of Moodle - http://moodle.org/
 //
-// @package    local_moodle_proctor
-// @copyright  2026 John Rivera
-// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_moodle_proctor;
 
@@ -15,14 +24,21 @@ require_once(__DIR__ . '/../lib.php');
  * Tracks Amazon Rekognition face-comparison usage, limits and admin alerts.
  *
  * Mirrors ocr_usage_manager but for the CompareFaces API (facematch log).
+ *
+ * @copyright  2026 John Rivera <https://github.com/Johnrivera7>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class face_usage_manager {
-
+    /** @var string Face comparison made during enrollment. */
     public const SOURCE_ENROLLMENT = 'enrollment';
+    /** @var string Face comparison made from the admin face test. */
     public const SOURCE_FACETEST = 'facetest';
+    /** @var string Face comparison made when entering a quiz. */
     public const SOURCE_QUIZ = 'quiz_entry';
 
     /**
+     * Start of the current month.
+     *
      * @return int Unix timestamp of current month start (site timezone).
      */
     public static function month_start(): int {
@@ -31,6 +47,8 @@ class face_usage_manager {
     }
 
     /**
+     * Configured monthly Rekognition call limit (0 = unlimited).
+     *
      * @return int
      */
     public static function monthly_limit(): int {
@@ -39,6 +57,8 @@ class face_usage_manager {
     }
 
     /**
+     * Number of calls at which the usage warning alert is sent.
+     *
      * @return int
      */
     public static function alert_threshold(): int {
@@ -52,6 +72,8 @@ class face_usage_manager {
     }
 
     /**
+     * Number of billable face comparisons made this month.
+     *
      * @param bool $includetests Include admin face tests.
      * @return int
      */
@@ -67,6 +89,8 @@ class face_usage_manager {
     }
 
     /**
+     * Number of face comparisons left this month.
+     *
      * @return int
      */
     public static function remaining(): int {
@@ -78,6 +102,8 @@ class face_usage_manager {
     }
 
     /**
+     * Whether the monthly face comparison limit has been reached.
+     *
      * @return bool
      */
     public static function is_limit_reached(): bool {
@@ -89,6 +115,8 @@ class face_usage_manager {
     }
 
     /**
+     * Check whether another face comparison is allowed this month.
+     *
      * @return string Empty if allowed, else localized error.
      */
     public static function assert_can_use(): string {
@@ -197,6 +225,8 @@ class face_usage_manager {
     }
 
     /**
+     * Whether a face comparison from this source counts towards the monthly limit.
+     *
      * @param string $source
      * @param bool $istest
      * @return bool
@@ -245,6 +275,8 @@ class face_usage_manager {
     }
 
     /**
+     * Email the usage warning or limit-reached alert to the configured recipient.
+     *
      * @param string $type warn|limit
      * @param int $used
      * @param int $limit

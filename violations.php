@@ -1,14 +1,31 @@
 <?php
 // This file is part of Moodle - http://moodle.org/
 //
-// @package    local_moodle_proctor
-// @copyright  2026 John Rivera
-// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Proctoring violations list and release of blocked attempts.
+ *
+ * @package    local_moodle_proctor
+ * @copyright  2026 John Rivera <https://github.com/Johnrivera7>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
 
 /**
  * Academic integrity violations: evidence, history and "give another chance".
  */
-require_once(__DIR__ . '/bootstrap.php');
+require_once(__DIR__ . '/../../config.php');
 
 use local_moodle_proctor\violation_manager;
 
@@ -37,8 +54,12 @@ if ($releaseattempt && $canrelease && confirm_sesskey()) {
     if ($own) {
         $note = trim(optional_param('note', '', PARAM_TEXT));
         $count = violation_manager::release($releaseattempt, (int) $USER->id, $note);
-        redirect($pageurl, get_string('violation_released', 'local_moodle_proctor', $count), null,
-            \core\output\notification::NOTIFY_SUCCESS);
+        redirect(
+            $pageurl,
+            get_string('violation_released', 'local_moodle_proctor', $count),
+            null,
+            \core\output\notification::NOTIFY_SUCCESS
+        );
     }
 }
 
@@ -60,8 +81,11 @@ if ($cm) {
 }
 echo html_writer::tag('p', get_string('violations_intro', 'local_moodle_proctor'), ['class' => 'text-muted']);
 if ($quizid) {
-    echo html_writer::link(new moodle_url('/local/moodle_proctor/violations.php', ['courseid' => $courseid]),
-        get_string('violations_all_quizzes', 'local_moodle_proctor'), ['class' => 'd-block mb-3']);
+    echo html_writer::link(
+        new moodle_url('/local/moodle_proctor/violations.php', ['courseid' => $courseid]),
+        get_string('violations_all_quizzes', 'local_moodle_proctor'),
+        ['class' => 'd-block mb-3']
+    );
 }
 
 $rows = $DB->get_records_sql(
@@ -72,7 +96,9 @@ $rows = $DB->get_records_sql(
   LEFT JOIN {quiz} q ON q.id = v.quizid
       WHERE v.courseid = :courseid" . ($quizid ? " AND v.quizid = :quizid" : "") . "
    ORDER BY CASE WHEN v.status = 1 THEN 0 ELSE 1 END, v.timecreated DESC",
-    ['courseid' => $courseid, 'quizid' => $quizid], 0, 500
+    ['courseid' => $courseid, 'quizid' => $quizid],
+    0,
+    500
 );
 
 if (!$rows) {
@@ -82,12 +108,18 @@ if (!$rows) {
 }
 
 $statuslabels = [
-    violation_manager::STATUS_BLOCKED => html_writer::span(get_string('violation_status_blocked', 'local_moodle_proctor'),
-        'badge bg-danger'),
-    violation_manager::STATUS_RELEASED => html_writer::span(get_string('violation_status_released', 'local_moodle_proctor'),
-        'badge bg-success'),
-    violation_manager::STATUS_RECORDED => html_writer::span(get_string('violation_status_recorded', 'local_moodle_proctor'),
-        'badge bg-warning text-dark'),
+    violation_manager::STATUS_BLOCKED => html_writer::span(
+        get_string('violation_status_blocked', 'local_moodle_proctor'),
+        'badge bg-danger'
+    ),
+    violation_manager::STATUS_RELEASED => html_writer::span(
+        get_string('violation_status_released', 'local_moodle_proctor'),
+        'badge bg-success'
+    ),
+    violation_manager::STATUS_RECORDED => html_writer::span(
+        get_string('violation_status_recorded', 'local_moodle_proctor'),
+        'badge bg-warning text-dark'
+    ),
 ];
 
 $table = new html_table();

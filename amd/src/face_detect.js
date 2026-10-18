@@ -16,6 +16,10 @@ define([], function() {
     var detector = null;
     var lastTimestamp = 0;
 
+    /**
+     *
+     * @param {Object} cfg
+     */
     function configure(cfg) {
         if (cfg && cfg.mediapipeBase) {
             base = String(cfg.mediapipeBase).replace(/\/?$/, '/');
@@ -32,7 +36,7 @@ define([], function() {
             if (!base) {
                 return Promise.resolve(null);
             }
-            loadPromise = import(base + 'vision_bundle.mjs').then(function(Vision) {
+            loadPromise = loadEsModule(base + 'loader.mjs', 'MoodleProctorVision').then(function(Vision) {
                 // MediaPipe passes self.Module to the wasm factory (and clears it afterwards).
                 self.Module = wasmOutput();
                 return Vision.FaceDetector.createFromOptions({
@@ -57,6 +61,39 @@ define([], function() {
         return loadPromise;
     }
 
+    /**
+     * Load an ES module through a tiny loader (thirdparty/.../loader.mjs) that puts it on window.
+     * AMD modules cannot use import(), so a module script does it for us.
+     *
+     * @param {string} src Loader URL.
+     * @param {string} globalName Property the loader sets on window.
+     * @return {Promise<Object>}
+     */
+    function loadEsModule(src, globalName) {
+        if (window[globalName]) {
+            return Promise.resolve(window[globalName]);
+        }
+        return new Promise(function(resolve, reject) {
+            var script = document.createElement('script');
+            script.type = 'module';
+            script.src = src;
+            script.onload = function() {
+                if (window[globalName]) {
+                    resolve(window[globalName]);
+                } else {
+                    reject(new Error(globalName + ' missing'));
+                }
+            };
+            script.onerror = function() {
+                reject(new Error('Failed to load ' + src));
+            };
+            document.head.appendChild(script);
+        });
+    }
+
+    /**
+     *
+     */
     function debugEnabled() {
         return !!(window.M && window.M.cfg && window.M.cfg.developerdebug);
     }
@@ -79,7 +116,7 @@ define([], function() {
                 if (!debugEnabled()) {
                     return;
                 }
-                // glog prefixes: I = info, W = warning, E/F = error/fatal.
+                // Glog prefixes: I = info, W = warning, E/F = error/fatal.
                 if (/^[EF]\d{4}\s/.test(text) || /^(ERROR|FATAL)\b/.test(text)) {
                     window.console.error('[mediapipe]', text);
                 } else if (/^I\d{4}\s/.test(text) || /^INFO\b/.test(text)) {
@@ -91,10 +128,17 @@ define([], function() {
         };
     }
 
+    /**
+     *
+     */
     function isReady() {
         return !!detector;
     }
 
+    /**
+     *
+     * @param {HTMLVideoElement|HTMLCanvasElement|HTMLImageElement} source
+     */
     function sourceSize(source) {
         return {
             w: source.videoWidth || source.naturalWidth || source.width || 0,

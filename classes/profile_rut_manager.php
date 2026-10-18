@@ -1,22 +1,34 @@
 <?php
 // This file is part of Moodle - http://moodle.org/
 //
-// @package    local_moodle_proctor
-// @copyright  2026 John Rivera
-// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_moodle_proctor;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Gestión del campo personalizado RUT en el perfil de usuario Moodle.
+ *
+ * @copyright  2026 John Rivera <https://github.com/Johnrivera7>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class profile_rut_manager {
-
+    /** @var string Default shortname of the RUT profile field. */
     public const DEFAULT_SHORTNAME = 'rut';
 
     /**
+     * Configured shortname of the RUT profile field.
+     *
      * @return string
      */
     public static function get_config_shortname(): string {
@@ -59,6 +71,8 @@ class profile_rut_manager {
     }
 
     /**
+     * Id of the plugin profile field category, created if missing.
+     *
      * @return int
      */
     protected static function get_or_create_category_id(): int {
@@ -134,6 +148,8 @@ class profile_rut_manager {
     }
 
     /**
+     * RUT stored in the user profile.
+     *
      * @param int $userid
      * @return string RUT normalizado 12345678-9 o vacío
      */
@@ -158,6 +174,8 @@ class profile_rut_manager {
     }
 
     /**
+     * Store a valid RUT in the user profile, creating the field if needed.
+     *
      * @param int $userid
      * @param string $rut
      * @return bool
@@ -198,6 +216,8 @@ class profile_rut_manager {
     }
 
     /**
+     * Whether two RUTs are the same once normalised.
+     *
      * @param string $a
      * @param string $b
      * @return bool

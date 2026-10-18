@@ -29,7 +29,6 @@ require_once(__DIR__ . '/../lib.php');
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class violation_manager {
-
     /** @var int Attempt blocked until a teacher releases it. */
     public const STATUS_BLOCKED = 1;
     /** @var int Released by a teacher. */
@@ -45,6 +44,8 @@ class violation_manager {
     protected const NOTIFY_COOLDOWN = 900;
 
     /**
+     * Whether violations block the attempt.
+     *
      * @return bool Block attempts (true) or only record and notify (false).
      */
     public static function blocks(): bool {
@@ -62,8 +63,14 @@ class violation_manager {
         if ($attemptid <= 0) {
             return null;
         }
-        $records = $DB->get_records('local_moodle_proctor_violation',
-            ['attemptid' => $attemptid, 'status' => self::STATUS_BLOCKED], 'timecreated DESC', '*', 0, 1);
+        $records = $DB->get_records(
+            'local_moodle_proctor_violation',
+            ['attemptid' => $attemptid, 'status' => self::STATUS_BLOCKED],
+            'timecreated DESC',
+            '*',
+            0,
+            1
+        );
         return $records ? reset($records) : null;
     }
 
@@ -76,8 +83,14 @@ class violation_manager {
      */
     public static function get_quiz_block(int $userid, int $quizid): ?\stdClass {
         global $DB;
-        $records = $DB->get_records('local_moodle_proctor_violation',
-            ['userid' => $userid, 'quizid' => $quizid, 'status' => self::STATUS_BLOCKED], 'timecreated DESC', '*', 0, 1);
+        $records = $DB->get_records(
+            'local_moodle_proctor_violation',
+            ['userid' => $userid, 'quizid' => $quizid, 'status' => self::STATUS_BLOCKED],
+            'timecreated DESC',
+            '*',
+            0,
+            1
+        );
         return $records ? reset($records) : null;
     }
 
@@ -92,16 +105,25 @@ class violation_manager {
      * @param bool|null $block Block the attempt (the quiz rule decides); null = site default.
      * @return \stdClass The violation record.
      */
-    public static function record(\stdClass $session, string $reason, int $snapshotid, string $evidence, array $detail,
-            ?bool $block = null): \stdClass {
+    public static function record(
+        \stdClass $session,
+        string $reason,
+        int $snapshotid,
+        string $evidence,
+        array $detail,
+        ?bool $block = null
+    ): \stdClass {
         global $DB;
 
         $block = $block ?? self::blocks();
         $alreadyblocked = self::get_block((int) $session->attemptid) !== null;
         $status = ($block && !$alreadyblocked) ? self::STATUS_BLOCKED : self::STATUS_RECORDED;
         $now = time();
-        $recent = $DB->record_exists_select('local_moodle_proctor_violation',
-            'attemptid = ? AND reason = ? AND timecreated > ?', [(int) $session->attemptid, $reason, $now - self::NOTIFY_COOLDOWN]);
+        $recent = $DB->record_exists_select(
+            'local_moodle_proctor_violation',
+            'attemptid = ? AND reason = ? AND timecreated > ?',
+            [(int) $session->attemptid, $reason, $now - self::NOTIFY_COOLDOWN]
+        );
 
         $record = (object) [
             'sessionid' => (int) $session->id,
@@ -132,8 +154,12 @@ class violation_manager {
             }
         }
 
-        (new incident_logger())->log((int) $session->id, 'integrity_violation', incident_logger::SEVERITY_CRITICAL,
-            json_encode(['violationid' => (int) $record->id, 'reason' => $reason] + $detail, JSON_UNESCAPED_UNICODE));
+        (new incident_logger())->log(
+            (int) $session->id,
+            'integrity_violation',
+            incident_logger::SEVERITY_CRITICAL,
+            json_encode(['violationid' => (int) $record->id, 'reason' => $reason] + $detail, JSON_UNESCAPED_UNICODE)
+        );
 
         if (!$alreadyblocked && !$recent && !empty(local_moodle_proctor_get_config()->notifyviolations)) {
             self::notify_violation($record);
@@ -166,8 +192,12 @@ class violation_manager {
         $first = reset($open);
         $session = $DB->get_record('local_moodle_proctor_session', ['id' => $first->sessionid]);
         if ($session) {
-            (new incident_logger())->log((int) $session->id, 'attempt_released', incident_logger::SEVERITY_INFO,
-                json_encode(['by' => $teacherid, 'note' => $note], JSON_UNESCAPED_UNICODE));
+            (new incident_logger())->log(
+                (int) $session->id,
+                'attempt_released',
+                incident_logger::SEVERITY_INFO,
+                json_encode(['by' => $teacherid, 'note' => $note], JSON_UNESCAPED_UNICODE)
+            );
         }
         if (!empty(local_moodle_proctor_get_config()->notifyviolations)) {
             self::notify_release($first, $teacherid, $note);
@@ -198,12 +228,16 @@ class violation_manager {
     }
 
     /**
+     * URL of the violation review page.
+     *
      * @param \stdClass $violation
      * @return \moodle_url
      */
     public static function review_url(\stdClass $violation): \moodle_url {
-        return new \moodle_url('/local/moodle_proctor/violations.php',
-            ['courseid' => (int) $violation->courseid, 'id' => (int) $violation->id]);
+        return new \moodle_url(
+            '/local/moodle_proctor/violations.php',
+            ['courseid' => (int) $violation->courseid, 'id' => (int) $violation->id]
+        );
     }
 
     /**
@@ -236,17 +270,27 @@ class violation_manager {
             if ((int) $teacher->id === (int) $student->id) {
                 continue;
             }
-            self::send('violation', $teacher, (int) $course->id,
+            self::send(
+                'violation',
+                $teacher,
+                (int) $course->id,
                 get_string('violation_msg_subject', 'local_moodle_proctor', $a),
                 get_string('violation_msg_body', 'local_moodle_proctor', $a),
-                self::review_url($violation), get_string('violation_review', 'local_moodle_proctor'));
+                self::review_url($violation),
+                get_string('violation_review', 'local_moodle_proctor')
+            );
         }
 
         $studentkey = (int) $violation->status === self::STATUS_BLOCKED ? 'violation_msg_student_blocked' : 'violation_msg_student';
-        self::send('violationstudent', $student, (int) $course->id,
+        self::send(
+            'violationstudent',
+            $student,
+            (int) $course->id,
             get_string('violation_msg_student_subject', 'local_moodle_proctor', $a),
             get_string($studentkey, 'local_moodle_proctor', $a),
-            new \moodle_url('/course/view.php', ['id' => (int) $course->id]), $a->course);
+            new \moodle_url('/course/view.php', ['id' => (int) $course->id]),
+            $a->course
+        );
     }
 
     /**
@@ -272,13 +316,20 @@ class violation_manager {
             'teacher' => $teacher ? fullname($teacher) : '',
             'note' => $note !== '' ? $note : '—',
         ];
-        self::send('attemptreleased', $student, (int) $violation->courseid,
+        self::send(
+            'attemptreleased',
+            $student,
+            (int) $violation->courseid,
             get_string('violation_release_subject', 'local_moodle_proctor', $a),
             get_string('violation_release_body', 'local_moodle_proctor', $a),
-            $url, $a->quiz);
+            $url,
+            $a->quiz
+        );
     }
 
     /**
+     * Send a notification message.
+     *
      * @param string $provider
      * @param \stdClass $to
      * @param int $courseid
@@ -287,8 +338,15 @@ class violation_manager {
      * @param \moodle_url $url
      * @param string $urlname
      */
-    protected static function send(string $provider, \stdClass $to, int $courseid, string $subject, string $body,
-            \moodle_url $url, string $urlname): void {
+    protected static function send(
+        string $provider,
+        \stdClass $to,
+        int $courseid,
+        string $subject,
+        string $body,
+        \moodle_url $url,
+        string $urlname
+    ): void {
         $message = new \core\message\message();
         $message->component = 'local_moodle_proctor';
         $message->name = $provider;
