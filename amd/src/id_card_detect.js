@@ -217,7 +217,8 @@ define([], function() {
             return '';
         }
         var region = fallbackFrameRect(videoEl, frameEl);
-        var canvas = cropVideoRegion(videoEl, region, 2);
+        // Upscale only low-resolution streams; a 1080p frame is already ~1800 px wide.
+        var canvas = cropVideoRegion(videoEl, region, videoEl.videoWidth >= 1600 ? 1 : 2);
         if (!canvas) {
             return '';
         }
@@ -236,11 +237,13 @@ define([], function() {
             return fail;
         }
         var region = fallbackFrameRect(videoEl, frameEl);
-        var canvas = cropVideoRegion(videoEl, region, 1);
+        // Thresholds below were tuned on a ~900 px wide frame (720p camera). Analyse at that
+        // width whatever the camera resolution, so a 1080p stream is not judged "blurry".
+        var canvas = cropVideoRegion(videoEl, region, Math.min(1, 900 / Math.max(1, region.w * videoEl.videoWidth)));
         if (!canvas) {
             return fail;
         }
-        var ctx = canvas.getContext('2d');
+        var ctx = canvas.getContext('2d', {willReadFrequently: true});
         var imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
         var d = imgData.data;
         var i;

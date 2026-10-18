@@ -252,5 +252,64 @@ function xmldb_local_moodle_proctor_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026062607, 'local', 'moodle_proctor');
     }
 
+    if ($oldversion < 2026101701) {
+        $table = new xmldb_table('local_moodle_proctor_violation');
+        if (!$dbman->table_exists($table)) {
+            $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+            $table->add_field('sessionid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+            $table->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+            $table->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('quizid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('attemptid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('reason', XMLDB_TYPE_CHAR, '50', null, XMLDB_NOTNULL, null, null);
+            $table->add_field('detail', XMLDB_TYPE_TEXT, null, null, null, null, null);
+            $table->add_field('snapshotid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('evidencepath', XMLDB_TYPE_CHAR, '255', null, null, null, null);
+            $table->add_field('status', XMLDB_TYPE_INTEGER, '2', null, XMLDB_NOTNULL, null, '1');
+            $table->add_field('releasedby', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('releasenote', XMLDB_TYPE_TEXT, null, null, null, null, null);
+            $table->add_field('timereleased', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+            $table->add_key('userid', XMLDB_KEY_FOREIGN, ['userid'], 'user', ['id']);
+            $table->add_index('attemptstatus', XMLDB_INDEX_NOTUNIQUE, ['attemptid', 'status']);
+            $table->add_index('coursetime', XMLDB_INDEX_NOTUNIQUE, ['courseid', 'timecreated']);
+            $dbman->create_table($table);
+        }
+
+        $config = get_config('local_moodle_proctor');
+        // One interval now drives capture + identity check; 5 min keeps Rekognition usage low.
+        if (!isset($config->camshotinterval) || (int) $config->camshotinterval === 30) {
+            set_config('camshotinterval', 300, 'local_moodle_proctor');
+        }
+        // The local engine is now SFace (cosine x100, 36 = OpenCV reference); 55 was the old histogram default.
+        if (!isset($config->facematchthreshold) || (int) $config->facematchthreshold === 55) {
+            set_config('facematchthreshold', 36, 'local_moodle_proctor');
+        }
+        $defaults = [
+            'facecheckinterval' => 30,
+            'quizreference' => 'face',
+            'violationaction' => 'block',
+            'nofacetolerance' => 2,
+            'enrollmentvalidity' => 0,
+            'notifyviolations' => 1,
+        ];
+        foreach ($defaults as $key => $value) {
+            if (get_config('local_moodle_proctor', $key) === false) {
+                set_config($key, $value, 'local_moodle_proctor');
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026101701, 'local', 'moodle_proctor');
+    }
+
+    if ($oldversion < 2026101702) {
+        // Non-editing teachers can also give another chance on blocked attempts.
+        $syscontext = context_system::instance();
+        foreach (get_archetype_roles('teacher') as $role) {
+            assign_capability('local/moodle_proctor:releaseattempt', CAP_ALLOW, $role->id, $syscontext->id);
+        }
+        upgrade_plugin_savepoint(true, 2026101702, 'local', 'moodle_proctor');
+    }
+
     return true;
 }

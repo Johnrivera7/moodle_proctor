@@ -62,8 +62,11 @@ class log_incident extends external_api {
             throw new \moodle_exception('invalidsession', 'local_moodle_proctor');
         }
 
+        // Every type the quiz page and the browser extension report.
         $allowed = [
             'tab_hidden', 'focus_lost', 'camera_off', 'copy_attempt', 'paste_attempt', 'extension_lost',
+            'fullscreen_exit', 'screen_share_stopped', 'multiple_displays', 'audio_detected',
+            'keyboard_shortcut', 'ai_tool', 'browser_left',
         ];
         if (!in_array($type, $allowed, true)) {
             $type = 'unknown';
@@ -78,10 +81,25 @@ class log_incident extends external_api {
             $severity = incident_logger::SEVERITY_WARNING;
         }
 
+        // A blocked attempt stays blocked; nothing more to evaluate.
+        $block = \local_moodle_proctor\violation_manager::get_block((int) $session->attemptid);
+        if ($block) {
+            return array_merge(['success' => true, 'incidentid' => 0],
+                \local_moodle_proctor\proctor_monitor::blocked_status($block));
+        }
+
         $logger = new incident_logger();
         $record = $logger->log($sessionid, $type, $severity, $detail);
 
-        $alert = analysis_processor::build_live_alert_for_incident($type);
+        $alert = analysis_processor::build_live_alert_for_incident($type)
+            + \local_moodle_proctor\proctor_monitor::empty_status();
+
+        // The quiz's rules decide whether this (repeated) incident notifies or blocks.
+        $violation = \local_moodle_proctor\quiz_rules::evaluate_incident($session, $type, $severity);
+        if ($violation && \local_moodle_proctor\violation_manager::get_block((int) $session->attemptid)) {
+            $alert['blocked'] = true;
+            $alert['blockmessage'] = \local_moodle_proctor\violation_manager::block_message($violation);
+        }
 
         return array_merge([
             'success' => true,

@@ -423,12 +423,25 @@ class python_runner {
     }
 
     /**
+     * Local face recognition ready: venv with OpenCV plus the YuNet/SFace models shipped in python/models.
+     *
+     * @return bool
+     */
+    public static function local_face_engine_ready(): bool {
+        $models = self::python_dir() . '/models';
+        return is_file($models . '/face_detection_yunet_2023mar.onnx')
+            && is_file($models . '/face_recognition_sface_2021dec.onnx')
+            && self::venv_is_ready();
+    }
+
+    /**
      * Compare a live face with an enrollment photo using the local OpenCV script.
      *
      * @param string $referencebinary Enrollment JPEG.
      * @param string $livebinary Live JPEG.
      * @param int $threshold Score 0–100 below which the face is a mismatch.
-     * @return array{ok: bool, matched: bool, similarity: float, reason: string, error: string}
+     * @return array{ok: bool, matched: bool, similarity: float, reason: string, error: string,
+     *     facecount: int, faces: array, imagewidth: int, imageheight: int, engine: string}
      */
     public static function compare_live_to_reference(string $referencebinary, string $livebinary, int $threshold): array {
         $fail = [
@@ -437,6 +450,11 @@ class python_runner {
             'similarity' => 0.0,
             'reason' => 'error',
             'error' => '',
+            'facecount' => -1,
+            'faces' => [],
+            'imagewidth' => 0,
+            'imageheight' => 0,
+            'engine' => '',
         ];
 
         if (!self::venv_is_ready()) {
@@ -457,7 +475,9 @@ class python_runner {
         $jobrel = 'identity_checks/job_' . $id . '.json';
         $resultrel = 'identity_checks/result_' . $id . '.json';
 
-        if (!$storage->save_file($refrel, $referencebinary) || !$storage->save_file($liverel, $livebinary)) {
+        // An empty reference only counts faces (no identity check).
+        $hasref = $referencebinary !== '';
+        if (($hasref && !$storage->save_file($refrel, $referencebinary)) || !$storage->save_file($liverel, $livebinary)) {
             $fail['error'] = 'write';
             return $fail;
         }
@@ -466,9 +486,11 @@ class python_runner {
             'snapshotid' => $id,
             'image' => $storage->absolute_path($liverel),
             'result' => $storage->absolute_path($resultrel),
-            'reference_image' => $storage->absolute_path($refrel),
             'match_threshold' => max(1, min(100, $threshold)),
         ];
+        if ($hasref) {
+            $job['reference_image'] = $storage->absolute_path($refrel);
+        }
         $storage->save_file($jobrel, json_encode($job));
 
         $run = self::run_job($storage->absolute_path($jobrel), $storage->get_basepath());
@@ -494,6 +516,11 @@ class python_runner {
             'similarity' => $score,
             'reason' => $reason,
             'error' => (string) ($run['stderr'] ?? ''),
+            'facecount' => (int) ($data['face_count'] ?? -1),
+            'faces' => is_array($data['faces'] ?? null) ? $data['faces'] : [],
+            'imagewidth' => (int) ($data['image_width'] ?? 0),
+            'imageheight' => (int) ($data['image_height'] ?? 0),
+            'engine' => (string) ($data['engine'] ?? ''),
         ];
     }
 

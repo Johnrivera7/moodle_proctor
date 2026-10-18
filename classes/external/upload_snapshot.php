@@ -35,6 +35,8 @@ class upload_snapshot extends external_api {
             'attemptid' => new external_value(PARAM_INT, 'Quiz attempt id'),
             'image' => new external_value(PARAM_RAW, 'Base64 JPEG image'),
             'cmid' => new external_value(PARAM_INT, 'Course module id'),
+            'purpose' => new external_value(PARAM_ALPHA,
+                'identity = faces + identity check; faces = local face count only (free)', VALUE_DEFAULT, 'identity'),
         ]);
     }
 
@@ -42,16 +44,28 @@ class upload_snapshot extends external_api {
      * @param int $attemptid
      * @param string $image
      * @param int $cmid
+     * @param string $purpose
      * @return array
      */
-    public static function execute(int $attemptid, string $image, int $cmid): array {
+    public static function execute(int $attemptid, string $image, int $cmid, string $purpose = 'identity'): array {
         global $DB, $USER;
 
         self::validate_parameters(self::execute_parameters(), [
             'attemptid' => $attemptid,
             'image' => $image,
             'cmid' => $cmid,
+            'purpose' => $purpose,
         ]);
+        $facesonly = $purpose === 'faces';
+
+        // Cost guard: never run the (possibly paid) identity check more often than configured for
+        // this attempt, whatever the browser asks; page reloads would otherwise re-check every page.
+        global $SESSION;
+        $interval = max(10, (int) local_moodle_proctor_get_config()->camshotinterval);
+        $lastidentity = (int) ($SESSION->local_moodle_proctor_lastidentity[$attemptid] ?? 0);
+        if (!$facesonly && $lastidentity > 0 && time() - $lastidentity < $interval * 0.8) {
+            $facesonly = true;
+        }
 
         $context = context_module::instance($cmid);
         self::validate_context($context);
@@ -68,6 +82,29 @@ class upload_snapshot extends external_api {
 
         $sessions = new session_manager();
         $session = $sessions->start((int) $USER->id, (int) $cm->course, (int) $quiz->id, $attemptid);
+
+        // Blocked attempts are not analysed again (no extra paid calls) until a teacher releases them.
+        $block = \local_moodle_proctor\violation_manager::get_block($attemptid);
+        if ($block) {
+            return array_merge([
+                'success' => true,
+                'sessionid' => (int) $session->id,
+                'snapshotid' => 0,
+                'sequence' => 0,
+            ], \local_moodle_proctor\proctor_monitor::blocked_status($block));
+        }
+
+        // The frequent "more than one person" check only runs on the free local engine.
+        if ($facesonly && !\local_moodle_proctor\face_matcher::local_available()) {
+            return array_merge([
+                'success' => true,
+                'sessionid' => (int) $session->id,
+                'snapshotid' => 0,
+                'sequence' => 0,
+            ], \local_moodle_proctor\analysis_processor::empty_alert_response(),
+                \local_moodle_proctor\proctor_monitor::empty_status());
+        }
+
         $sequence = $sessions->next_sequence((int) $session->id);
 
         $binary = base64_decode(preg_replace('#^data:image/\w+;base64,#', '', $image));
@@ -80,9 +117,19 @@ class upload_snapshot extends external_api {
             throw new \moodle_exception('storage_writefailed', 'local_moodle_proctor');
         }
 
-        $snap = $sessions->add_snapshot((int) $session->id, $relpath, $sequence);
+        // Capture and identity check happen in this same request when an engine is available.
+        $now = \local_moodle_proctor\proctor_monitor::can_analyse_now();
+        $snap = $sessions->add_snapshot((int) $session->id, $relpath, $sequence, !$now);
 
-        $alert = analysis_processor::process_snapshot_immediate($snap, $storage);
+        if ($now) {
+            $alert = \local_moodle_proctor\proctor_monitor::analyse($session, $snap, $binary, $facesonly);
+            if (!$facesonly) {
+                $SESSION->local_moodle_proctor_lastidentity[$attemptid] = time();
+            }
+        } else {
+            $alert = analysis_processor::process_snapshot_immediate($snap, $storage)
+                + \local_moodle_proctor\proctor_monitor::empty_status();
+        }
 
         return array_merge([
             'success' => true,
@@ -119,6 +166,11 @@ class upload_snapshot extends external_api {
             'imagewidth' => new external_value(PARAM_INT, 'Analysis image width'),
             'imageheight' => new external_value(PARAM_INT, 'Analysis image height'),
             'facesjson' => new external_value(PARAM_RAW, 'JSON array of face bounding boxes'),
+            'identitychecked' => new external_value(PARAM_BOOL, 'Identity compared with the enrolled face', VALUE_OPTIONAL),
+            'identitymatched' => new external_value(PARAM_BOOL, 'Same person as enrolled', VALUE_OPTIONAL),
+            'similarity' => new external_value(PARAM_FLOAT, 'Similarity 0-100 with the enrolled face', VALUE_OPTIONAL),
+            'blocked' => new external_value(PARAM_BOOL, 'Attempt blocked by an integrity violation', VALUE_OPTIONAL),
+            'blockmessage' => new external_value(PARAM_TEXT, 'Message for the student when blocked', VALUE_OPTIONAL),
         ];
     }
 }

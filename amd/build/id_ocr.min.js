@@ -536,7 +536,8 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         if (!text) {
             return '';
         }
-        return text.replace(/\b(NACIONALIDAD|SEXO|CHILENA|CHILE|REPUBLICA|CEDULA|IDENTIDAD|DOCUMENTO|EMISION|VENCIMIENTO|FECHA|NUMERO|NOMBRES|APELLIDOS|RUN|RUT)\b/gi, ' ');
+        // Also labels the OCR misread by one letter (AFELLIDOS, NOMBRFS).
+        return text.replace(/\b(NACIONALIDAD|SEXO|CHILENA|CHILE|REPUBLICA|CEDULA|IDENTIDAD|DOCUMENTO|EMISION|VENCIMIENTO|FECHA|NUMERO|N[O0]MBR[EF3]S|A[PFR]ELL[I1]D[O0]S|RUN|RUT)\b/gi, ' ');
     }
 
     function extractFieldValue(text, labels, maxWords) {
@@ -548,7 +549,7 @@ define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
         line = line.split('\n').map(function(row) {
             return cleanNameLine(row);
         }).filter(Boolean)[0] || '';
-        var stop = /^(NACIONALIDAD|SEXO|CHILENA|CHILE|FECHA|NUMERO|DOCUMENTO|EMISION|VENCIMIENTO|NOMBRES|APELLIDOS|RUN|RUT|REPUBLICA|CEDULA|IDENTIDAD)/i;
+        var stop = /^(NACIONALIDAD|SEXO|CHILENA|CHILE|FECHA|NUMERO|DOCUMENTO|EMISION|VENCIMIENTO|N[O0]MBR[EF3]S|A[PFR]ELL[I1]D[O0]S|RUN|RUT|REPUBLICA|CEDULA|IDENTIDAD)/i;
         var words = line.split(/\s+/).filter(Boolean);
         var out = [];
         var i;

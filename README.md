@@ -4,9 +4,9 @@
 [![PHP](https://img.shields.io/badge/PHP-8.3%2B-777BB4?style=flat-square&logo=php&logoColor=white)](https://www.php.net)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square)](LICENSE)
 [![Branch](https://img.shields.io/badge/Branch-MOODLE__53-green?style=flat-square)](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_53)
-[![Version](https://img.shields.io/badge/Version-1.6.4-informational?style=flat-square)](version.php)
+[![Version](https://img.shields.io/badge/Version-1.7.0-informational?style=flat-square)](version.php)
 
-Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle con **verificación de identidad en el navegador** (cédula chilena + rostro), **OCR de cédula vía Google Cloud Vision** (PHP, con fallback Tesseract), **comparación facial cédula vs. selfie** (comparador local o **Amazon Rekognition CompareFaces**), **verificación de identidad al entrar y durante el cuestionario** (OpenCV local o Rekognition), validación de **cédula vencida**, **bloqueo del navegador** (pantalla completa, pantalla compartida, copiar/pegar y atajos), **informes de uso y comparaciones faciales** con límites y alertas por correo, almacenamiento en disco compartido, worker Python embebido (análisis facial en examen) y extensión Chromium opcional.
+Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle con **verificación de identidad en el navegador** (cédula chilena por ambos lados + prueba de vida con giro de cabeza), **OCR de cédula vía Google Cloud Vision** (frente y dorso, con fallback Tesseract), **reconocimiento facial real** (motor local OpenCV YuNet + SFace incluido, **Amazon Rekognition** o modo **mixto**), **verificación periódica de identidad y detección de otra persona durante el cuestionario**, **infracciones de integridad académica** con evidencia, **bloqueo del intento en el servidor** hasta que el docente conceda otra oportunidad, **notificaciones por mensaje de Moodle y correo**, **reglas configurables por cuestionario**, bloqueo del navegador, informes, almacenamiento en disco compartido y extensión Chromium.
 
 | | |
 |---|---|
@@ -21,21 +21,47 @@ Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle con **verificaci�
 
 ---
 
-## Suite Moodle Proctor (rama MOODLE_53 — versión **1.6.4**)
+## Suite Moodle Proctor (rama MOODLE_53 — versión **1.7.0**)
 
 | | Repositorio | Plugin | Versión | Ruta Moodle |
 |---|-------------|--------|---------|-------------|
-| 🧠 | [**moodle_proctor**](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_53) | `local_moodle_proctor` | **1.6.4** | `local/moodle_proctor/` |
-| 📝 | [**moodle_quizaccess_proctor**](https://github.com/Johnrivera7/moodle_quizaccess_proctor/tree/MOODLE_53) | `quizaccess_moodle_proctor` | **1.6.4** | `mod/quiz/accessrule/moodle_proctor/` |
-| 🧩 | [**moodle_block_proctor**](https://github.com/Johnrivera7/moodle_block_proctor/tree/MOODLE_53) | `block_moodle_proctor` | **1.6.4** | `blocks/moodle_proctor/` |
+| 🧠 | [**moodle_proctor**](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_53) | `local_moodle_proctor` | **1.7.0** | `local/moodle_proctor/` |
+| 📝 | [**moodle_quizaccess_proctor**](https://github.com/Johnrivera7/moodle_quizaccess_proctor/tree/MOODLE_53) | `quizaccess_moodle_proctor` | **1.7.0** | `mod/quiz/accessrule/moodle_proctor/` |
+| 🧩 | [**moodle_block_proctor**](https://github.com/Johnrivera7/moodle_block_proctor/tree/MOODLE_53) | `block_moodle_proctor` | **1.7.0** | `blocks/moodle_proctor/` |
 | 🐍 | [**moodle_proctor_python**](https://github.com/Johnrivera7/moodle_proctor_python/tree/MOODLE_53) | Worker OpenCV legacy | opcional | Solo si desactiva Python embebido |
-| 🌐 | [**moodle_proctor_extension**](https://github.com/Johnrivera7/moodle_proctor_extension/tree/MOODLE_53) | Extensión Chrome MV3 | **1.2.0** | Navegador |
+| 🌐 | [**moodle_proctor_extension**](https://github.com/Johnrivera7/moodle_proctor_extension/tree/MOODLE_53) | Extensión Chrome MV3 | **1.3.0** | Navegador |
 
 > Instalar **local → quizaccess → block** (obligatorios). Python embebido viene **dentro de moodle_proctor** desde v1.5 — no hace falta clonar moodle_proctor_python salvo modo legacy. La extensión Chromium sigue siendo opcional.
 
 ---
 
-## Cómo funciona ahora (v1.6.4)
+## Novedades en 1.7.0
+
+**Verificación de identidad (inscripción)**
+- **Cédula por ambos lados:** captura automática del frente (detecta la foto de la cédula con MediaPipe), lectura del **QR del dorso** en tiempo real (ZXing WASM + detector nativo) y OCR del dorso en segundo plano con Google Vision: lugar de nacimiento, **profesión** y **zona MRZ** con dígitos de control, comparada con el frente.
+- **Prueba de vida real:** centrar el rostro, girar la cabeza a un lado y al otro y volver de frente (MediaPipe en el navegador; una foto quieta no pasa). Se guardan las **4 fotos** de la prueba de vida y el rostro **recortado** sin fondo.
+- **El servidor decide:** la coincidencia cédula ↔ rostro y la prueba de vida se comprueban en el servidor; ya no se confía en el puntaje que envía el navegador.
+- Avisos claros si la cédula o el QR son de **otra persona**; nombres antes que apellidos; revisión con **todos los datos** de la cédula.
+- **Vigencia configurable** de la verificación (no vence, 30, 90, 180 o 365 días).
+
+**Durante el cuestionario**
+- **Motores de comparación seleccionables:** **Local** (OpenCV YuNet + SFace, modelos incluidos en `python/models`, sin costo), **Amazon Rekognition** o **Mixto** (local en cada foto y Rekognition solo para confirmar sospechas).
+- **Dos intervalos:** verificación de identidad (por defecto 5 min, puede usar Rekognition) y detección de **más de una persona / ausencia** (por defecto 30 s, motor local gratis). Al cambiar de página no se repite la verificación de identidad.
+- **Foto de referencia configurable:** rostro de frente de la prueba de vida (recomendado) o foto de la cédula.
+- **Infracciones de integridad académica** con foto de evidencia e historial: **bloqueo del intento en el servidor** (no se puede seguir ni iniciar otro intento) hasta que un docente, gestor o administrador **conceda otra oportunidad**.
+- **Notificaciones** al docente y al estudiante por **mensaje de Moodle y correo**.
+- **Reglas por cuestionario** (sección propia «Supervisión» en la configuración del cuestionario, regla de acceso 1.7.0).
+- Página **Infracciones de integridad** por curso y por cuestionario (pestaña **Supervisión**).
+
+**Otros**
+- Incidencias del navegador registradas con su tipo real (pantalla completa, compartir pantalla, monitores, IA, atajos, salida del navegador).
+- Extensión 1.3.0: detecta cuando el foco sale del navegador del examen; el bloque del curso muestra si está instalada y ofrece instalarla desde la Chrome Web Store.
+- Privacidad: el borrado de datos elimina también fotos, evidencias e inscripciones del disco; incluye a usuarios que solo se inscribieron.
+- Consola del navegador limpia: los mensajes de diagnóstico solo aparecen con el modo desarrollador de Moodle.
+
+---
+
+## Cómo funciona ahora (v1.7.0)
 
 El proctoring es **automático en tiempo real**; el docente revisa evidencia solo cuando hay incidencias o apelaciones.
 
@@ -49,7 +75,7 @@ flowchart TD
         E2c{Cédula vencida?}
         E3[Liveness rostro → selfie referencia]
         E3a{Motor facial}
-        E3b[Local: comparador navegador]
+        E3b[Local: SFace en el servidor]
         E3c[AWS Rekognition CompareFaces]
         E4[QR dorso + perfil RUT Moodle]
     end
@@ -106,11 +132,11 @@ flowchart TD
 | OCR cédula (RUT, nombre, fechas) | Sí (servidor PHP) | Spinner «Leyendo datos…» → confirmar campos | `engine: google-vision` en debug |
 | Cédula vencida | Sí (servidor) | Banner rojo + bloqueo si está activo | Fecha vencimiento en enrollment |
 | Match cédula ↔ selfie (enrollment) | Sí | Puntaje similitud en revisión | `matchscore` + motor (`local` / `rekognition`) |
-| **Identidad al entrar y durante el quiz** | Sí (OpenCV local o Rekognition) | Overlay «Verificando…»; se repite cada 90 s; alerta o bloqueo si no coincide | `identity_report.php` + incidencia `identity_mismatch` |
-| 2+ rostros en webcam | Sí (Python OpenCV) | Banner + miniatura con **cajas rojas** | Incidencia `multiple_faces` |
-| Rostro ≠ foto enrollment | Sí (heurística Python) | Alerta identidad | Incidencia + puntaje |
-| Cambio de pestaña / copiar | Sí (JS) | Alerta inmediata | Incidencia registrada |
-| Decisión académica final | No | — | Informes → revisar evidencia |
+| **Identidad durante el quiz** | Sí (SFace local, Rekognition o mixto) | «Verificando…» al entrar; luego cada intervalo configurado (5 min por defecto) | Incidencia `identity_mismatch` + puntaje |
+| 2+ rostros / ausencia | Sí (YuNet local, cada 30 s por defecto) | Banner + miniatura con **cajas rojas** | Incidencia `multiple_faces` / `no_face` |
+| Cambio de pestaña, IA, copiar, pantalla | Sí (JS + extensión) | Alerta inmediata | Incidencia registrada |
+| **Infracción** (según las reglas del cuestionario) | Sí (servidor) | Examen bloqueado hasta que el docente lo libere | Notificación por mensaje y correo + evidencia en **Infracciones de integridad** |
+| Conceder otra oportunidad | No (docente, gestor o admin) | Aviso «Puede continuar» | Historial con quién y cuándo liberó |
 
 ---
 
@@ -181,7 +207,7 @@ o `/local/moodle_proctor/enrollment.php?courseid=ID_CURSO`
 2. **Paso 1 — Cédula:** encuadre en el marco (cámara **trasera**, buena luz) → captura automática o **Capturar ahora**.
 3. **OCR Google Vision** (PHP) lee RUT, nombre y fechas en ~2 s; confirme o corrija. Si la cédula está **vencida**, verá aviso (y bloqueo si está activo).
 4. **Liveness** — acercarse, alejarse, girar cabeza.
-5. **Match facial** — comparador local o Amazon Rekognition (según ajustes) → puntaje de similitud en revisión.
+5. **Match facial** — motor local (SFace), Amazon Rekognition o mixto (según ajustes), calculado en el servidor → puntaje de similitud en revisión.
 6. **QR dorso** (opcional) → revisión y envío → fotos en `enrollments/` + RUT en perfil si estaba vacío.
 
 Los docentes/gestores tienen capacidad `local/moodle_proctor:enroll` y pueden probar este flujo igual que un estudiante.
@@ -417,26 +443,28 @@ El job JSON incluye la **ruta absoluta** a la imagen (`image`) y dónde escribir
 | HTTPS | Webcam + OCR en móvil | ⚠️ Fuerte |
 | Google Cloud Vision API | OCR de cédula en PHP (~1.000 imgs/mes gratis) — **recomendado** | ⚪ Recomendado |
 | Amazon Rekognition | CompareFaces cédula vs. selfie (~1.000 imgs/mes gratis 12 meses) | ⚪ Opcional |
-| Python 3.9+ + OpenCV | Análisis facial en examen (2 rostros, identidad) | ⚪ Opcional |
+| Python 3.9+ + OpenCV 4.8+ | Motor facial local (YuNet + SFace, modelos incluidos en `python/models`) | ⚪ Recomendado |
 | Tesseract OCR + `spa` | Fallback OCR cédula (Python) | ⚪ Opcional |
 | Extensión Chromium | Browser lock | ⚪ Opcional |
 
 ---
 
-## Características (v1.6.4)
+## Características (v1.7.0)
 
 - ✅ **Verificación de identidad en navegador** — cédula chilena (recomendado **celular**, cámara trasera) + liveness facial
 - ✅ **OCR de cédula en servidor** — **Google Cloud Vision** (PHP, ~2 s) como motor principal; fallback Python (Tesseract) o Tesseract.js en navegador
 - ✅ **Validación cédula vencida** — compara `fechavenc` con fecha actual; bloqueo configurable en enrollment y aviso en pruebas
-- ✅ **Comparación facial cédula vs. selfie** — motor **local** (navegador) o **Amazon Rekognition CompareFaces** (servidor, alta precisión)
-- ✅ **Verificación de identidad al entrar y durante el quiz** — compara el rostro en vivo con la foto de enrollment cada 90 s. Motor por defecto: **OpenCV local** (sin costo). Si hay credenciales y el motor es Rekognition, usa CompareFaces. Registra similitud e incidencias; el bloqueo del intento es opcional
+- ✅ **Comparación facial en el servidor** — motor **local** (OpenCV YuNet + SFace, sin costo), **Amazon Rekognition CompareFaces** o **mixto**
+- ✅ **Verificación de identidad durante el quiz** — cada intervalo configurable (5 min por defecto) contra el rostro de la prueba de vida o la foto de la cédula; detección de **más de una persona o ausencia** cada 30 s con el motor local
+- ✅ **Infracciones de integridad académica** — evidencia, historial, **bloqueo en el servidor**, notificaciones por mensaje y correo, y «conceder otra oportunidad» para docentes, gestores y administradores
+- ✅ **Reglas por cuestionario** — para cada tipo de incidente: solo registrar, notificar o bloquear, desde la N.ª vez
 - ✅ **Bloqueo del navegador durante el intento** — pantalla completa, compartir el monitor, bloqueo de copiar/pegar y atajos (Ctrl/Cmd+C, V, P, S, U, F12). La extensión Chrome 1.2 cierra pestañas de IA y avisa si hay un segundo monitor
 - ✅ **Informe uso OCR Vision** — contador mensual, límites, alertas por correo, log de pruebas y enrollments reales
 - ✅ **Informe comparaciones faciales Rekognition** — contador mensual, límites, alertas, log con fotos (enrollment, pruebas admin, ingreso a quiz)
 - ✅ **Página prueba Vision + Rekognition** — `/local/moodle_proctor/vision_test.php` (OCR, ping APIs, **prueba 2 fotos**)
 - ✅ **Informe identidad por curso (docente)** — `/local/moodle_proctor/identity_report.php` (verificaciones al entrar + enrollment)
 - ✅ **Modo debug OCR** — checkbox en ajustes del plugin; guarda `capture.jpg`, `result.json` y `ocr.log` en `{storage}/idocr_debug/` para depurar lecturas (desactivar en producción).
-- ✅ **QR del dorso** — RUN y serial leídos del código QR SIDIV (sin pasar el captcha del Registro Civil)
+- ✅ **QR y OCR del dorso** — RUN, número de documento y MRZ del código QR SIDIV; profesión, lugar de nacimiento y MRZ impresa leídos con Google Vision en segundo plano
 - ✅ **Campo RUT en perfil** — detecta existente (no duplica), crea si falta, compara y sincroniza desde cédula
 - ✅ **Alertas en vivo** — banner al estudiante con miniatura y cajas faciales (2 rostros, identidad, pestaña, copiar)
 - ✅ **Análisis facial inmediato** — Python embebido al subir captura; cron como respaldo
@@ -651,7 +679,7 @@ Active *Guardar capturas OCR de cédula (depuración)*. Cada intento guarda `cap
 
 Compara el rostro de la **cédula** con el **selfie en vivo** del enrollment usando [CompareFaces](https://docs.aws.amazon.com/rekognition/latest/APIReference/API_CompareFaces.html). La llamada se hace desde PHP con firma **AWS Signature V4** (sin SDK), vía webservice `local_moodle_proctor_compare_faces`.
 
-> **Importante:** Google Cloud Vision solo hace **detección** de rostros (ubicación, emociones), **no** reconocimiento ni comparación. Para match 1:1 use Rekognition o el comparador local.
+> **Importante:** Google Cloud Vision solo hace **detección** de rostros (ubicación, emociones), **no** reconocimiento ni comparación. Para match 1:1 use Rekognition o el motor local SFace.
 
 ### ¿Cuándo usar cada motor?
 
@@ -784,41 +812,42 @@ sequenceDiagram
     end
 ```
 
-### Flujo de identidad — ingreso y rechequeo del cuestionario (v1.6.4)
+### Flujo de supervisión durante el cuestionario (v1.7.0)
 
-Al iniciar un intento supervisado, y otra vez cada 90 segundos, `proctor.js` captura el rostro y llama `verify_quiz_identity`. El servidor compara con la **foto de la cédula** del enrollment (`idphotopath`; si falta, usa el selfie de referencia).
+`proctor.js` toma fotos con dos ritmos y las envía a `upload_snapshot`. El servidor (`proctor_monitor`) las analiza en la misma petición y aplica las reglas del cuestionario.
+
+| Foto | Intervalo (ajuste) | Qué revisa | Motor |
+|------|--------------------|------------|-------|
+| **Identidad** | `camshotinterval` — 5 min por defecto | Rostros + que sea el estudiante inscrito | `facematchprovider`: local (SFace), Rekognition o mixto |
+| **Rostros** | `facecheckinterval` — 30 s por defecto | Más de una persona o nadie frente a la cámara | Local (YuNet), nunca Rekognition |
 
 ```mermaid
 sequenceDiagram
     participant JS as proctor.js
-    participant WS as verify_quiz_identity
-    participant EN as enrollment_manager
-    participant PY as OpenCV face_counter.py
-    participant RK as aws_rekognition.php
+    participant WS as upload_snapshot
+    participant MON as proctor_monitor
+    participant FM as face_matcher
+    participant QR as quiz_rules
+    participant VM as violation_manager
 
-    Note over JS: Al entrar y cada 90 s
-    JS->>WS: attemptid + cmid + image base64
-    WS->>EN: leer foto de referencia del enrollment
-    alt Motor rekognition y credenciales AWS
-        WS->>RK: CompareFaces
-        RK-->>WS: similarity
-    else Motor local
-        WS->>PY: histograma vs foto de referencia
-        PY-->>WS: identity_match_score
+    JS->>WS: foto (purpose = identity | faces)
+    WS->>VM: ¿intento bloqueado? (si lo está, no se analiza)
+    WS->>MON: analizar
+    MON->>FM: comparar con la referencia (identity) o contar rostros (faces)
+    FM-->>MON: rostros, similitud, motor
+    MON->>QR: regla del cuestionario para el hallazgo
+    alt la regla notifica o bloquea
+        QR->>VM: infracción + evidencia
+        VM-->>VM: mensaje y correo a docentes y estudiante
     end
-    alt No coincide
-        WS-->>JS: identity_mismatch
-        alt blockquizidentity = 1
-            JS->>JS: overlay de bloqueo
-        else
-            JS->>JS: alerta en vivo
-        end
-    else
-        WS-->>JS: identidad verificada
-    end
+    MON-->>JS: alerta en vivo / blocked
+    Note over JS: blocked = capa sin cierre; el servidor también rechaza attempt.php y el autoguardado
 ```
 
-> La verificación al entrar al quiz corre **en el servidor**. Si el motor es `rekognition` y hay credenciales AWS, usa CompareFaces. En cualquier otro caso usa **OpenCV local** (`face_counter.py`, umbral `facematchthreshold`, por defecto 55). No hace falta Rekognition para este paso.
+- **Mixto:** si el motor local dice que es la misma persona, no se llama a Rekognition; solo se confirma con Rekognition cuando el local ve una posible suplantación.
+- **Protección de costos:** aunque el navegador lo pida, la verificación de identidad no se hace más seguido que el intervalo configurado (las recargas de página solo cuentan rostros).
+- **Infracciones del navegador** (cambio de pestaña, IA, copiar, pantalla) pasan por `log_incident` y las mismas reglas.
+- **Desbloqueo:** `violations.php?courseid=X[&quizid=Y]` → «Conceder otra oportunidad» (capacidad `local/moodle_proctor:releaseattempt`: docente, docente sin edición, gestor y administrador).
 
 ### Informe de comparaciones faciales
 

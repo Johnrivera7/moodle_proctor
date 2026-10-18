@@ -43,12 +43,63 @@ class enrollment_manager {
         if (empty($config->requireenrollment)) {
             return true;
         }
+        $enroll = $this->find($userid, $courseid);
+        return $enroll && (int) $enroll->status === self::STATUS_COMPLETE && !empty($enroll->consent)
+            && !empty($enroll->faceverified) && !self::is_expired($enroll);
+    }
+
+    /**
+     * Enrollment for the course, falling back to a site-wide one.
+     *
+     * @param int $userid
+     * @param int $courseid
+     * @return \stdClass|null
+     */
+    public function find(int $userid, int $courseid): ?\stdClass {
         $enroll = $this->get($userid, $courseid);
-        if (!$enroll) {
+        if (!$enroll && $courseid > 0) {
             $enroll = $this->get($userid, 0);
         }
-        return $enroll && (int) $enroll->status === self::STATUS_COMPLETE && !empty($enroll->consent)
-            && !empty($enroll->faceverified);
+        return $enroll;
+    }
+
+    /**
+     * Days an identity verification stays valid (setting "enrollmentvalidity"; 0 = never expires).
+     *
+     * @return int
+     */
+    public static function validity_days(): int {
+        return max(0, (int) (local_moodle_proctor_get_config()->enrollmentvalidity ?? 0));
+    }
+
+    /**
+     * Whether a completed enrollment is older than the configured validity.
+     *
+     * @param \stdClass $enroll
+     * @return bool
+     */
+    public static function is_expired(\stdClass $enroll): bool {
+        $days = self::validity_days();
+        return $days > 0 && (int) $enroll->timemodified < time() - $days * DAYSECS;
+    }
+
+    /**
+     * Stored image used as the reference face during quizzes (setting "quizreference"):
+     * "face" = frontal photo taken in the liveness step (same camera conditions, cropped to the
+     * face, already checked against the ID card at enrollment); "idcard" = the ID card photo.
+     * Falls back to the other one when missing.
+     *
+     * @param \stdClass $enroll
+     * @return string Relative storage path, '' when none.
+     */
+    public static function quiz_reference_path(\stdClass $enroll): string {
+        $face = (string) ($enroll->photopath ?? '');
+        $idcard = (string) ($enroll->idphotopath ?? '');
+        $choice = (string) (local_moodle_proctor_get_config()->quizreference ?? 'face');
+        if ($choice === 'idcard') {
+            return $idcard !== '' ? $idcard : $face;
+        }
+        return $face !== '' ? $face : $idcard;
     }
 
     /**
@@ -109,6 +160,7 @@ class enrollment_manager {
      * @param string $facebinary
      * @param float $matchscore
      * @param array $detail
+     * @param array $livenessbinaries JPEG per liveness step (step => binary), see storage_manager::LIVENESS_STEPS.
      * @return \stdClass
      */
     public function save_identity(
@@ -118,7 +170,8 @@ class enrollment_manager {
         string $idbinary,
         string $facebinary,
         float $matchscore,
-        array $detail
+        array $detail,
+        array $livenessbinaries = []
     ): \stdClass {
         global $DB;
 
@@ -150,9 +203,21 @@ class enrollment_manager {
         $record->timemodified = $now;
         $record->faceverified = 1;
         $record->facematchscore = $matchscore;
-        $record->verifydetail = json_encode($detail, JSON_UNESCAPED_UNICODE);
         $record->idrut = rut_helper::format($detail['rut'] ?? '');
         $record->idfullname = $detail['fullname'] ?? '';
+
+        // Only the server decides which liveness photos exist; never trust the browser's list.
+        $detail['livenessphotos'] = [];
+        if ($storage->is_ready()) {
+            foreach (storage_manager::LIVENESS_STEPS as $step) {
+                $path = $storage->enrollment_liveness_path($userid, $courseid, $step);
+                $storage->delete_file($path);
+                if (isset($livenessbinaries[$step]) && $storage->save_file($path, $livenessbinaries[$step])) {
+                    $detail['livenessphotos'][] = $step;
+                }
+            }
+        }
+        $record->verifydetail = json_encode($detail, JSON_UNESCAPED_UNICODE);
 
         if ($storage->is_ready()) {
             $idpath = $storage->enrollment_id_photo_path($userid, $courseid);
@@ -171,5 +236,37 @@ class enrollment_manager {
 
         $DB->update_record('local_moodle_proctor_enroll', $record);
         return $record;
+    }
+
+    /**
+     * Liveness steps that have a stored photo for this enrollment.
+     *
+     * @param \stdClass $record Enrollment record.
+     * @return string[]
+     */
+    public static function liveness_photo_steps(\stdClass $record): array {
+        $detail = json_decode((string) ($record->verifydetail ?? ''), true);
+        $steps = is_array($detail) && is_array($detail['livenessphotos'] ?? null) ? $detail['livenessphotos'] : [];
+        return array_values(array_intersect(storage_manager::LIVENESS_STEPS, $steps));
+    }
+
+    /**
+     * Delete every image stored for an enrollment (ID card, face reference, liveness photos).
+     *
+     * @param \stdClass $record Enrollment record.
+     */
+    public static function delete_files(\stdClass $record): void {
+        $storage = new storage_manager();
+        if (!$storage->is_ready()) {
+            return;
+        }
+        foreach ([(string) ($record->photopath ?? ''), (string) ($record->idphotopath ?? '')] as $path) {
+            if ($path !== '') {
+                $storage->delete_file($path);
+            }
+        }
+        foreach (storage_manager::LIVENESS_STEPS as $step) {
+            $storage->delete_file($storage->enrollment_liveness_path((int) $record->userid, (int) $record->courseid, $step));
+        }
     }
 }

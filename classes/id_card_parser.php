@@ -292,9 +292,17 @@ class id_card_parser {
         $count = count($lines);
         $nomidx = -1;
         for ($i = 0; $i < $count; $i++) {
-            if (preg_match('/\bNOMBRES?\b/u', mb_strtoupper($lines[$i]['text'], 'UTF-8'))) {
+            $up = mb_strtoupper($lines[$i]['text'], 'UTF-8');
+            if (preg_match('/\bNOMBRES?\b/u', $up)) {
                 $nomidx = $i;
                 break;
+            }
+            // NOMBRES label read with one wrong letter (e.g. "NOMBRFS", "N0MBRES").
+            foreach (preg_split('/[^\p{L}0-9]+/u', $up, -1, PREG_SPLIT_NO_EMPTY) as $word) {
+                if (strlen($word) >= 6 && min(levenshtein($word, 'NOMBRES'), levenshtein($word, 'NOMBRE')) <= 1) {
+                    $nomidx = $i;
+                    break 2;
+                }
             }
         }
 
@@ -415,6 +423,32 @@ class id_card_parser {
                 return true;
             }
         }
+        foreach (preg_split('/[^\p{L}]+/u', $up, -1, PREG_SPLIT_NO_EMPTY) as $word) {
+            if (self::is_misread_label($word)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * A printed label read with one wrong letter (e.g. "AFELLIDOS" for APELLIDOS, "NOMBRFS").
+     * Only labels of 6+ letters, so short real surnames are never mistaken for labels.
+     *
+     * @param string $word Uppercase word.
+     * @return bool
+     */
+    protected static function is_misread_label(string $word): bool {
+        $plain = strtr($word, ['Á' => 'A', 'É' => 'E', 'Í' => 'I', 'Ó' => 'O', 'Ú' => 'U']);
+        if (strlen($plain) < 6) {
+            return false;
+        }
+        foreach (self::LABELS as $label) {
+            $l = strtr(mb_strtoupper($label, 'UTF-8'), ['Á' => 'A', 'É' => 'E', 'Í' => 'I', 'Ó' => 'O', 'Ú' => 'U']);
+            if (strlen($l) >= 6 && abs(strlen($l) - strlen($plain)) <= 1 && levenshtein($l, $plain) <= 1) {
+                return true;
+            }
+        }
         return false;
     }
 
@@ -454,6 +488,10 @@ class id_card_parser {
         foreach (self::LABELS as $label) {
             $out = preg_replace('/\b' . preg_quote($label, '/') . '\b/iu', ' ', $out);
         }
+        // Labels the OCR misread by one letter.
+        $out = preg_replace_callback('/\p{L}+/u', static function (array $m): string {
+            return self::is_misread_label(mb_strtoupper($m[0], 'UTF-8')) ? ' ' : $m[0];
+        }, $out);
         return trim(preg_replace('/\s+/u', ' ', $out));
     }
 

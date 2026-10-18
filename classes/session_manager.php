@@ -88,9 +88,10 @@ class session_manager {
      * @param int $sessionid
      * @param string $filepath
      * @param int $sequence
+     * @param bool $queue Queue a Python analysis job (false when it is analysed in the request).
      * @return \stdClass
      */
-    public function add_snapshot(int $sessionid, string $filepath, int $sequence): \stdClass {
+    public function add_snapshot(int $sessionid, string $filepath, int $sequence, bool $queue = true): \stdClass {
         global $DB;
 
         $snap = (object) [
@@ -105,7 +106,7 @@ class session_manager {
         $snap->id = $DB->insert_record('local_moodle_proctor_snapshot', $snap);
 
         $config = local_moodle_proctor_get_config();
-        if (!empty($config->pythonenabled) && !empty($config->enablefaceanalysis)) {
+        if ($queue && !empty($config->pythonenabled) && !empty($config->enablefaceanalysis)) {
             $storage = new storage_manager();
             $referencepath = self::resolve_reference_photo_path($sessionid);
             $jobpath = $storage->queue_analysis_job((int) $snap->id, $filepath, $referencepath);
@@ -136,15 +137,9 @@ class session_manager {
         if (!$session) {
             return null;
         }
-        $enrollment = new enrollment_manager();
-        $enroll = $enrollment->get((int) $session->userid, (int) $session->courseid);
-        if (!$enroll && (int) $session->courseid > 0) {
-            $enroll = $enrollment->get((int) $session->userid, 0);
-        }
-        if (!$enroll || empty($enroll->photopath)) {
-            return null;
-        }
-        return (string) $enroll->photopath;
+        $enroll = (new enrollment_manager())->find((int) $session->userid, (int) $session->courseid);
+        $path = $enroll ? enrollment_manager::quiz_reference_path($enroll) : '';
+        return $path !== '' ? $path : null;
     }
 
     /**

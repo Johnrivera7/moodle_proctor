@@ -1,5 +1,5 @@
 <?php
-require_once(__DIR__ . '/../../config.php');
+require_once(__DIR__ . '/bootstrap.php');
 
 use local_moodle_proctor\incident_logger;
 use local_moodle_proctor\storage_manager;

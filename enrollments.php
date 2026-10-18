@@ -1,6 +1,7 @@
 <?php
-require_once(__DIR__ . '/../../config.php');
+require_once(__DIR__ . '/bootstrap.php');
 
+use local_moodle_proctor\enrollment_manager;
 use local_moodle_proctor\rut_helper;
 use local_moodle_proctor\storage_manager;
 
@@ -94,8 +95,57 @@ foreach ($rows as $row) {
             'class' => 'border',
         ]);
     }
+    $liveness = '';
+    foreach (enrollment_manager::liveness_photo_steps($row) as $step) {
+        $label = get_string('identity_liveness_photo_' . $step, 'local_moodle_proctor');
+        $url = new moodle_url('/local/moodle_proctor/serve_enrollment.php', [
+            'id' => $row->id, 'type' => 'liveness', 'step' => $step,
+        ]);
+        $liveness .= html_writer::link($url, html_writer::empty_tag('img', [
+            'src' => $url->out(false),
+            'alt' => $label,
+            'title' => $label,
+            'width' => 56,
+            'class' => 'me-1 border rounded',
+        ]), ['target' => '_blank']);
+    }
+    if ($liveness !== '') {
+        $photos .= html_writer::div(
+            html_writer::tag('small', get_string('identity_review_liveness', 'local_moodle_proctor'), ['class' => 'text-muted d-block']) .
+            $liveness,
+            'mt-1'
+        );
+    }
     if ($photos === '') {
         $photos = '—';
+    }
+
+    // Everything read from the card (front OCR + back OCR), as saved in verifydetail.
+    $detail = json_decode((string) ($row->verifydetail ?? ''), true) ?: [];
+    $back = is_array($detail['back'] ?? null) ? $detail['back'] : [];
+    $fields = [
+        'identity_zone_nombres' => $detail['nombres'] ?? '',
+        'identity_zone_apellidos' => $detail['apellidos'] ?? '',
+        'identity_zone_nacionalidad' => $detail['nacionalidad'] ?? '',
+        'identity_zone_sexo' => $detail['sexo'] ?? '',
+        'identity_zone_fechanac' => $detail['birthdate'] ?? '',
+        'identity_zone_numdoc' => $detail['numdoc'] ?? '',
+        'identity_zone_fechaemision' => $detail['fechaemision'] ?? '',
+        'identity_zone_fechavenc' => $detail['fechavenc'] ?? '',
+        'identity_review_back_birthplace' => $back['lugarnacimiento'] ?? '',
+        'identity_review_back_profession' => $back['profesion'] ?? '',
+    ];
+    $carddata = '';
+    foreach ($fields as $key => $value) {
+        if ((string) $value !== '') {
+            $carddata .= html_writer::tag('dt', get_string($key, 'local_moodle_proctor'), ['class' => 'col-5 fw-normal text-muted']) .
+                html_writer::tag('dd', s((string) $value), ['class' => 'col-7 mb-0']);
+        }
+    }
+    if ($carddata !== '') {
+        $carddata = html_writer::tag('details',
+            html_writer::tag('summary', get_string('identity_review_front_heading', 'local_moodle_proctor'), ['class' => 'small']) .
+            html_writer::tag('dl', $carddata, ['class' => 'row small mb-0 mt-1']));
     }
 
     $rutdisplay = $row->idrut !== '' ? rut_helper::format_display($row->idrut) : '—';
@@ -106,7 +156,7 @@ foreach ($rows as $row) {
         $courselabel,
         fullname($row) . html_writer::tag('br', '') . html_writer::tag('small', s($row->email)),
         s($rutdisplay),
-        s($row->idfullname ?: '—'),
+        s($row->idfullname ?: '—') . $carddata,
         s($match),
         $photos,
         userdate($row->timemodified),

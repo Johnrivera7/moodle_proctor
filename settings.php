@@ -155,8 +155,16 @@ if ($hassiteconfig) {
             'local_moodle_proctor/camshotinterval',
             get_string('settings_camshotinterval', 'local_moodle_proctor'),
             get_string('settings_camshotinterval_desc', 'local_moodle_proctor'),
+            300,
+            MINSECS
+        ));
+
+        $settings->add(new admin_setting_configduration(
+            'local_moodle_proctor/facecheckinterval',
+            get_string('settings_facecheckinterval', 'local_moodle_proctor'),
+            get_string('settings_facecheckinterval_desc', 'local_moodle_proctor'),
             30,
-            PARAM_INT
+            1
         ));
 
         $settings->add(new admin_setting_configtext(
@@ -196,12 +204,18 @@ if ($hassiteconfig) {
             PARAM_RAW
         ));
 
-        $settings->add(new admin_setting_configtext(
-            'local_moodle_proctor/facematchthreshold',
-            get_string('settings_facematchthreshold', 'local_moodle_proctor'),
-            get_string('settings_facematchthreshold_desc', 'local_moodle_proctor'),
-            55,
-            PARAM_INT
+        $settings->add(new admin_setting_configselect(
+            'local_moodle_proctor/enrollmentvalidity',
+            get_string('settings_enrollmentvalidity', 'local_moodle_proctor'),
+            get_string('settings_enrollmentvalidity_desc', 'local_moodle_proctor'),
+            0,
+            [
+                0 => get_string('settings_enrollmentvalidity_never', 'local_moodle_proctor'),
+                30 => get_string('numdays', 'core', 30),
+                90 => get_string('numdays', 'core', 90),
+                180 => get_string('numdays', 'core', 180),
+                365 => get_string('numdays', 'core', 365),
+            ]
         ));
 
         $settings->add(new admin_setting_heading(
@@ -214,10 +228,30 @@ if ($hassiteconfig) {
             'local_moodle_proctor/facematchprovider',
             get_string('settings_facematchprovider', 'local_moodle_proctor'),
             get_string('settings_facematchprovider_desc', 'local_moodle_proctor'),
-            'local',
+            'hybrid',
             [
                 'local' => get_string('settings_facematchprovider_local', 'local_moodle_proctor'),
                 'rekognition' => get_string('settings_facematchprovider_rekognition', 'local_moodle_proctor'),
+                'hybrid' => get_string('settings_facematchprovider_hybrid', 'local_moodle_proctor'),
+            ]
+        ));
+
+        $settings->add(new admin_setting_configtext(
+            'local_moodle_proctor/facematchthreshold',
+            get_string('settings_facematchthreshold', 'local_moodle_proctor'),
+            get_string('settings_facematchthreshold_desc', 'local_moodle_proctor'),
+            36,
+            PARAM_INT
+        ));
+
+        $settings->add(new admin_setting_configselect(
+            'local_moodle_proctor/quizreference',
+            get_string('settings_quizreference', 'local_moodle_proctor'),
+            get_string('settings_quizreference_desc', 'local_moodle_proctor'),
+            'face',
+            [
+                'face' => get_string('settings_quizreference_face', 'local_moodle_proctor'),
+                'idcard' => get_string('settings_quizreference_idcard', 'local_moodle_proctor'),
             ]
         ));
 
@@ -259,11 +293,36 @@ if ($hassiteconfig) {
             1
         ));
 
+        $settings->add(new admin_setting_heading(
+            'local_moodle_proctor/violation_heading',
+            get_string('settings_violation_heading', 'local_moodle_proctor'),
+            get_string('settings_violation_heading_desc', 'local_moodle_proctor')
+        ));
+
+        $settings->add(new admin_setting_configselect(
+            'local_moodle_proctor/violationaction',
+            get_string('settings_violationaction', 'local_moodle_proctor'),
+            get_string('settings_violationaction_desc', 'local_moodle_proctor'),
+            'block',
+            [
+                'block' => get_string('settings_violationaction_block', 'local_moodle_proctor'),
+                'notify' => get_string('settings_violationaction_notify', 'local_moodle_proctor'),
+            ]
+        ));
+
+        $settings->add(new admin_setting_configselect(
+            'local_moodle_proctor/nofacetolerance',
+            get_string('settings_nofacetolerance', 'local_moodle_proctor'),
+            get_string('settings_nofacetolerance_desc', 'local_moodle_proctor'),
+            2,
+            [1 => '1', 2 => '2', 3 => '3', 4 => '4', 5 => '5']
+        ));
+
         $settings->add(new admin_setting_configcheckbox(
-            'local_moodle_proctor/blockquizidentity',
-            get_string('settings_blockquizidentity', 'local_moodle_proctor'),
-            get_string('settings_blockquizidentity_desc', 'local_moodle_proctor'),
-            0
+            'local_moodle_proctor/notifyviolations',
+            get_string('settings_notifyviolations', 'local_moodle_proctor'),
+            get_string('settings_notifyviolations_desc', 'local_moodle_proctor'),
+            1
         ));
 
         $settings->add(new admin_setting_configtext(

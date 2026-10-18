@@ -20,6 +20,9 @@ use external_function_parameters;
 use external_single_structure;
 use external_value;
 use local_moodle_proctor\enrollment_manager;
+use local_moodle_proctor\face_matcher;
+use local_moodle_proctor\face_usage_manager;
+use local_moodle_proctor\python_runner;
 use local_moodle_proctor\profile_rut_manager;
 use local_moodle_proctor\rut_helper;
 use local_moodle_proctor\storage_manager;
@@ -39,6 +42,8 @@ class submit_identity extends external_api {
             'idimage' => new external_value(PARAM_RAW, 'Base64 JPEG of Chilean ID card'),
             'faceimage' => new external_value(PARAM_RAW, 'Base64 JPEG of live face reference'),
             'verifydetail' => new external_value(PARAM_RAW, 'JSON verification metadata from browser'),
+            'livenessimages' => new external_value(PARAM_RAW,
+                'JSON object step => base64 JPEG of the face at each liveness step', VALUE_DEFAULT, ''),
         ]);
     }
 
@@ -48,6 +53,7 @@ class submit_identity extends external_api {
      * @param string $idimage
      * @param string $faceimage
      * @param string $verifydetail
+     * @param string $livenessimages
      * @return array
      */
     public static function execute(
@@ -55,7 +61,8 @@ class submit_identity extends external_api {
         bool $consent,
         string $idimage,
         string $faceimage,
-        string $verifydetail
+        string $verifydetail,
+        string $livenessimages = ''
     ): array {
         global $USER;
 
@@ -65,6 +72,7 @@ class submit_identity extends external_api {
             'idimage' => $idimage,
             'faceimage' => $faceimage,
             'verifydetail' => $verifydetail,
+            'livenessimages' => $livenessimages,
         ]);
 
         $context = $courseid ? context_course::instance($courseid) : context_system::instance();
@@ -91,20 +99,60 @@ class submit_identity extends external_api {
             $detail = [];
         }
 
-        $matchscore = isset($detail['matchscore']) ? (float) $detail['matchscore'] : 0.0;
-        $livenessok = !empty($detail['livenesspassed']);
-        $provider = $detail['matchprovider'] ?? 'local';
-        if ($provider === 'rekognition') {
-            $minscore = (float) get_config('local_moodle_proctor', 'rekognitionthreshold') ?: 80.0;
-        } else {
-            $minscore = (float) get_config('local_moodle_proctor', 'facematchthreshold') ?: 55.0;
-        }
-
-        if (!$livenessok) {
+        $livenessimages = self::decode_liveness_images($livenessimages);
+        if (empty($detail['livenesspassed'])) {
             throw new \moodle_exception('identity_livenessfailed', 'local_moodle_proctor');
         }
-        if ($matchscore < $minscore) {
-            throw new \moodle_exception('identity_matchfailed', 'local_moodle_proctor', '', $minscore);
+        // The MediaPipe liveness check always produces its 4 photos; without them it did not run here.
+        if (($detail['livenessmode'] ?? '') === 'mediapipe' && count($livenessimages) < count(storage_manager::LIVENESS_STEPS)) {
+            throw new \moodle_exception('identity_livenessfailed', 'local_moodle_proctor');
+        }
+
+        // Face match decided by the server, never by the score the browser sends.
+        if (face_matcher::available()) {
+            $match = compare_faces::recall($courseid, $idbinary, $facebinary);
+            if ($match === null) {
+                $result = face_matcher::compare($idbinary, $facebinary, (object) [
+                    'userid' => (int) $USER->id,
+                    'courseid' => $courseid,
+                    'source' => face_usage_manager::SOURCE_ENROLLMENT,
+                ]);
+                if (empty($result['ok'])) {
+                    throw new \moodle_exception('identity_matchfailed', 'local_moodle_proctor', '', 0);
+                }
+                $match = $result;
+            }
+            $matchscore = (float) $match['similarity'];
+            $detail['matchscore'] = $matchscore;
+            $detail['matchprovider'] = $match['provider'];
+            $detail['matchthreshold'] = $match['threshold'];
+            $detail['matchverified'] = true;
+            if (empty($match['matched'])) {
+                throw new \moodle_exception('identity_matchfailed', 'local_moodle_proctor', '', $match['threshold']);
+            }
+
+            // The liveness photos must show the same person as the face reference (free local check).
+            if (face_matcher::local_available()) {
+                foreach (['center', 'front'] as $step) {
+                    if (!isset($livenessimages[$step])) {
+                        continue;
+                    }
+                    $same = python_runner::compare_live_to_reference($facebinary, $livenessimages[$step],
+                        (int) round(face_matcher::local_threshold()));
+                    if (!empty($same['ok']) && (int) $same['facecount'] === 1
+                            && (float) $same['similarity'] < face_matcher::local_threshold()) {
+                        throw new \moodle_exception('identity_livenessfailed', 'local_moodle_proctor');
+                    }
+                }
+            }
+        } else {
+            // No engine on the server: keep the browser result, flagged as unverified.
+            $matchscore = isset($detail['matchscore']) ? (float) $detail['matchscore'] : 0.0;
+            $detail['matchverified'] = false;
+            $minscore = (float) get_config('local_moodle_proctor', 'facematchthreshold') ?: 36.0;
+            if ($matchscore < $minscore) {
+                throw new \moodle_exception('identity_matchfailed', 'local_moodle_proctor', '', $minscore);
+            }
         }
 
         $rut = trim((string) ($detail['rut'] ?? ''));
@@ -157,7 +205,8 @@ class submit_identity extends external_api {
             $idbinary,
             $facebinary,
             $matchscore,
-            $detail
+            $detail,
+            $livenessimages
         );
 
         return [
@@ -177,6 +226,31 @@ class submit_identity extends external_api {
             return null;
         }
         return $binary;
+    }
+
+    /**
+     * Decode the liveness photos: known steps only, JPEG only, bounded size.
+     *
+     * @param string $json JSON object step => data URL.
+     * @return array step => JPEG binary
+     */
+    protected static function decode_liveness_images(string $json): array {
+        $images = json_decode($json, true);
+        if (!is_array($images)) {
+            return [];
+        }
+        $out = [];
+        foreach (storage_manager::LIVENESS_STEPS as $step) {
+            if (!isset($images[$step]) || !is_string($images[$step])) {
+                continue;
+            }
+            $binary = self::decode_image($images[$step]);
+            if ($binary === null || strlen($binary) > 512000 || strncmp($binary, "\xFF\xD8\xFF", 3) !== 0) {
+                continue;
+            }
+            $out[$step] = $binary;
+        }
+        return $out;
     }
 
     /**

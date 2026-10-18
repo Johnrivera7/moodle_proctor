@@ -6,6 +6,7 @@
     <div class="proctor-step proctor-step-intro" data-step="intro">
         <div class="proctor-consent mb-3">{{{consenttext}}}</div>
         <p class="text-muted">{{#str}} identity_intro, local_moodle_proctor {{/str}}</p>
+        <p class="small text-muted">{{#str}} identity_capture_notice, local_moodle_proctor {{/str}}</p>
         <div class="form-check mb-3">
             <input type="checkbox" class="form-check-input" id="proctor-consent-check">
             <label class="form-check-label" for="proctor-consent-check">
@@ -75,12 +76,12 @@
                     </div>
                     <div class="row g-2 mb-3">
                         <div class="col-sm-6">
-                            <label class="form-label" for="proctor-ocr-apellidos">{{#str}} identity_zone_apellidos, local_moodle_proctor {{/str}}</label>
-                            <input type="text" class="form-control" id="proctor-ocr-apellidos" autocomplete="family-name">
-                        </div>
-                        <div class="col-sm-6">
                             <label class="form-label" for="proctor-ocr-nombres">{{#str}} identity_zone_nombres, local_moodle_proctor {{/str}}</label>
                             <input type="text" class="form-control" id="proctor-ocr-nombres" autocomplete="given-name">
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label" for="proctor-ocr-apellidos">{{#str}} identity_zone_apellidos, local_moodle_proctor {{/str}}</label>
+                            <input type="text" class="form-control" id="proctor-ocr-apellidos" autocomplete="family-name">
                         </div>
                     </div>
                     <p id="proctor-ocr-feedback" class="small mb-3"></p>
@@ -132,38 +133,111 @@
         <h4>{{#str}} identity_qr_title, local_moodle_proctor {{/str}}</h4>
         <p>{{#str}} identity_qr_help, local_moodle_proctor {{/str}}</p>
         <div class="proctor-camera-wrap proctor-qr-camera-wrap">
-            <video id="proctor-qr-video" autoplay playsinline muted></video>
+            <div id="proctor-html5-qr-reader" class="proctor-html5-qr-reader"></div>
             <div class="proctor-overlay">
                 <div class="proctor-qr-frame"></div>
             </div>
         </div>
         <p class="proctor-hint" id="proctor-qr-status">{{#str}} identity_qr_scanning, local_moodle_proctor {{/str}}</p>
         <p class="small text-success d-none" id="proctor-qr-result"></p>
+        <div class="mb-3 d-flex flex-wrap gap-2 align-items-center">
+            <button type="button" class="btn btn-primary" id="proctor-qr-capture">{{#str}} identity_qr_capture, local_moodle_proctor {{/str}}</button>
+            <label class="btn btn-outline-primary mb-0" for="proctor-qr-file">{{#str}} identity_qr_upload, local_moodle_proctor {{/str}}</label>
+            <input type="file" id="proctor-qr-file" class="d-none" accept="image/*" capture="environment">
+        </div>
+        <p class="small text-muted">{{#str}} identity_qr_capture_help, local_moodle_proctor {{/str}}</p>
         <button type="button" class="btn btn-secondary me-2" id="proctor-qr-back">{{#str}} identity_back, local_moodle_proctor {{/str}}</button>
         <button type="button" class="btn btn-outline-secondary" id="proctor-qr-skip">{{#str}} identity_qr_skip, local_moodle_proctor {{/str}}</button>
     </div>
 
     <div class="proctor-step d-none" data-step="review">
         <h4>{{#str}} identity_review_title, local_moodle_proctor {{/str}}</h4>
-        <div class="row g-3 mb-3">
+        <div class="row g-3 mb-2" id="proctor-review-photos">
             <div class="col-md-6">
                 <p class="mb-1"><strong>{{#str}} identity_review_id, local_moodle_proctor {{/str}}</strong></p>
-                <img id="proctor-preview-id" class="proctor-preview img-fluid" alt="">
+                <div class="proctor-preview-wrap">
+                    <img id="proctor-preview-id" class="proctor-preview img-fluid" alt="">
+                    <div class="proctor-preview-loading" aria-hidden="true">
+                        <div class="spinner-border text-light" role="status"></div>
+                        <span>{{#str}} identity_review_matching_short, local_moodle_proctor {{/str}}</span>
+                    </div>
+                </div>
             </div>
             <div class="col-md-6">
                 <p class="mb-1"><strong>{{#str}} identity_review_face, local_moodle_proctor {{/str}}</strong></p>
-                <img id="proctor-preview-face" class="proctor-preview img-fluid" alt="">
+                <div class="proctor-preview-wrap">
+                    <img id="proctor-preview-face" class="proctor-preview img-fluid" alt="">
+                    <div class="proctor-preview-loading" aria-hidden="true">
+                        <div class="spinner-border text-light" role="status"></div>
+                        <span>{{#str}} identity_review_matching_short, local_moodle_proctor {{/str}}</span>
+                    </div>
+                </div>
             </div>
         </div>
-        <dl class="row mb-3 proctor-review-data">
-            <dt class="col-sm-3">{{#str}} identity_ocr_rut_label, local_moodle_proctor {{/str}}</dt>
-            <dd class="col-sm-9" id="proctor-review-rut">—</dd>
-            <dt class="col-sm-3">{{#str}} identity_ocr_name_label, local_moodle_proctor {{/str}}</dt>
-            <dd class="col-sm-9" id="proctor-review-name">—</dd>
-            <dt class="col-sm-3 d-none" id="proctor-review-qr">{{#str}} identity_review_serial, local_moodle_proctor {{/str}}</dt>
-            <dd class="col-sm-9 d-none" id="proctor-review-serial-wrap"><span id="proctor-review-serial">—</span></dd>
-        </dl>
-        <p id="proctor-match-result" class="fw-bold"></p>
+        <p class="fw-bold mb-3 d-flex align-items-center gap-2" role="status" aria-live="polite">
+            <span class="spinner-border spinner-border-sm text-primary d-none" id="proctor-match-spinner" aria-hidden="true"></span>
+            <span id="proctor-match-result"></span>
+        </p>
+        <div class="mb-3 d-none" id="proctor-review-liveness">
+            <p class="mb-1"><strong>{{#str}} identity_review_liveness, local_moodle_proctor {{/str}}</strong></p>
+            <div class="d-flex flex-wrap gap-2" id="proctor-review-liveness-list"></div>
+        </div>
+        <div class="card mb-3">
+            <div class="card-body py-2">
+                <p class="fw-bold mb-2">{{#str}} identity_review_front_heading, local_moodle_proctor {{/str}}</p>
+                <dl class="row mb-0 small proctor-review-data">
+                    <dt class="col-sm-4">{{#str}} identity_ocr_rut_label, local_moodle_proctor {{/str}}</dt>
+                    <dd class="col-sm-8" id="proctor-review-rut">—</dd>
+                    <dt class="col-sm-4">{{#str}} identity_zone_nombres, local_moodle_proctor {{/str}}</dt>
+                    <dd class="col-sm-8" id="proctor-review-nombres">—</dd>
+                    <dt class="col-sm-4">{{#str}} identity_zone_apellidos, local_moodle_proctor {{/str}}</dt>
+                    <dd class="col-sm-8" id="proctor-review-apellidos">—</dd>
+                    <dt class="col-sm-4">{{#str}} identity_zone_nacionalidad, local_moodle_proctor {{/str}}</dt>
+                    <dd class="col-sm-8" id="proctor-review-nacionalidad">—</dd>
+                    <dt class="col-sm-4">{{#str}} identity_zone_sexo, local_moodle_proctor {{/str}}</dt>
+                    <dd class="col-sm-8" id="proctor-review-sexo">—</dd>
+                    <dt class="col-sm-4">{{#str}} identity_zone_fechanac, local_moodle_proctor {{/str}}</dt>
+                    <dd class="col-sm-8" id="proctor-review-birthdate">—</dd>
+                    <dt class="col-sm-4">{{#str}} identity_zone_numdoc, local_moodle_proctor {{/str}}</dt>
+                    <dd class="col-sm-8" id="proctor-review-numdoc">—</dd>
+                    <dt class="col-sm-4">{{#str}} identity_zone_fechaemision, local_moodle_proctor {{/str}}</dt>
+                    <dd class="col-sm-8" id="proctor-review-fechaemision">—</dd>
+                    <dt class="col-sm-4">{{#str}} identity_zone_fechavenc, local_moodle_proctor {{/str}}</dt>
+                    <dd class="col-sm-8 mb-0" id="proctor-review-fechavenc">—</dd>
+                </dl>
+            </div>
+        </div>
+        <div class="card mb-3 d-none" id="proctor-review-back">
+            <div class="card-body py-2">
+                <p class="fw-bold mb-2">{{#str}} identity_review_back_heading, local_moodle_proctor {{/str}}</p>
+                <p class="small text-muted mb-2" id="proctor-review-back-status"></p>
+                <dl class="row mb-0 small d-none" id="proctor-review-back-data">
+                    <dt class="col-sm-4">{{#str}} identity_review_back_birthplace, local_moodle_proctor {{/str}}</dt>
+                    <dd class="col-sm-8" id="proctor-review-lugarnacimiento">—</dd>
+                    <dt class="col-sm-4">{{#str}} identity_review_back_profession, local_moodle_proctor {{/str}}</dt>
+                    <dd class="col-sm-8" id="proctor-review-profesion">—</dd>
+                    <dt class="col-sm-4">{{#str}} identity_review_back_mrz, local_moodle_proctor {{/str}}</dt>
+                    <dd class="col-sm-8 mb-0" id="proctor-review-mrz">—</dd>
+                </dl>
+            </div>
+        </div>
+        <div class="card mb-3 d-none" id="proctor-review-qr">
+            <div class="card-body py-2">
+                <p class="fw-bold mb-2">{{#str}} identity_review_qr_heading, local_moodle_proctor {{/str}}</p>
+                <dl class="row mb-0 small">
+                    <dt class="col-sm-3">{{#str}} identity_review_qr_run, local_moodle_proctor {{/str}}</dt>
+                    <dd class="col-sm-9"><span id="proctor-review-qr-run">—</span> <span id="proctor-review-qr-run-check"></span></dd>
+                    <dt class="col-sm-3">{{#str}} identity_review_serial, local_moodle_proctor {{/str}}</dt>
+                    <dd class="col-sm-9"><span id="proctor-review-serial">—</span> <span id="proctor-review-serial-check"></span></dd>
+                    <dt class="col-sm-3">{{#str}} identity_review_qr_type, local_moodle_proctor {{/str}}</dt>
+                    <dd class="col-sm-9" id="proctor-review-qr-type">—</dd>
+                    <dt class="col-sm-3">{{#str}} identity_review_qr_mrz, local_moodle_proctor {{/str}}</dt>
+                    <dd class="col-sm-9 text-break font-monospace" id="proctor-review-qr-mrz">—</dd>
+                    <dt class="col-sm-3">{{#str}} identity_review_qr_url, local_moodle_proctor {{/str}}</dt>
+                    <dd class="col-sm-9 text-break mb-0"><a id="proctor-review-qr-url" href="#" target="_blank" rel="noopener noreferrer">—</a></dd>
+                </dl>
+            </div>
+        </div>
         <button type="button" class="btn btn-secondary me-2" id="proctor-review-retry">{{#str}} identity_retry, local_moodle_proctor {{/str}}</button>
         <button type="button" class="btn btn-primary" id="proctor-review-submit">{{#str}} enrollment_submit, local_moodle_proctor {{/str}}</button>
     </div>

@@ -43,16 +43,18 @@ class cleanup_old_files extends \core\task\scheduled_task {
         );
 
         foreach ($oldsnapshots as $snap) {
+            // Incidents belong to the session and go with it below, not with each old snapshot.
             $storage->delete_file($snap->filepath);
-            $DB->delete_records('local_moodle_proctor_incident', ['sessionid' => $snap->sessionid]);
             $DB->delete_records('local_moodle_proctor_analysis', ['snapshotid' => $snap->id]);
             $DB->delete_records('local_moodle_proctor_snapshot', ['id' => $snap->id]);
         }
 
+        // Finished sessions past retention, and abandoned ones (never finished) started before it.
+        // Integrity violations and their evidence are history and are kept (privacy deletion removes them).
         $oldsessions = $DB->get_records_select(
             'local_moodle_proctor_session',
-            'timefinished > 0 AND timefinished < ?',
-            [$cutoff]
+            '(timefinished > 0 AND timefinished < ?) OR (timefinished = 0 AND timestarted < ?)',
+            [$cutoff, $cutoff]
         );
         foreach ($oldsessions as $session) {
             $DB->delete_records('local_moodle_proctor_incident', ['sessionid' => $session->id]);

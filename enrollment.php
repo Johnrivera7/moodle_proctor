@@ -1,5 +1,5 @@
 <?php
-require_once(__DIR__ . '/../../config.php');
+require_once(__DIR__ . '/bootstrap.php');
 require_once(__DIR__ . '/lib.php');
 
 use local_moodle_proctor\enrollment_manager;
@@ -24,7 +24,7 @@ $PAGE->set_url(new moodle_url('/local/moodle_proctor/enrollment.php', array_filt
 $PAGE->set_context($context);
 $PAGE->set_title(get_string('enrollment_title', 'local_moodle_proctor'));
 $PAGE->set_heading(get_string('enrollment_heading', 'local_moodle_proctor'));
-$PAGE->requires->css('/local/moodle_proctor/styles/identity.css?v=' . (int) get_config('local_moodle_proctor', 'version'));
+$PAGE->requires->css('/local/moodle_proctor/styles/identity.css?v=' . filemtime(__DIR__ . '/styles/identity.css'));
 
 $config = local_moodle_proctor_get_config();
 $manager = new enrollment_manager();
@@ -53,13 +53,18 @@ $initconfig = [
     'requirerut' => !empty($config->requirerutprofile),
     'tesseractbase' => (new moodle_url('/local/moodle_proctor/thirdparty/tesseract/'))->out(false),
     'jsqrbase' => (new moodle_url('/local/moodle_proctor/thirdparty/jsqr/'))->out(false),
+    'html5qrbase' => (new moodle_url('/local/moodle_proctor/thirdparty/html5-qrcode/'))->out(false),
+    'zxingbase' => (new moodle_url('/local/moodle_proctor/thirdparty/zxing/'))->out(false),
+    'mediapipebase' => (new moodle_url('/local/moodle_proctor/thirdparty/mediapipe/'))->out(false),
     'serverocr' => \local_moodle_proctor\id_ocr_runner::is_ready(),
+    // Back of the card (birthplace, profession, MRZ) is read with Cloud Vision only.
+    'visionback' => \local_moodle_proctor\google_vision_ocr::is_configured(),
     'idocrdebug' => !empty($config->idocrdebug),
     'blockexpiredid' => !empty($config->blockexpiredid),
     'strexpired' => get_string('identity_id_expired_short', 'local_moodle_proctor'),
-    'facematchprovider' => ($config->facematchprovider ?? 'local') === 'rekognition'
-        && \local_moodle_proctor\aws_rekognition::is_configured() ? 'rekognition' : 'local',
-    'facematchthreshold' => (int) ($config->facematchthreshold ?? 55),
+    // Any server engine (local SFace, Rekognition or hybrid) decides the face match.
+    'servermatch' => \local_moodle_proctor\face_matcher::available(),
+    'facematchthreshold' => (int) ($config->facematchthreshold ?? 36),
     'rekognitionthreshold' => (int) ($config->rekognitionthreshold ?? 80),
 ];
 

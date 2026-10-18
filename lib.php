@@ -70,7 +70,8 @@ function local_moodle_proctor_resolve_storage_path(?string $template = null): st
 function local_moodle_proctor_get_config(): stdClass {
     $defaults = (object) [
         'storagepath' => '{dataroot}/proctor',
-        'camshotinterval' => 30,
+        'camshotinterval' => 300,
+        'facecheckinterval' => 30,
         'camshotwidth' => 640,
         'camshotheight' => 480,
         'enablefaceanalysis' => 1,
@@ -89,7 +90,12 @@ function local_moodle_proctor_get_config(): stdClass {
         'alertemail' => '',
         'pythontimeout' => 120,
         'requireenrollment' => 1,
-        'facematchthreshold' => 55,
+        'facematchthreshold' => 36,
+        'quizreference' => 'face',
+        'violationaction' => 'block',
+        'nofacetolerance' => 2,
+        'notifyviolations' => 1,
+        'enrollmentvalidity' => 0,
         'facematchprovider' => 'local',
         'awsaccesskey' => '',
         'awssecretkey' => '',
@@ -253,6 +259,10 @@ function local_moodle_proctor_pluginfile($course, $cm, $context, $filearea, $arg
  * @param context $context
  */
 function local_moodle_proctor_extend_settings_navigation(settings_navigation $settingsnav, $context) {
+    if ($context->contextlevel === CONTEXT_MODULE) {
+        local_moodle_proctor_extend_quiz_navigation($settingsnav, $context);
+        return;
+    }
     if ($context->contextlevel !== CONTEXT_COURSE) {
         return;
     }
@@ -279,6 +289,40 @@ function local_moodle_proctor_extend_settings_navigation(settings_navigation $se
         null,
         'local_moodle_proctor_enrollments'
     );
+}
+
+/**
+ * "Supervisión" tab in a proctored quiz (secondary navigation), for staff: the quiz's
+ * integrity violations, with the number of blocked attempts.
+ *
+ * @param settings_navigation $settingsnav
+ * @param context $context Module context.
+ */
+function local_moodle_proctor_extend_quiz_navigation(settings_navigation $settingsnav, context $context): void {
+    global $DB;
+    $page = $settingsnav->get_page();
+    // moodle_page::$cm is a magic property: empty() on it is always true, so read it first.
+    $cm = $page->cm;
+    if (!$cm || $cm->modname !== 'quiz' || !has_capability('local/moodle_proctor:viewreports', $context)) {
+        return;
+    }
+    $quizid = (int) $cm->instance;
+    $dbman = $DB->get_manager();
+    if (!$dbman->table_exists('quizaccess_moodle_proctor')
+            || !$DB->record_exists('quizaccess_moodle_proctor', ['quizid' => $quizid, 'proctoringrequired' => 1])) {
+        return;
+    }
+    $modulenode = $settingsnav->find('modulesettings', navigation_node::TYPE_SETTING);
+    if (!$modulenode) {
+        return;
+    }
+    $blocked = $DB->count_records_sql(
+        'SELECT COUNT(DISTINCT attemptid) FROM {local_moodle_proctor_violation} WHERE quizid = ? AND status = ?',
+        [$quizid, \local_moodle_proctor\violation_manager::STATUS_BLOCKED]);
+    $text = get_string('quiz_tab', 'local_moodle_proctor')
+        . ($blocked ? ' (' . get_string('quiz_tab_blocked', 'local_moodle_proctor', $blocked) . ')' : '');
+    $url = new moodle_url('/local/moodle_proctor/violations.php', ['courseid' => (int) $page->course->id, 'quizid' => $quizid]);
+    $modulenode->add($text, $url, navigation_node::TYPE_SETTING, null, 'local_moodle_proctor_violations');
 }
 
 /**

@@ -98,7 +98,8 @@ class aws_rekognition {
      * @param string $sourcebinary Raw bytes of the source image (ID card face).
      * @param string $targetbinary Raw bytes of the target image (live selfie).
      * @param float|null $threshold Optional similarity threshold override.
-     * @return array{ok: bool, matched: bool, similarity: float, httpcode: int, error: string}
+     * @return array{ok: bool, matched: bool, similarity: float, httpcode: int, error: string, facecount: int}
+     *     facecount = faces found in the target (matched + unmatched), -1 when unknown.
      */
     public static function compare_faces(string $sourcebinary, string $targetbinary, ?float $threshold = null): array {
         $threshold = $threshold ?? self::similarity_threshold();
@@ -108,6 +109,7 @@ class aws_rekognition {
             'similarity' => 0.0,
             'httpcode' => 0,
             'error' => '',
+            'facecount' => -1,
         ];
 
         if (!self::has_credentials()) {
@@ -148,6 +150,7 @@ class aws_rekognition {
         }
 
         $result['ok'] = true;
+        $result['facecount'] = count($json['FaceMatches'] ?? []) + count($json['UnmatchedFaces'] ?? []);
         $result['similarity'] = round($best, 2);
         $result['matched'] = $best >= $threshold;
         return $result;

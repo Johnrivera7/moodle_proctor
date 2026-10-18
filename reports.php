@@ -1,5 +1,5 @@
 <?php
-require_once(__DIR__ . '/../../config.php');
+require_once(__DIR__ . '/bootstrap.php');
 
 require_login();
 
@@ -24,6 +24,10 @@ echo html_writer::link($reportsurl, get_string('reports_tab_sessions', 'local_mo
 echo html_writer::link($enrollmentsurl, get_string('reports_tab_enrollments', 'local_moodle_proctor'), ['class' => 'btn btn-outline-secondary me-2']);
 echo html_writer::link(new moodle_url('/local/moodle_proctor/identity_report.php', ['courseid' => $courseid]),
     get_string('identity_report_tab', 'local_moodle_proctor'), ['class' => 'btn btn-outline-secondary me-2']);
+if ($courseid) {
+    echo html_writer::link(new moodle_url('/local/moodle_proctor/violations.php', ['courseid' => $courseid]),
+        get_string('violations_heading', 'local_moodle_proctor'), ['class' => 'btn btn-outline-danger me-2']);
+}
 echo html_writer::end_div();
 
 echo html_writer::start_tag('form', ['method' => 'get', 'class' => 'mb-3 row g-2 align-items-end']);

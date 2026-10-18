@@ -195,6 +195,24 @@ class storage_manager {
         return 'enrollments/' . $userid . '/course_' . $courseid . '/id_card.jpg';
     }
 
+    /** Liveness steps that store a face photo, in capture order. */
+    public const LIVENESS_STEPS = ['center', 'turn1', 'turn2', 'front'];
+
+    /**
+     * Face photo taken at one liveness step (head straight or turned).
+     *
+     * @param int $userid
+     * @param int $courseid
+     * @param string $step One of LIVENESS_STEPS.
+     * @return string
+     */
+    public function enrollment_liveness_path(int $userid, int $courseid, string $step): string {
+        if (!in_array($step, self::LIVENESS_STEPS, true)) {
+            throw new \coding_exception('Unknown liveness step: ' . $step);
+        }
+        return 'enrollments/' . $userid . '/course_' . $courseid . '/liveness_' . $step . '.jpg';
+    }
+
     /**
      * Build relative path for session snapshot.
      *

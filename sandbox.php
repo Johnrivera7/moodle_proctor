@@ -1,5 +1,5 @@
 <?php
-require_once(__DIR__ . '/../../config.php');
+require_once(__DIR__ . '/bootstrap.php');
 require_once(__DIR__ . '/lib.php');
 
 require_login();
@@ -13,7 +13,7 @@ $PAGE->set_context($context);
 $PAGE->set_title(get_string('sandbox_title', 'local_moodle_proctor'));
 $PAGE->set_heading(get_string('sandbox_heading', 'local_moodle_proctor'));
 $PAGE->requires->css('/local/moodle_proctor/styles/proctor_live.css');
-$PAGE->requires->css('/local/moodle_proctor/styles/identity.css?v=' . (int) get_config('local_moodle_proctor', 'version'));
+$PAGE->requires->css('/local/moodle_proctor/styles/identity.css?v=' . filemtime(__DIR__ . '/styles/identity.css'));
 
 $config = local_moodle_proctor_get_config();
 $PAGE->requires->js_call_amd('local_moodle_proctor/sandbox', 'init', [

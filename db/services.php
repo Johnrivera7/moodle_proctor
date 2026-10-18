@@ -59,6 +59,16 @@ $functions = [
         'loginrequired' => true,
         'capabilities' => 'local/moodle_proctor:enroll',
     ],
+    'local_moodle_proctor_parse_id_back' => [
+        'classname' => 'local_moodle_proctor\external\parse_id_back',
+        'methodname' => 'execute',
+        'classpath' => '',
+        'description' => 'Server-side OCR of the back of a Chilean ID card (birthplace, profession, MRZ).',
+        'type' => 'write',
+        'ajax' => true,
+        'loginrequired' => true,
+        'capabilities' => 'local/moodle_proctor:enroll',
+    ],
     'local_moodle_proctor_parse_id_card' => [
         'classname' => 'local_moodle_proctor\external\parse_id_card',
         'methodname' => 'execute',
