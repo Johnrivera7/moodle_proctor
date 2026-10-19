@@ -1,5 +1,23 @@
 {{!
     @template local_moodle_proctor/enrollment
+
+    Identity enrollment wizard: consent, ID card (front and back), liveness check and review.
+
+    Context variables required for this template:
+    * courseid - Course id the enrollment is for.
+    * consenttext - Consent text shown to the student.
+    * complete - Whether the student is already enrolled.
+    * hasprofilerut - Whether the student's profile has a RUT.
+    * profilerutdisplay - The RUT from the profile, formatted.
+
+    Example context (json):
+    {
+        "courseid": 2,
+        "consenttext": "I agree to identity verification and webcam proctoring.",
+        "complete": false,
+        "hasprofilerut": true,
+        "profilerutdisplay": "12.345.678-5"
+    }
 }}
 <div class="proctor-identity-enrollment" data-courseid="{{courseid}}">
     {{^complete}}
@@ -55,7 +73,7 @@
         <p>{{#str}} identity_data_confirm_desc, local_moodle_proctor {{/str}}</p>
         <div class="row g-3 mb-3">
             <div class="col-md-5">
-                <img id="proctor-ocr-preview" class="proctor-preview img-fluid" alt="">
+                <img id="proctor-ocr-preview" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" class="proctor-preview img-fluid" alt="">
             </div>
             <div class="col-md-7">
                 <div id="proctor-ocr-loading" class="proctor-ocr-loading">
@@ -156,7 +174,7 @@
             <div class="col-md-6">
                 <p class="mb-1"><strong>{{#str}} identity_review_id, local_moodle_proctor {{/str}}</strong></p>
                 <div class="proctor-preview-wrap">
-                    <img id="proctor-preview-id" class="proctor-preview img-fluid" alt="">
+                    <img id="proctor-preview-id" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" class="proctor-preview img-fluid" alt="">
                     <div class="proctor-preview-loading" aria-hidden="true">
                         <div class="spinner-border text-light" role="status"></div>
                         <span>{{#str}} identity_review_matching_short, local_moodle_proctor {{/str}}</span>
@@ -166,7 +184,7 @@
             <div class="col-md-6">
                 <p class="mb-1"><strong>{{#str}} identity_review_face, local_moodle_proctor {{/str}}</strong></p>
                 <div class="proctor-preview-wrap">
-                    <img id="proctor-preview-face" class="proctor-preview img-fluid" alt="">
+                    <img id="proctor-preview-face" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" class="proctor-preview img-fluid" alt="">
                     <div class="proctor-preview-loading" aria-hidden="true">
                         <div class="spinner-border text-light" role="status"></div>
                         <span>{{#str}} identity_review_matching_short, local_moodle_proctor {{/str}}</span>

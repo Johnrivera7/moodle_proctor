@@ -81,6 +81,14 @@ class provider implements
             'userid' => 'privacy:metadata:ocr_log:userid',
             'rut' => 'privacy:metadata:ocr_log:rut',
         ], 'privacy:metadata:ocr_log');
+        // Only used when the administrator enables these services.
+        $collection->add_external_location_link('googlecloudvision', [
+            'idcardimage' => 'privacy:metadata:googlecloudvision:idcardimage',
+        ], 'privacy:metadata:googlecloudvision');
+        $collection->add_external_location_link('awsrekognition', [
+            'referenceimage' => 'privacy:metadata:awsrekognition:referenceimage',
+            'liveimage' => 'privacy:metadata:awsrekognition:liveimage',
+        ], 'privacy:metadata:awsrekognition');
         return $collection;
     }
 

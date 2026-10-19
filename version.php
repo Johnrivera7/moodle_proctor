@@ -24,9 +24,9 @@
 
 defined('MOODLE_INTERNAL') || die();
 $plugin->component   = 'local_moodle_proctor';
-$plugin->version     = 2026101800;
+$plugin->version     = 2026101900;
 $plugin->requires    = 2026100500; // Moodle 5.3.
 $plugin->supported   = [503, 503]; // Moodle 5.3.
 $plugin->maturity    = MATURITY_STABLE;
-$plugin->release     = '1.8.0-moodle53';
+$plugin->release     = '1.8.1-moodle53';
 $plugin->dependencies = [];

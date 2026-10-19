@@ -4,7 +4,7 @@
 [![PHP](https://img.shields.io/badge/PHP-8.5-777BB4?style=flat-square&logo=php&logoColor=white)](https://www.php.net)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square)](LICENSE)
 [![Branch](https://img.shields.io/badge/Branch-MOODLE__53-green?style=flat-square)](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_53)
-[![Version](https://img.shields.io/badge/Version-1.8.0-informational?style=flat-square)](version.php)
+[![Version](https://img.shields.io/badge/Version-1.8.1-informational?style=flat-square)](version.php)
 
 Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle con **verificación de identidad en el navegador** (cédula chilena por ambos lados + prueba de vida con giro de cabeza), **OCR de cédula vía Google Cloud Vision** (frente y dorso, con fallback Tesseract), **reconocimiento facial real** (motor local OpenCV YuNet + SFace incluido, **Amazon Rekognition** o modo **mixto**), **verificación periódica de identidad y detección de otra persona durante el cuestionario**, **infracciones de integridad académica** con evidencia, **bloqueo del intento en el servidor** hasta que el docente conceda otra oportunidad, **notificaciones por mensaje de Moodle y correo**, **reglas configurables por cuestionario**, bloqueo del navegador, informes, almacenamiento en disco compartido y extensión Chromium.
 
@@ -34,6 +34,12 @@ Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle con **verificaci�
 > Instalar **local → quizaccess → block** (obligatorios). Python embebido viene **dentro de moodle_proctor** desde v1.5 — no hace falta clonar moodle_proctor_python salvo modo legacy. La extensión Chromium sigue siendo opcional.
 
 ---
+
+## Novedades en 1.8.1
+
+- **Privacidad:** el plugin declara en la API de privacidad de Moodle el envío de imágenes a Google Cloud Vision (OCR de la cédula) y a Amazon Rekognition (comparación facial), cuando están activados.
+- Tesseract.js se carga siempre desde la copia incluida en el plugin (sin CDN).
+- Plantillas mustache con contexto de ejemplo; pasan el lint de `moodle-plugin-ci`.
 
 ## Novedades en 1.8.0
 

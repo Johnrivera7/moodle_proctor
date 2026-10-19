@@ -7,12 +7,13 @@
 define(['local_moodle_proctor/id_card_detect'], function(IdCardDetect) {
     'use strict';
 
-    var CDN_BASE = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/';
+    // Bundled copy (thirdparty/tesseract); nothing is loaded from a CDN.
+    var LOCAL_BASE = M.cfg.wwwroot + '/local/moodle_proctor/thirdparty/tesseract/';
 
     var moduleConfig = {
-        tesseractBase: CDN_BASE,
-        corePath: CDN_BASE + 'tesseract-core.wasm.js',
-        langPath: CDN_BASE
+        tesseractBase: LOCAL_BASE,
+        corePath: LOCAL_BASE + 'tesseract-core.wasm.js',
+        langPath: LOCAL_BASE + 'lang/'
     };
 
     /**

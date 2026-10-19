@@ -1,5 +1,17 @@
 {{!
     @template local_moodle_proctor/sandbox
+
+    Sandbox page to try the camera and proctoring checks without a quiz.
+
+    Context variables required for this template:
+    * enrollmenturl - URL of the identity enrollment page.
+    * settingsurl - URL of the plugin settings.
+
+    Example context (json):
+    {
+        "enrollmenturl": "https://example.com/local/moodle_proctor/enrollment.php?courseid=2",
+        "settingsurl": "https://example.com/admin/settings.php?section=local_moodle_proctor_settings"
+    }
 }}
 <div class="proctor-sandbox">
     <p>{{#str}} sandbox_intro, local_moodle_proctor {{/str}}</p>

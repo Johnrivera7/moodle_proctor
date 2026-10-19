@@ -1,6 +1,25 @@
 {{!
     @template local_moodle_proctor/extension_install
+
     Browser extension installation guide for students.
+
+    Context variables required for this template:
+    * hasstoreurl - Whether a Chrome Web Store URL is configured.
+    * storeurl - Chrome Web Store URL of the extension.
+    * hascrxurl - Whether a direct download of the extension is available.
+    * crxurl - Direct download URL of the extension.
+    * githubzip - URL of the extension ZIP for manual installation.
+    * backurl - URL to return to.
+
+    Example context (json):
+    {
+        "hasstoreurl": true,
+        "storeurl": "https://chromewebstore.google.com/detail/example",
+        "hascrxurl": false,
+        "crxurl": "",
+        "githubzip": "https://example.com/extension.zip",
+        "backurl": "https://example.com/course/view.php?id=2"
+    }
 }}
 <div class="local-moodle-proctor-extension-install">
 
