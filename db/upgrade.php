@@ -324,5 +324,20 @@ function xmldb_local_moodle_proctor_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026101702, 'local', 'moodle_proctor');
     }
 
+    if ($oldversion < 2026101901) {
+        // The consent text used to be saved already translated to the site language. When it is still
+        // the default text, clear it so each user gets the translated default from the language pack.
+        $current = trim((string) get_config('local_moodle_proctor', 'consenttext'));
+        $sm = get_string_manager();
+        foreach (array_keys($sm->get_list_of_translations()) as $lang) {
+            $default = $sm->get_string('settings_consenttext_default', 'local_moodle_proctor', null, $lang);
+            if ($current !== '' && $current === trim($default)) {
+                set_config('consenttext', '', 'local_moodle_proctor');
+                break;
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026101901, 'local', 'moodle_proctor');
+    }
+
     return true;
 }

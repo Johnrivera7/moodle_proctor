@@ -215,7 +215,7 @@ if ($hassiteconfig) {
             'local_moodle_proctor/consenttext',
             get_string('settings_consenttext', 'local_moodle_proctor'),
             get_string('settings_consenttext_desc', 'local_moodle_proctor'),
-            get_string('settings_consenttext_default', 'local_moodle_proctor'),
+            '',
             PARAM_RAW
         ));
 
