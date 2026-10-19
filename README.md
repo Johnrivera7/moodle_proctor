@@ -21,13 +21,13 @@ Plugin **libre (GPL-3.0+)** de supervisión remota para Moodle con **verificaci�
 
 ---
 
-## Suite Proctor Chile (rama MOODLE_53 — versión **1.8.0**)
+## Suite Proctor Chile (rama MOODLE_53 — versión **1.8.3**)
 
 | | Repositorio | Plugin | Versión | Ruta Moodle |
 |---|-------------|--------|---------|-------------|
-| 🧠 | [**moodle_proctor**](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_53) | `local_moodle_proctor` | **1.8.0** | `local/moodle_proctor/` |
-| 📝 | [**moodle_quizaccess_proctor**](https://github.com/Johnrivera7/moodle_quizaccess_proctor/tree/MOODLE_53) | `quizaccess_moodle_proctor` | **1.8.0** | `mod/quiz/accessrule/moodle_proctor/` |
-| 🧩 | [**moodle_block_proctor**](https://github.com/Johnrivera7/moodle_block_proctor/tree/MOODLE_53) | `block_moodle_proctor` | **1.8.0** | `blocks/moodle_proctor/` |
+| 🧠 | [**moodle_proctor**](https://github.com/Johnrivera7/moodle_proctor/tree/MOODLE_53) | `local_moodle_proctor` | **1.8.3** | `local/moodle_proctor/` |
+| 📝 | [**moodle_quizaccess_proctor**](https://github.com/Johnrivera7/moodle_quizaccess_proctor/tree/MOODLE_53) | `quizaccess_moodle_proctor` | **1.8.3** | `mod/quiz/accessrule/moodle_proctor/` |
+| 🧩 | [**moodle_block_proctor**](https://github.com/Johnrivera7/moodle_block_proctor/tree/MOODLE_53) | `block_moodle_proctor` | **1.8.3** | `blocks/moodle_proctor/` |
 | 🐍 | [**moodle_proctor_python**](https://github.com/Johnrivera7/moodle_proctor_python/tree/MOODLE_53) | Worker OpenCV legacy | opcional | Solo si desactiva Python embebido |
 | 🌐 | [**moodle_proctor_extension**](https://github.com/Johnrivera7/moodle_proctor_extension/tree/MOODLE_53) | Extensión Chrome MV3 | **1.3.0** | Navegador |
 
